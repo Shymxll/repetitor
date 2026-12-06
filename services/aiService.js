@@ -275,10 +275,10 @@ async function extractTasksFromImage({ imagePath, instruction = "", subject = "M
  */
 // Gemini API üçün real mövcud modellər (prioritet sırası ilə)
 const GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash-lite'
+  'gemini-flash-latest',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-2.5-pro'
 ];
 
 let geminiModelCache = { key: null, models: [] };
@@ -302,7 +302,8 @@ async function resolveGeminiModels(apiKey) {
       const names = (data.models || [])
         .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
         .map(m => String(m.name || '').replace(/^models\//, ''))
-        .filter(n => n.startsWith('gemini') && !/(embedding|image|imagen|tts|live|audio|vision)/i.test(n));
+        .filter(n => n.startsWith('gemini') && !/(embedding|image|imagen|tts|live|audio|vision)/i.test(n))
+        .filter(n => !/gemini-2\.\d/.test(n));
 
       const versionOf = (n) => {
         const m = n.match(/gemini-(\d+(?:\.\d+)?)/);
@@ -572,7 +573,7 @@ async function callOpenRouterVision(imagePath, instruction, subject, apiKey) {
 
   const models = Array.from(new Set([
     configured,
-    'anthropic/claude-3.7-sonnet',
+    'anthropic/claude-sonnet-5.5',
     'anthropic/claude-3.5-sonnet',
     'google/gemini-2.5-flash',
     'google/gemini-2.0-flash-exp:free',

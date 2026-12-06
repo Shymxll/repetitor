@@ -1373,7 +1373,7 @@ app.post('/api/ai/test', async (req, res) => {
   }
 
   const models = await ai.resolveGeminiModels(key).catch(() => []);
-  const candidates = models.length ? models.slice(0, 4) : ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.0-flash'];
+  const candidates = models.length ? models.slice(0, 4) : ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
 
   let lastError = null;
 
@@ -1409,7 +1409,7 @@ app.post('/api/ai/test', async (req, res) => {
   // Gemini alınmadısa, OpenRouter (Claude) yoxla
   const orKey = String(settings.openrouterApiKey || '').trim();
   if (orKey) {
-    const orModel = String(settings.openrouterModel || '').trim() || 'anthropic/claude-3.7-sonnet';
+    const orModel = String(settings.openrouterModel || '').trim() || 'anthropic/claude-sonnet-5.5';
     try {
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
