@@ -219,3 +219,13 @@ CREATE TABLE IF NOT EXISTS payouts (
   created_at TIMESTAMPTZ DEFAULT now(),
   extra JSONB DEFAULT '{}'::jsonb
 );
+
+CREATE INDEX IF NOT EXISTS idx_students_teacher ON students(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_students_group ON students(group_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_group_date ON attendance(group_id, date);
+CREATE INDEX IF NOT EXISTS idx_payments_student ON payments(student_id);
+CREATE INDEX IF NOT EXISTS idx_messages_teacher ON messages(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_teacher ON assignments(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_student ON submissions(student_id);
+CREATE INDEX IF NOT EXISTS idx_presence_group_date ON presence(group_id, date);
+CREATE INDEX IF NOT EXISTS idx_teachers_username ON teachers(username);
