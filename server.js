@@ -280,7 +280,23 @@ app.use((req, res, next) => {
 // -------------------------------------------------------------
 // 2. TƏNZİMLƏMƏLƏR VƏ SUPER-ADMIN
 // -------------------------------------------------------------
-app.get('/api/settings', (req, res) => res.json({ success: true, settings: db.getSettings() }));
+app.get('/api/settings', (req, res) => {
+  const settings = db.getSettings() || {};
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const user = verifyAuth(token);
+  const isAdmin = user && user.role === 'admin';
+
+  if (isAdmin) return res.json({ success: true, settings });
+
+  // Adi istifadəçilərə məxfi açarları göstərmə
+  const masked = { ...settings };
+  ['geminiApiKey', 'openrouterApiKey', 'groqApiKey', 'epointPrivateKey', 'epointCallbackSecret',
+    'jitsiPrivateKey', 'jitsiJwtSecret'].forEach(key => {
+    if (masked[key]) masked[key] = '';
+  });
+
+  res.json({ success: true, settings: masked });
+});
 
 app.post('/api/settings', (req, res) => {
   const { geminiApiKey, openrouterApiKey, groqApiKey, aiProvider,
