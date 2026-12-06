@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: repetitor-ai
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    # Mühit dəyişənləri Coolify-dən (və ya `docker compose --env-file .env`) verilir.
+    # Burada env_file yazmırıq ki, Coolify ilə konflikt olmasın.
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    volumes:
+      - repetitor_data:/app/data
+      - repetitor_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  repetitor_data:
+  repetitor_uploads:

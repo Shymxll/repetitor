@@ -1,0 +1,15 @@
+node_modules
+.git
+.gitignore
+.env
+.env.*
+data
+uploads
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+skills
+AGENTS.md
+DEPLOY.md
+deploy
