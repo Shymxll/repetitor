@@ -68,28 +68,27 @@ function getDb() {
   return cache;
 }
 
+let writing = Promise.resolve();
+
 function saveDb(data) {
   cache = data;
-  if (!ready) return;
+  if (!ready || !pool) return;
 
-  pending = data;
-
-  if (timer) return;
-  timer = setTimeout(() => {
-    timer = null;
-    flushNow().catch(e => console.warn('Postgres yazı xətası:', e.message));
-  }, 150);
+  // Hər dəyişikliyi dərhal Postgres-ə yaz (növbə ilə, itki olmasın)
+  writing = writing
+    .then(() => pool.query(
+      'INSERT INTO app_state (id, data, updated_at) VALUES (1, $1, now()) ON CONFLICT (id) DO UPDATE SET data = $1, updated_at = now()',
+      [JSON.stringify(data)]
+    ))
+    .catch(e => console.warn('Postgres yazı xətası:', e.message));
 }
 
 async function flushNow() {
-  if (!ready || !pending || !pool) return;
-  const data = pending;
-  pending = null;
-
-  await pool.query(
-    'INSERT INTO app_state (id, data, updated_at) VALUES (1, $1, now()) ON CONFLICT (id) DO UPDATE SET data = $1, updated_at = now()',
-    [JSON.stringify(data)]
-  );
+  try {
+    await writing;
+  } catch (e) {
+    console.warn('Postgres flush xətası:', e.message);
+  }
 }
 
 async function close() {
