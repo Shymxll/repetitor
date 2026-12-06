@@ -1382,6 +1382,7 @@ app.post('/api/ai/test', async (req, res) => {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           contents: [{ parts: [{ text: 'Cavab olaraq yalnız OK yaz.' }] }],
           generationConfig: { temperature: 0 }
@@ -1418,6 +1419,7 @@ app.post('/api/ai/test', async (req, res) => {
           'HTTP-Referer': 'http://localhost:3000',
           'X-Title': 'RepetitorAI'
         },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           model: orModel,
           messages: [{ role: 'user', content: 'Cavab olaraq yalnız OK yaz.' }],
@@ -1450,6 +1452,7 @@ app.post('/api/ai/test', async (req, res) => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${groqKey}`
         },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           model: 'meta-llama/llama-4-scout-17b-16e-instruct',
           messages: [{ role: 'user', content: 'Cavab olaraq yalnız OK yaz.' }],
