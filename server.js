@@ -6,6 +6,7 @@ const fs = require('fs');
 const multer = require('multer');
 
 const db = require('./services/dbService');
+const pg = require('./services/pgService');
 const ai = require('./services/aiService');
 
 const app = express();
@@ -4862,6 +4863,14 @@ app.use('/api', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 RepetitorAI Server aktivdir: http://localhost:${PORT}`);
-});
+(async () => {
+  try {
+    await pg.init();
+  } catch (e) {
+    console.warn('Postgres başlatıla bilmədi — JSON/SQLite ilə davam:', e.message);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`🚀 RepetitorAI Server aktivdir: http://localhost:${PORT}`);
+  });
+})();

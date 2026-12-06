@@ -1,4 +1,20 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: repetitor-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: repetitor
+      POSTGRES_USER: repetitor
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-repetitor_change_me}
+    volumes:
+      - repetitor_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repetitor -d repetitor"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   app:
     build:
       context: .
@@ -7,11 +23,13 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
-    # Mühit dəyişənləri Coolify-dən (və ya `docker compose --env-file .env`) verilir.
-    # Burada env_file yazmırıq ki, Coolify ilə konflikt olmasın.
     environment:
       NODE_ENV: production
       PORT: 3000
+      DATABASE_URL: postgres://repetitor:${DB_PASSWORD:-repetitor_change_me}@db:5432/repetitor
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - repetitor_data:/app/data
       - repetitor_uploads:/app/uploads
@@ -25,3 +43,4 @@ services:
 volumes:
   repetitor_data:
   repetitor_uploads:
+  repetitor_pgdata:

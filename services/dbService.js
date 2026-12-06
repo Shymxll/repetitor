@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const sqlite = require('./sqliteService');
+const pg = require('./pgService');
 
 const DB_DIR = path.join(__dirname, '..', 'data');
 const DB_FILE = path.join(DB_DIR, 'db.json');
@@ -121,6 +122,7 @@ function ensureDb() {
 }
 
 function readDb() {
+  if (pg.isEnabled()) return pg.getDb();
   if (sqlite.isEnabled()) return sqlite.getDb();
   ensureDb();
   try {
@@ -157,6 +159,7 @@ function readDb() {
 }
 
 function writeDb(data) {
+  if (pg.isEnabled()) return pg.saveDb(data);
   if (sqlite.isEnabled()) return sqlite.saveDb(data);
   ensureDb();
   const json = JSON.stringify(data, null, 2);
@@ -171,7 +174,7 @@ function writeDb(data) {
 module.exports = {
   getDb: readDb,
   saveDb: writeDb,
-  getStorageMode: () => (sqlite.isEnabled() ? 'sqlite' : 'json'),
+  getStorageMode: () => (pg.isEnabled() ? 'postgres' : (sqlite.isEnabled() ? 'sqlite' : 'json')),
   
   // Settings & Admin
   getSettings: () => readDb().settings || {},
