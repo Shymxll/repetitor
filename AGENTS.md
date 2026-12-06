@@ -15,6 +15,13 @@ GitHub `main` branch-inə push → Coolify avtomatik build edib deploy edir.
 - `.env`, baza faylları, `uploads`, `*.key` **heç vaxt** commit olunmamalıdır.
 - Push alınmasa (auth/remote yoxdur), səbəbi qısa yaz və istifadəçidən repo URL / giriş tələb et.
 
+## Token qənaəti (vacib)
+- Böyük faylları **tam oxuma** — əvvəl `docs/CODE_MAP.md`-yə bax.
+- Lazım olan funksiyanı `grep` ilə tap, sonra `read` ilə yalnız həmin sətir aralığını oxu.
+- Dəyişikliyi `edit` ilə hədəflə; faylı yenidən yazmaqdan çəkin.
+- Yeni kod yazanda **kiçik fayllar** yarat (100–300 sətir), monoliti böyütmə.
+- Cavabları qısa yaz; uzun izahat yalnız istifadəçi istəyəndə.
+
 ## Repo
 - Remote: GitHub (Natiqin hesabı, sonra Nasirin hesabına keçirilə bilər).
 - Branch: `main`.
