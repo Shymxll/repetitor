@@ -13,6 +13,50 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
+app.set('trust proxy', 1);
+
+// Sadə rate limit (yaddaşda)
+const rateBuckets = new Map();
+
+function rateLimit(windowMs, max) {
+  return (req, res, next) => {
+    const key = `${req.ip || 'unknown'}:${req.baseUrl}${req.path}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key) || { count: 0, reset: now + windowMs };
+
+    if (now > bucket.reset) {
+      bucket.count = 0;
+      bucket.reset = now + windowMs;
+    }
+
+    bucket.count++;
+    rateBuckets.set(key, bucket);
+
+    if (bucket.count > max) {
+      return res.status(429).json({ success: false, message: 'Çox sorğu göndərdiniz. Bir az sonra yoxlayın.' });
+    }
+
+    next();
+  };
+}
+
+// Köhnə bucket-ləri təmizlə
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rateBuckets) {
+    if (now > bucket.reset) rateBuckets.delete(key);
+  }
+}, 5 * 60 * 1000);
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use('/api', rateLimit(60 * 1000, 300));
+app.use(['/api/admin/login', '/api/teachers/login', '/api/student/login'], rateLimit(60 * 1000, 15));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -4801,10 +4845,22 @@ function createDbBackup(reason = 'auto') {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
 
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+    // Postgres rejimində cədvəlləri JSON kimi dump et
+    if (pg.isEnabled()) {
+      const name = `db-pg-${stamp}-${reason}.json`;
+      pg.dumpAll()
+        .then(data => {
+          fs.writeFileSync(path.join(BACKUP_DIR, name), JSON.stringify(data, null, 2), 'utf-8');
+        })
+        .catch(e => console.warn('Postgres backup xətası:', e.message));
+      return name;
+    }
+
     const dbPath = path.join(__dirname, 'data', 'db.json');
     if (!fs.existsSync(dbPath)) return null;
 
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const name = `db-${stamp}-${reason}.json`;
     fs.copyFileSync(dbPath, path.join(BACKUP_DIR, name));
 

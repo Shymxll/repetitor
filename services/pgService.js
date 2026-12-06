@@ -308,4 +308,21 @@ async function close() {
 process.on('SIGTERM', async () => { await close(); process.exit(0); });
 process.on('SIGINT', async () => { await close(); process.exit(0); });
 
-module.exports = { init, getDb, saveDb, isEnabled, flushNow, close };
+async function dumpAll() {
+  if (!pool) return null;
+
+  const data = {};
+
+  for (const [collection, meta] of Object.entries(TABLES)) {
+    const result = await pool.query(`SELECT * FROM ${meta.table}`);
+    data[collection] = result.rows;
+  }
+
+  const settingsRows = await pool.query('SELECT key, value FROM settings');
+  data.settings = {};
+  settingsRows.rows.forEach(r => { data.settings[r.key] = r.value; });
+
+  return data;
+}
+
+module.exports = { init, getDb, saveDb, isEnabled, flushNow, close, dumpAll };
