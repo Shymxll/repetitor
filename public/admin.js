@@ -1,0 +1,1198 @@
+let isAdminLoggedIn = false;
+let teachersList = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.lucide) lucide.createIcons();
+  
+  // Əvvəldən daxil olubsa (token varsa)
+  if (sessionStorage.getItem('repetitor_admin_auth') === 'true' && localStorage.getItem('auth_token')) {
+    showAdminDashboard();
+  } else {
+    sessionStorage.removeItem('repetitor_admin_auth');
+  }
+});
+
+async function handleAdminLogin(e) {
+  e.preventDefault();
+  const username = document.getElementById('adminUsername').value.trim();
+  const password = document.getElementById('adminPassword').value.trim();
+
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      sessionStorage.setItem('repetitor_admin_auth', 'true');
+      if (data.token) localStorage.setItem('auth_token', data.token);
+      showAdminDashboard();
+    } else {
+      alert(data.message || "Giriş uğursuz oldu!");
+    }
+  } catch (err) {
+    alert("Xəta: " + err.message);
+  }
+}
+
+function showAdminDashboard() {
+  document.getElementById('adminLoginScreen').classList.add('hidden');
+  document.getElementById('adminDashboardScreen').classList.remove('hidden');
+  document.getElementById('adminLogoutBtn').classList.remove('hidden');
+  loadAdminData();
+  loadAdminTickets();
+}
+
+function adminLogout() {
+  sessionStorage.removeItem('repetitor_admin_auth');
+  localStorage.removeItem('auth_token');
+  window.location.reload();
+}
+
+async function loadAdminData() {
+  try {
+    // 1. Tənzimləmələri gətir
+    const resSet = await fetch('/api/settings');
+    const dataSet = await resSet.json();
+    if (dataSet.success && dataSet.settings) {
+      document.getElementById('adminGeminiApiKey').value = dataSet.settings.geminiApiKey || '';
+      const orEl = document.getElementById('adminOpenrouterApiKey');
+      const grEl = document.getElementById('adminGroqApiKey');
+      if (orEl) orEl.value = dataSet.settings.openrouterApiKey || '';
+      if (grEl) grEl.value = dataSet.settings.groqApiKey || '';
+      const orModelEl = document.getElementById('adminOpenrouterModel');
+      if (orModelEl) orModelEl.value = dataSet.settings.openrouterModel || '';
+
+      const ep = dataSet.settings;
+      const epEnabled = document.getElementById('adminEpointEnabled');
+      if (epEnabled) epEnabled.checked = !!ep.epointEnabled;
+      const epPublic = document.getElementById('adminEpointPublicKey');
+      if (epPublic) epPublic.value = ep.epointPublicKey || '';
+      const epPrivate = document.getElementById('adminEpointPrivateKey');
+      if (epPrivate) epPrivate.value = ep.epointPrivateKey || '';
+      const epUrl = document.getElementById('adminEpointApiUrl');
+      if (epUrl) epUrl.value = ep.epointApiUrl || '';
+      const epSecret = document.getElementById('adminEpointCallbackSecret');
+      if (epSecret) epSecret.value = ep.epointCallbackSecret || '';
+      const epCurrency = document.getElementById('adminEpointCurrency');
+      if (epCurrency) epCurrency.value = ep.epointCurrency || 'AZN';
+
+      const jitsiDomain = document.getElementById('adminJitsiDomain');
+      if (jitsiDomain) jitsiDomain.value = ep.jitsiDomain || '';
+      const jitsiAppId = document.getElementById('adminJitsiAppId');
+      if (jitsiAppId) jitsiAppId.value = ep.jitsiAppId || '';
+      const jitsiKid = document.getElementById('adminJitsiKid');
+      if (jitsiKid) jitsiKid.value = ep.jitsiKid || '';
+      const jitsiKey = document.getElementById('adminJitsiPrivateKey');
+      if (jitsiKey) jitsiKey.value = ep.jitsiPrivateKey || '';
+      const jitsiSecret = document.getElementById('adminJitsiJwtSecret');
+      if (jitsiSecret) jitsiSecret.value = ep.jitsiJwtSecret || '';
+
+      loadAdminTransactions();
+      loadAdminNetwork();
+      loadAdminPaymentRequests();
+      loadAdminBackups();
+      loadSubAdmins();
+    }
+
+    // 2. Müəllimləri gətir
+    const resT = await fetch('/api/teachers');
+    const dataT = await resT.json();
+    if (dataT.success) {
+      teachersList = dataT.teachers;
+      document.getElementById('statTeachersCount').innerText = teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
+
+      const tbody = document.getElementById('teachersTableBody');
+      tbody.innerHTML = teachersList.map(t => {
+        const isInactive = t.active === false || t.status === 'inactive';
+        const fee = t.subscriptionFee !== undefined ? t.subscriptionFee : 25;
+        const trialDays = t.trialDays !== undefined ? t.trialDays : 14;
+
+        // Trial müddəti hesabı
+        let trialLabel = '';
+        if (t.status === 'trial') {
+          if (t.trialExpiresAt) {
+            const diffDays = Math.ceil((new Date(t.trialExpiresAt).getTime() - Date.now()) / (1000 * 3600 * 24));
+            trialLabel = diffDays > 0 ? `${diffDays} gün sınaq qalıb` : 'Sınaq müddəti bitib';
+          } else {
+            trialLabel = `${trialDays} gün sınaq`;
+          }
+        }
+
+        const wallet = Number(t.walletBalance) || 0;
+        const hesabatCls = wallet < 0
+          ? 'px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 rounded-lg text-xs font-bold transition flex items-center space-x-1 animate-pulse'
+          : wallet > 0
+            ? 'px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-xs font-bold transition flex items-center space-x-1 animate-pulse'
+            : 'px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 rounded-lg text-xs font-bold transition flex items-center space-x-1';
+        const hesabatTitle = wallet < 0
+          ? `Müəllimin sizə borcu: ${Math.abs(wallet)} AZN`
+          : wallet > 0
+            ? `Siz müəllimə borclusunuz: ${wallet} AZN`
+            : 'Müəllimin bütün hesabat və tələbələrinə bax';
+
+        return `
+          <tr class="hover:bg-slate-50 transition border-b border-slate-100 ${isInactive ? 'opacity-60 bg-slate-50/50' : ''}">
+            <td class="py-3 px-4">
+              <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-full ${isInactive ? 'bg-slate-200 text-slate-500' : 'bg-amber-100 text-amber-800'} flex items-center justify-center font-bold text-xs flex-shrink-0">
+                  ${t.name ? t.name.charAt(0) : 'M'}
+                </div>
+                <div>
+                  <div class="font-bold text-slate-900">${t.name}</div>
+                  <div class="text-[11px] text-slate-500">${t.subject} · ${t.phone || '-'}</div>
+                </div>
+              </div>
+            </td>
+
+            <td class="py-3 px-4">
+              <div class="font-mono text-xs">
+                <span class="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded border border-indigo-200 mr-1.5">
+                  ${t.username || t.code}
+                </span>
+                <span class="text-slate-400">/</span>
+                <span class="font-bold text-amber-800 ml-1.5">${t.password || '123'}</span>
+              </div>
+            </td>
+
+            <td class="py-3 px-4">
+              <div class="flex flex-col">
+                <span class="font-extrabold text-slate-800 text-xs">${fee} AZN <span class="text-[10px] text-slate-400 font-normal">/ ay</span></span>
+                ${t.status === 'trial' 
+                  ? `<span class="text-[10px] font-semibold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 w-fit">📅 ${trialLabel}</span>`
+                  : `<span class="text-[10px] text-emerald-600 font-semibold mt-0.5">Standart Abunə</span>`
+                }
+              </div>
+            </td>
+
+            <td class="py-3 px-4 text-center">
+              <button onclick="toggleTeacherStatus('${t.id}')" title="Statusu dəyişmək üçün klikləyin" class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition shadow-xs ${
+                isInactive 
+                  ? 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100' 
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+              }">
+                <span class="w-2 h-2 rounded-full ${isInactive ? 'bg-red-500' : 'bg-emerald-500'} animate-pulse"></span>
+                <span>${isInactive ? 'Deaktiv' : 'Aktiv'}</span>
+              </button>
+            </td>
+
+            <td class="py-3 px-4 text-right">
+              <div class="inline-flex items-center space-x-1.5">
+                <button onclick="openEditTeacherModal('${t.id}')" class="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 rounded-lg text-xs font-bold transition" title="Müəllimi redaktə et">
+                  ✏️
+                </button>
+                <button onclick="deleteTeacher('${t.id}', '${(t.name || '').replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 rounded-lg text-xs font-bold transition" title="Müəllimi sil">
+                  🗑️
+                </button>
+                <button onclick="openSubscriptionModal('${t.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-lg text-xs font-bold transition flex items-center space-x-1" title="Aylıq abunə haqqı və sınaq müddətini tənzimlə">
+                  <i data-lucide="sliders" class="w-3 h-3"></i>
+                  <span>Abunə</span>
+                </button>
+                <button onclick="openTeacherReportModal('${t.id}')" class="${hesabatCls}" title="${hesabatTitle}">
+                  <i data-lucide="bar-chart-2" class="w-3 h-3"></i>
+                  <span>Hesabat</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 3. Qruplar və şagird sayı
+    const resG = await fetch('/api/groups');
+    const dataG = await resG.json();
+    if (dataG.success) {
+      document.getElementById('statGroupsCount').innerText = dataG.groups.length;
+    }
+
+    const resS = await fetch('/api/students');
+    const dataS = await resS.json();
+    if (dataS.success) {
+      document.getElementById('statStudentsCount').innerText = dataS.students.length;
+    }
+
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    console.error("Admin data xətası:", err);
+  }
+}
+
+// -------------------------------------------------------------
+// STATUS TOGGLE (AKTİV / DEAKTİV)
+// -------------------------------------------------------------
+async function toggleTeacherStatus(teacherId) {
+  try {
+    const res = await fetch(`/api/admin/teachers/${teacherId}/toggle-status`, {
+      method: 'POST'
+    });
+    const data = await res.json();
+    if (data.success) {
+      const state = data.teacher.active ? "aktivləşdirildi" : "deaktiv edildi";
+      // Yenilə
+      loadAdminData();
+    } else {
+      alert("Xəta: " + data.message);
+    }
+  } catch (err) {
+    alert("Xəta baş verdi: " + err.message);
+  }
+}
+
+// -------------------------------------------------------------
+// ABUNƏ & SINAQ MÜDDƏTİ MODALI
+// -------------------------------------------------------------
+function openSubscriptionModal(teacherId) {
+  const teacher = teachersList.find(t => t.id === teacherId);
+  if (!teacher) return;
+
+  document.getElementById('subTeacherId').value = teacher.id;
+  document.getElementById('subModalTeacherInfo').innerText = `Müəllim: ${teacher.name} (${teacher.subject})`;
+  document.getElementById('subFeeInput').value = teacher.subscriptionFee !== undefined ? teacher.subscriptionFee : 25;
+  document.getElementById('subTrialDaysInput').value = teacher.trialDays !== undefined ? teacher.trialDays : 14;
+  document.getElementById('subStatusSelect').value = teacher.status || (teacher.active === false ? 'inactive' : 'active');
+
+  document.getElementById('subscriptionModal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeSubscriptionModal() {
+  document.getElementById('subscriptionModal').classList.add('hidden');
+}
+
+async function saveSubscriptionSettings() {
+  const teacherId = document.getElementById('subTeacherId').value;
+  const subscriptionFee = Number(document.getElementById('subFeeInput').value) || 0;
+  const trialDays = Number(document.getElementById('subTrialDaysInput').value) || 0;
+  const status = document.getElementById('subStatusSelect').value;
+
+  try {
+    const res = await fetch(`/api/admin/teachers/${teacherId}/subscription`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscriptionFee, trialDays, status })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeSubscriptionModal();
+      loadAdminData();
+    } else {
+      alert("Xəta: " + data.message);
+    }
+  } catch (err) {
+    alert("Xəta: " + err.message);
+  }
+}
+
+// -------------------------------------------------------------
+// MÜƏLLİMİN BÜTÜN HESABATLARI MODALI
+// -------------------------------------------------------------
+async function openTeacherReportModal(teacherId) {
+  try {
+    const res = await fetch(`/api/admin/teachers/${teacherId}/report`);
+    const data = await res.json();
+    if (!data.success || !data.report) {
+      alert("Hesabat tapılmadı!");
+      return;
+    }
+
+    const { teacher, groups, students, assignments, submissions, stats } = data.report;
+
+    document.getElementById('repModalTeacherName').innerText = teacher.name;
+    document.getElementById('repModalTeacherDetails').innerText = `${teacher.subject} · Nikneym: @${teacher.username || teacher.code} · Tel: ${teacher.phone || teacher.email || 'Göstərilməyib'}`;
+
+    document.getElementById('repStatGroups').innerText = stats.totalGroups;
+    document.getElementById('repStatStudents').innerText = stats.totalStudents;
+    document.getElementById('repStatAssignments').innerText = stats.totalAssignments;
+    document.getElementById('repStatAvgScore').innerText = `${stats.avgScore}%`;
+
+    // 1. Qruplar
+    const groupsContainer = document.getElementById('repGroupsList');
+    if (groups.length === 0) {
+      groupsContainer.innerHTML = `<div class="p-3 bg-slate-50 rounded-xl text-slate-400 text-center">Müəllimin hələ heç bir qrupu yoxdur.</div>`;
+    } else {
+      groupsContainer.innerHTML = groups.map(g => {
+        const groupStudents = students.filter(s => s.groupId === g.id).length;
+        return `
+          <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+            <div>
+              <span class="font-bold text-slate-800 text-xs block">${g.name}</span>
+              <span class="text-[11px] text-slate-500">${g.schedule || 'Cədvəl təyin edilməyib'}</span>
+            </div>
+            <div class="text-right">
+              <span class="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded text-[11px] border border-indigo-200">
+                ${groupStudents} şagird
+              </span>
+              <span class="block text-[10px] text-slate-400 mt-0.5">${g.feeAmount ? g.feeAmount + ' AZN/ay' : 'Ödənişsiz'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 2. Şagirdlər
+    const studentsContainer = document.getElementById('repStudentsList');
+    if (students.length === 0) {
+      studentsContainer.innerHTML = `<div class="p-3 bg-slate-50 rounded-xl text-slate-400 text-center">Müəllimə bağlı şagird tapılmadı.</div>`;
+    } else {
+      studentsContainer.innerHTML = students.map(s => {
+        const studentGroup = groups.find(g => g.id === s.groupId);
+        const stSubs = submissions.filter(sub => sub.studentId === s.id);
+        const lastScore = stSubs.length > 0 ? `${stSubs[0].percentage}%` : 'İmtahan verməyib';
+
+        return `
+          <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-[10px]">
+                ${s.name.charAt(0)}
+              </span>
+              <div>
+                <span class="font-bold text-slate-800 text-xs">${s.name}</span>
+                <span class="text-[11px] text-slate-500 block">Qrup: ${studentGroup ? studentGroup.name : 'Təyin edilməyib'} · Valideyn: ${s.parentPhone || s.parentName || 'Yoxdur'}</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="font-bold text-slate-700 text-xs">Son Nəticə: ${lastScore}</span>
+              <a href="/parent.html?code=${s.code || s.pin}" target="_blank" class="block text-[10px] text-indigo-600 hover:underline">
+                Valideyn Kartına Bax →
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 3. İmtahan Nəticələri
+    const submissionsContainer = document.getElementById('repSubmissionsList');
+    if (submissions.length === 0) {
+      submissionsContainer.innerHTML = `<div class="p-3 bg-slate-50 rounded-xl text-slate-400 text-center">Hələ heç bir şagird imtahan təhvil verməyib.</div>`;
+    } else {
+      submissionsContainer.innerHTML = submissions.slice(0, 10).map(sub => {
+        const st = students.find(s => s.id === sub.studentId);
+        const asg = assignments.find(a => a.id === sub.assignmentId);
+        const isGood = sub.percentage >= 70;
+
+        return `
+          <div class="p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+            <div>
+              <span class="font-bold text-slate-800">${st ? st.name : 'Şagird'}</span>
+              <span class="text-[11px] text-slate-500 block">${asg ? asg.title : 'Tapşırıq'} · ${sub.completedAt ? new Date(sub.completedAt).toLocaleDateString('az-AZ') : ''}</span>
+            </div>
+            <div class="text-right">
+              <span class="px-2 py-0.5 rounded font-extrabold text-xs ${isGood ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+                ${sub.score} / ${sub.totalPoints} (${sub.percentage}%)
+              </span>
+              ${sub.hasHandwritten ? '<span class="block text-[9px] text-indigo-600 font-semibold mt-0.5">✍️ Əlyazma var</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('teacherReportModal').classList.remove('hidden');
+    if (window.lucide) lucide.createIcons();
+  } catch (err) {
+    alert("Hesabatı açarkən xəta: " + err.message);
+  }
+}
+
+function closeReportModal() {
+  document.getElementById('teacherReportModal').classList.add('hidden');
+}
+
+// -------------------------------------------------------------
+// YENİ MÜƏLLİM YARATMAQ
+// -------------------------------------------------------------
+async function openNewTeacherModal() { 
+  document.getElementById('newTeacherModal').classList.remove('hidden'); 
+  if (window.lucide) lucide.createIcons();
+
+  const select = document.getElementById('modalTeacherReferredBy');
+  if (select) {
+    select.innerHTML = '<option value="">— yoxdur —</option>';
+    try {
+      const res = await fetch('/api/teachers');
+      const data = await res.json();
+      (data.teachers || []).forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.name} (${t.subject || ''})`;
+        select.appendChild(opt);
+      });
+    } catch (e) { /* sus */ }
+  }
+}
+
+function closeNewTeacherModal() { 
+  document.getElementById('newTeacherModal').classList.add('hidden'); 
+}
+
+async function saveNewTeacher() {
+  const name = document.getElementById('modalTeacherName').value.trim();
+  const subject = document.getElementById('modalTeacherSubject').value.trim();
+  const username = document.getElementById('modalTeacherUsername').value.trim();
+  const password = document.getElementById('modalTeacherPassword').value.trim();
+  const phone = document.getElementById('modalTeacherPhone').value.trim();
+  const subscriptionFee = Number(document.getElementById('modalTeacherFee').value) || 25;
+  const trialDays = Number(document.getElementById('modalTeacherTrialDays').value) || 14;
+  const referredBy = document.getElementById('modalTeacherReferredBy')?.value || null;
+
+  if (!name || !subject || !username) {
+    alert("Müəllimin adı, fənni və nikneymi mütləqdir!");
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/teachers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, subject, username, password, phone, subscriptionFee, trialDays, referredBy })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      alert(`🎉 Müəllim uğurla yaradıldı!\nNikneym: ${data.teacher.username}\nŞifrə: ${data.initialPassword}\nAylıq Abunə: ${subscriptionFee} AZN\nSınaq Müddəti: ${trialDays} gün\n\nMüəllim linki:\n${window.location.origin}/teacher.html`);
+      closeNewTeacherModal();
+      loadAdminData();
+    }
+  } catch (e) {
+    alert("Xəta: " + e.message);
+  }
+}
+
+// API Açarlarını Yadda Saxla
+async function saveAdminApiKey() {
+  const geminiApiKey = document.getElementById('adminGeminiApiKey').value.trim();
+  const orEl = document.getElementById('adminOpenrouterApiKey');
+  const grEl = document.getElementById('adminGroqApiKey');
+  const openrouterApiKey = orEl ? orEl.value.trim() : '';
+  const groqApiKey = grEl ? grEl.value.trim() : '';
+  const openrouterModel = document.getElementById('adminOpenrouterModel')?.value.trim() || '';
+
+  if (!geminiApiKey && !openrouterApiKey && !groqApiKey) {
+    alert('Ən azı bir AI açarı daxil edin (Gemini, OpenRouter və ya Groq).');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ geminiApiKey, openrouterApiKey, groqApiKey, openrouterModel })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert("AI açarları saxlanıldı! Şəkildən sual çıxarma üçün sistem işləyən provayderi avtomatik seçəcək.");
+    }
+  } catch (e) {
+    alert("Xəta: " + e.message);
+  }
+}
+
+// -------------------------------------------------------------
+// MÜƏLLİM DƏSTƏK VƏ SUALLARI
+// -------------------------------------------------------------
+async function loadAdminTickets() {
+  const container = document.getElementById('adminTicketsContainer');
+  const badge = document.getElementById('openTicketsBadge');
+  if (!container) return;
+
+  try {
+    const res = await fetch('/api/support/tickets');
+    const data = await res.json();
+    const tickets = data.tickets || [];
+    const openCount = tickets.filter(t => t.status === 'open').length;
+
+    if (badge) {
+      badge.innerText = `${openCount} aktiv sual`;
+      badge.className = openCount > 0 
+        ? "text-xs font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200"
+        : "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+    }
+
+    if (tickets.length === 0) {
+      container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Hələ ki müəllimlərdən heç bir sual və ya müraciət daxil olmayıb.</div>`;
+      return;
+    }
+
+    container.innerHTML = tickets.map(t => {
+      const isOpen = t.status === 'open';
+      const lastReply = t.replies && t.replies.length > 0 ? t.replies.slice(-1)[0] : null;
+
+      return `
+        <div class="py-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
+                ${t.teacherName.charAt(0)}
+              </span>
+              <div>
+                <h4 class="text-xs font-bold text-slate-900">${t.teacherName} — <span class="text-indigo-600">${t.subject}</span></h4>
+                <span class="text-[10px] text-slate-400">${new Date(t.createdAt).toLocaleString('az-AZ')}</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${isOpen ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${isOpen ? '● Cavab Gözləyir' : '✓ Cavablandırıldı'}
+            </span>
+          </div>
+
+          <p class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">${t.message}</p>
+
+          ${lastReply ? `
+            <div class="bg-indigo-50/70 p-3 rounded-xl border border-indigo-100 text-xs text-indigo-950 space-y-0.5">
+              <span class="font-bold text-[10px] uppercase text-indigo-700">👑 Sizin Cavabınız:</span>
+              <p class="text-indigo-900">${lastReply.text}</p>
+            </div>
+          ` : ''}
+
+          <div class="flex items-center space-x-2 pt-1">
+            <input type="text" id="replyInput_${t.id}" placeholder="Müəllimə cavabınızı yazın..." class="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <button onclick="replyAdminTicket('${t.id}')" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+              Cavabla
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    console.error("Admin tickets error:", e);
+  }
+}
+
+async function replyAdminTicket(ticketId) {
+  const input = document.getElementById(`replyInput_${ticketId}`);
+  const replyText = input ? input.value.trim() : '';
+  if (!replyText) {
+    alert("Zəhmət olmasa cavab mətnini daxil edin!");
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/support/tickets/${ticketId}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ replyText })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert("✅ Cavabınız müəllimə çatdırıldı!");
+      loadAdminTickets();
+    }
+  } catch (e) {
+    alert("Xəta: " + e.message);
+  }
+}
+
+// -------------------------------------------------------------
+// REKLAM BANNERLƏRİ
+// -------------------------------------------------------------
+const AD_AUDIENCE_LABELS = { all: 'Hamı', parent: 'Valideynlər', teacher: 'Müəllimlər', student: 'Şagirdlər' };
+const AD_PLACEMENT_LABELS = { all: 'Bütün səhifələr', search: 'Axtarış', profile: 'Müəllim elanı', teacher: 'Müəllim paneli', student: 'Şagird paneli' };
+
+async function loadAdminAds() {
+  const box = document.getElementById('adminAdsList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/ads');
+    const data = await res.json();
+    const ads = data.ads || [];
+
+    if (ads.length === 0) {
+      box.innerHTML = '<p class="text-slate-400">Hələ reklam yoxdur.</p>';
+      return;
+    }
+
+    box.innerHTML = ads.map(ad => `
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${ad.active !== false ? 'border-slate-200 bg-slate-50' : 'border-slate-200 bg-slate-100 opacity-60'}">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 truncate">${ad.title}</div>
+          <div class="text-[10px] text-slate-500">
+            ${AD_AUDIENCE_LABELS[ad.audience] || ad.audience} · ${AD_PLACEMENT_LABELS[ad.placement] || ad.placement}
+            ${ad.linkUrl ? ' · 🔗' : ''}
+          </div>
+        </div>
+        <div class="flex items-center gap-1 flex-shrink-0">
+          <button onclick="toggleAdminAd('${ad.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${ad.active !== false ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}">
+            ${ad.active !== false ? 'Aktiv' : 'Söndürülüb'}
+          </button>
+          <button onclick="deleteAdminAd('${ad.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Sil</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = `<p class="text-rose-600">Xəta: ${e.message}</p>`;
+  }
+}
+
+async function saveAdminAd() {
+  const title = document.getElementById('adTitle').value.trim();
+  if (!title) {
+    alert('Reklam başlığı daxil edin.');
+    return;
+  }
+
+  const payload = {
+    title,
+    text: document.getElementById('adText').value.trim(),
+    mediaUrl: document.getElementById('adMedia').value.trim(),
+    linkUrl: document.getElementById('adLink').value.trim(),
+    audience: document.getElementById('adAudience').value,
+    placement: document.getElementById('adPlacement').value
+  };
+
+  try {
+    const res = await fetch('/api/admin/ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) {
+      alert(data.message || 'Əlavə edilə bilmədi');
+      return;
+    }
+
+    document.getElementById('adTitle').value = '';
+    document.getElementById('adText').value = '';
+    document.getElementById('adMedia').value = '';
+    document.getElementById('adLink').value = '';
+
+    loadAdminAds();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function toggleAdminAd(id) {
+  try {
+    await fetch(`/api/admin/ads/${id}/toggle`, { method: 'POST' });
+    loadAdminAds();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function deleteAdminAd(id) {
+  if (!confirm('Bu reklamı silmək istəyirsiniz?')) return;
+  try {
+    await fetch(`/api/admin/ads/${id}`, { method: 'DELETE' });
+    loadAdminAds();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('adminAdsList')) loadAdminAds();
+});
+
+// -------------------------------------------------------------
+// MÜƏLLİMİ REDAKTƏ ET / SİL
+// -------------------------------------------------------------
+let editingTeacherId = null;
+
+async function openEditTeacherModal(teacherId) {
+  try {
+    const res = await fetch('/api/teachers');
+    const data = await res.json();
+    const teacher = (data.teachers || []).find(t => t.id === teacherId);
+    if (!teacher) return alert('Müəllim tapılmadı');
+
+    editingTeacherId = teacher.id;
+    document.getElementById('etName').value = teacher.name || '';
+    document.getElementById('etSubject').value = teacher.subject || '';
+    document.getElementById('etPhone').value = teacher.phone || '';
+    document.getElementById('etUsername').value = teacher.username || '';
+    document.getElementById('etPassword').value = teacher.password || '';
+    document.getElementById('etFee').value = Number(teacher.subscriptionFee) || 0;
+
+    const modal = document.getElementById('adminEditTeacherModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+function closeEditTeacherModal() {
+  const modal = document.getElementById('adminEditTeacherModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function saveEditTeacher() {
+  if (!editingTeacherId) return;
+
+  try {
+    const res = await fetch(`/api/admin/teachers/${editingTeacherId}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('etName').value,
+        subject: document.getElementById('etSubject').value,
+        phone: document.getElementById('etPhone').value,
+        username: document.getElementById('etUsername').value,
+        password: document.getElementById('etPassword').value,
+        subscriptionFee: document.getElementById('etFee').value
+      })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanıla bilmədi');
+
+    closeEditTeacherModal();
+    loadAdminData();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function loadAdminPaymentRequests() {
+  const box = document.getElementById('adminPaymentRequestsList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/payment-requests');
+    const data = await res.json();
+    const requests = (data.requests || []).filter(r => r.status === 'pending');
+
+    if (requests.length === 0) {
+      box.innerHTML = '<p class="text-slate-400">Gözləyən sorğu yoxdur.</p>';
+      return;
+    }
+
+    box.innerHTML = requests.map(r => `
+      <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-700 truncate">${r.teacherName} — ${r.months} ay</div>
+          <div class="text-[10px] text-slate-400">${new Date(r.createdAt).toLocaleString('az-AZ')} · ödəniş: ${r.due} AZN</div>
+        </div>
+        <button onclick="confirmPaymentRequest('${r.id}', ${r.due})" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Təsdiqlə</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function confirmPaymentRequest(requestId, due) {
+  const value = prompt('Alınan məbləğ (AZN):', due);
+  if (value === null) return;
+
+  try {
+    const res = await fetch(`/api/admin/payment-requests/${requestId}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: Number(value) || 0 })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    loadAdminPaymentRequests();
+    loadAdminNetwork();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function loadAdminNetwork() {
+  const box = document.getElementById('adminNetworkList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/network');
+    const data = await res.json();
+    const nodes = data.teachers || [];
+    const byId = {};
+    nodes.forEach(n => { byId[n.id] = n; });
+
+    const depthOf = (node) => {
+      let d = 0;
+      let parent = node.referredBy;
+      const seen = new Set();
+      while (parent && byId[parent] && !seen.has(parent)) {
+        seen.add(parent);
+        d++;
+        parent = byId[parent].referredBy;
+      }
+      return d;
+    };
+
+    const sorted = nodes.slice().sort((a, b) => depthOf(a) - depthOf(b) || String(a.name).localeCompare(String(b.name), 'az'));
+
+    box.innerHTML = sorted.map(n => `
+      <div class="p-2 rounded-xl border border-slate-200 bg-slate-50" style="margin-left:${depthOf(n) * 18}px">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800">${n.referredBy ? '↳ ' : '👑 '}${n.name}</span>
+            <span class="text-slate-400">· ${n.subject || '—'} · ${n.activeMonths} ay aktiv</span>
+            <div class="text-[10px] text-slate-400">@${n.username || '—'} · kod: ${n.referralCode || '—'} · ${n.children.length} alt istifadəçi</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <input id="rate_${n.id}" type="number" min="0" max="90" value="${n.commissionRate}" class="w-14 px-2 py-1 rounded-lg border border-slate-200 text-center font-bold">
+            <span class="text-slate-400">%</span>
+            <button onclick="setCommissionRate('${n.id}')" class="px-2 py-1 bg-indigo-600 text-white rounded-lg font-bold">Saxla</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-1">
+          <span class="text-[10px] text-slate-500">
+            Komissiya: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
+          </span>
+          <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Şəbəkə yüklənmədi.</p>';
+  }
+}
+
+async function setCommissionRate(teacherId) {
+  const input = document.getElementById('rate_' + teacherId);
+  if (!input) return;
+
+  try {
+    const res = await fetch('/api/admin/commission', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teacherId, rate: input.value })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    loadAdminNetwork();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function recordPayout(teacherId) {
+  const value = prompt('Nağd ödənilən məbləğ (AZN):');
+  if (value === null) return;
+
+  const amount = Number(value);
+  if (!(amount > 0)) return alert('Məbləği düzgün daxil edin.');
+
+  const note = prompt('Qeyd (ixtiyari):') || '';
+
+  try {
+    const res = await fetch('/api/admin/payout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teacherId, amount, note })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    loadAdminNetwork();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function cleanupDatabase(action) {
+  const isGroups = action === 'empty_groups';
+  const question = isGroups
+    ? 'Şagirdi olmayan bütün qruplar silinsin?'
+    : 'Nə qrupu, nə şagirdi olan müəllim hesabları silinsin?';
+
+  if (!confirm(question)) return;
+
+  try {
+    const res = await fetch('/api/admin/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action })
+    });
+    const data = await res.json();
+    const box = document.getElementById('cleanupResult');
+
+    if (!data.success) {
+      if (box) box.innerText = data.message || 'Alınmadı';
+      return;
+    }
+
+    if (box) {
+      const names = isGroups ? (data.groups || []) : (data.teachers || []);
+      box.innerText = `${data.removed} ədəd silindi${names.length ? ': ' + names.join(', ') : ''}`;
+    }
+
+    loadAdminData();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function testAiKey() {
+  const el = document.getElementById('aiTestResult');
+  if (el) {
+    el.className = 'text-[11px] text-slate-500';
+    el.innerText = 'Açar yoxlanılır...';
+  }
+
+  const geminiApiKey = document.getElementById('adminGeminiApiKey').value.trim();
+  const openrouterApiKey = document.getElementById('adminOpenrouterApiKey').value.trim();
+  const groqApiKey = document.getElementById('adminGroqApiKey').value.trim();
+  const openrouterModel = document.getElementById('adminOpenrouterModel')?.value.trim() || '';
+
+  try {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ geminiApiKey, openrouterApiKey, groqApiKey, openrouterModel })
+    });
+
+    const res = await fetch('/api/ai/test', { method: 'POST' });
+    const data = await res.json();
+
+    if (data.success) {
+      if (el) {
+        el.className = 'text-[11px] text-emerald-700 font-bold';
+        el.innerText = `✅ Gemini işləyir (${data.model}): ${data.answer || 'OK'}`;
+      }
+    } else {
+      if (el) {
+        el.className = 'text-[11px] text-rose-600';
+        el.innerText = `❌ Xəta${data.status ? ' ' + data.status : ''}: ${data.message || 'cavab yoxdur'}`;
+      }
+    }
+  } catch (e) {
+    if (el) {
+      el.className = 'text-[11px] text-rose-600';
+      el.innerText = '❌ ' + e.message;
+    }
+  }
+}
+
+async function saveAdminAccount() {
+  const username = document.getElementById('adminAccountUsername')?.value.trim() || '';
+  const currentPassword = document.getElementById('adminAccountCurrentPass')?.value || '';
+  const password = document.getElementById('adminAccountNewPass')?.value || '';
+
+  if (!currentPassword) return alert('Cari şifrəni daxil edin.');
+
+  try {
+    const res = await fetch('/api/admin/account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, currentPassword, password })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yenilənmədi');
+
+    alert('Admin hesabı yeniləndi. Yenidən daxil olun.');
+    localStorage.removeItem('auth_token');
+    sessionStorage.removeItem('repetitor_admin_auth');
+    location.reload();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function loadSubAdmins() {
+  const box = document.getElementById('subAdminsList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/subadmins');
+    const data = await res.json();
+    const list = data.subAdmins || [];
+
+    if (list.length === 0) {
+      box.innerHTML = '<p class="text-slate-400">Hələ köməkçi yoxdur.</p>';
+      return;
+    }
+
+    const labels = { teachers: 'Müəllimlər', finance: 'Maliyyə', ads: 'Reklam', system: 'Backup', settings: 'Parametrlər' };
+
+    box.innerHTML = list.map(s => `
+      <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+        <div class="min-w-0">
+          <span class="font-bold text-slate-700">${s.name}</span>
+          <span class="text-slate-400">@${s.username}</span>
+          <div class="text-[10px] text-slate-400">${(s.permissions || []).map(p => labels[p] || p).join(', ') || 'icazəsiz'}</div>
+        </div>
+        <button onclick="deleteSubAdmin('${s.id}')" class="px-2 py-1 text-rose-600 font-bold">✕</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function addSubAdmin() {
+  const name = document.getElementById('subAdminName')?.value.trim() || '';
+  const username = document.getElementById('subAdminUsername')?.value.trim() || '';
+  const password = document.getElementById('subAdminPassword')?.value || '';
+
+  const permissions = [];
+  if (document.getElementById('subPermTeachers')?.checked) permissions.push('teachers');
+  if (document.getElementById('subPermFinance')?.checked) permissions.push('finance');
+  if (document.getElementById('subPermAds')?.checked) permissions.push('ads');
+  if (document.getElementById('subPermSystem')?.checked) permissions.push('system');
+  if (document.getElementById('subPermSettings')?.checked) permissions.push('settings');
+
+  if (!name || !username || !password) return alert('Ad, nikneym və şifrə lazımdır.');
+
+  try {
+    const res = await fetch('/api/admin/subadmins', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, username, password, permissions })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Əlavə edilmədi');
+
+    document.getElementById('subAdminName').value = '';
+    document.getElementById('subAdminUsername').value = '';
+    document.getElementById('subAdminPassword').value = '';
+    loadSubAdmins();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function deleteSubAdmin(id) {
+  if (!confirm('Bu köməkçini silmək istəyirsiniz?')) return;
+
+  try {
+    await fetch(`/api/admin/subadmins/${id}`, { method: 'DELETE' });
+    loadSubAdmins();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function loadAdminBackups() {
+  const box = document.getElementById('adminBackupsList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/backups');
+    const data = await res.json();
+    const list = data.backups || [];
+
+    if (list.length === 0) {
+      box.innerHTML = '<p class="text-slate-400">Hələ backup yoxdur.</p>';
+      return;
+    }
+
+    box.innerHTML = list.slice(0, 15).map(b => `
+      <div class="flex items-center justify-between py-1 border-b border-slate-100 last:border-0">
+        <span class="font-mono text-[10px] truncate">${b.name}</span>
+        <span class="text-slate-400 whitespace-nowrap">${b.sizeKb} KB</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function createBackupNow() {
+  try {
+    const res = await fetch('/api/admin/backup', { method: 'POST' });
+    const data = await res.json();
+    if (!data.success) return alert('Backup alınmadı');
+
+    loadAdminBackups();
+    alert('Backup alındı: ' + data.name);
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function saveJitsiSettings() {
+  const payload = {
+    jitsiDomain: document.getElementById('adminJitsiDomain')?.value || '',
+    jitsiAppId: document.getElementById('adminJitsiAppId')?.value || '',
+    jitsiKid: document.getElementById('adminJitsiKid')?.value || '',
+    jitsiPrivateKey: document.getElementById('adminJitsiPrivateKey')?.value || '',
+    jitsiJwtSecret: document.getElementById('adminJitsiJwtSecret')?.value || ''
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanıla bilmədi');
+
+    alert('Jitsi parametrləri yadda saxlanıldı.');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function saveEpointSettings() {
+  const payload = {
+    epointEnabled: !!document.getElementById('adminEpointEnabled')?.checked,
+    epointPublicKey: document.getElementById('adminEpointPublicKey')?.value || '',
+    epointPrivateKey: document.getElementById('adminEpointPrivateKey')?.value || '',
+    epointApiUrl: document.getElementById('adminEpointApiUrl')?.value || '',
+    epointCallbackSecret: document.getElementById('adminEpointCallbackSecret')?.value || '',
+    epointCurrency: document.getElementById('adminEpointCurrency')?.value || 'AZN'
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanıla bilmədi');
+
+    alert('Epoint parametrləri yadda saxlanıldı.');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function deleteTeacher(teacherId, teacherName) {
+  if (!confirm(`"${teacherName}" müəllimini silmək istəyirsiniz?\n\nOnun bütün qrupları, şagirdləri, tapşırıqları və ödəniş qeydləri də silinəcək.`)) return;
+
+  try {
+    const res = await fetch(`/api/admin/teachers/${teacherId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Silinə bilmədi');
+
+    loadAdminData();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function loadAdminTransactions() {
+  const box = document.getElementById('adminTransactionsList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/transactions');
+    const data = await res.json();
+    const list = data.transactions || [];
+
+    if (list.length === 0) {
+      box.innerHTML = '<p class="text-slate-400">Hələ ödəniş yoxdur.</p>';
+      return;
+    }
+
+    box.innerHTML = list.slice(0, 30).map(t => `
+      <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-700 truncate">${t.teacherName || t.teacherId} — ${t.months} ay</div>
+          <div class="text-[10px] text-slate-400">${new Date(t.createdAt).toLocaleString('az-AZ')}</div>
+        </div>
+        <div class="text-right">
+          <div class="font-bold text-slate-800">${t.amount} AZN</div>
+          <div class="${t.status === 'paid' ? 'text-emerald-600' : t.status === 'failed' ? 'text-rose-600' : 'text-amber-600'} font-bold">${t.status}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}

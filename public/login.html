@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giriş — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
+
+  <header class="bg-white border-b border-slate-200 py-4 px-4 sm:px-8 shadow-sm sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <a href="/" class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-indigo-100">R</div>
+        <div>
+          <span class="font-extrabold text-lg text-slate-900 tracking-tight">Repetitor<span class="text-indigo-600">AI</span></span>
+          <p class="text-[11px] text-slate-500">Azərbaycan Təhsili üçün Ağıllı Repetitor Platforması</p>
+        </div>
+      </a>
+
+      <div class="flex items-center space-x-2">
+        <a href="/" class="text-xs font-bold text-slate-500 hover:text-slate-800">← Ana səhifə</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto w-full px-4 py-12 flex-1 flex flex-col justify-center text-center space-y-8">
+    <div class="space-y-3">
+      <span class="px-3.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 inline-block">
+        🔐 Sistemə giriş
+      </span>
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">Rolunuzu seçin</h1>
+      <p class="text-sm text-slate-500 max-w-xl mx-auto">
+        Hər istifadəçi üçün fərdi login ünvanı, nikneym və parolla qorunan sistem.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 text-left max-w-3xl mx-auto">
+      <a href="/teacher.html" class="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-indigo-300 transition group flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xl group-hover:scale-110 transition">👨‍🏫</div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Müəllim Kabineti</h3>
+            <p class="text-xs text-slate-500 mt-1">Dərslikdən foto ilə test yaratma, qruplar, şagird çatı və WhatsApp hesabatları.</p>
+          </div>
+        </div>
+        <div class="pt-6 flex items-center justify-between text-xs font-bold text-indigo-700">
+          <span>Daxil Ol →</span>
+          <span class="font-mono text-[10px] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">/teacher.html</span>
+        </div>
+      </a>
+
+      <a href="/student.html" class="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-emerald-300 transition group flex flex-col justify-between">
+        <div class="space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xl group-hover:scale-110 transition">🧑‍🎓</div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Şagird Portalı</h3>
+            <p class="text-xs text-slate-500 mt-1">Nikneym və parolla giriş, ekranda əllə yazmaq, dəftər fotosu və dərhal AI balı.</p>
+          </div>
+        </div>
+        <div class="pt-6 flex items-center justify-between text-xs font-bold text-emerald-700">
+          <span>Daxil Ol →</span>
+          <span class="font-mono text-[10px] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">/student.html</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="pt-4 text-center space-y-2">
+      <div>
+        <span class="text-xs text-slate-400">Valideynlər üçün fərdi tərəqqi kartı:</span>
+        <a href="/parent.html?code=ayxan-1001" class="text-xs font-bold text-indigo-600 hover:underline ml-1">Canlı Valideyn Baxışı Nümunəsi →</a>
+      </div>
+      <div>
+        <span class="text-xs text-slate-400">Repetitor axtarırırsınız?</span>
+        <a href="/search" class="text-xs font-bold text-emerald-700 hover:underline ml-1">Fənn, ərazi və marşrut üzrə müəllim tap →</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200">
+    RepetitorAI Platforması — Müəllim, Şagird və Valideyn Ekosistemi
+  </footer>
+
+  <script src="i18n.js"></script>
+</body>
+</html>

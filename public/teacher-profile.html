@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Müəllim profili — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <a href="/search" class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-lg">R</div>
+        <div>
+          <span class="font-extrabold text-base text-slate-900">Repetitor<span class="text-indigo-600">AI</span></span>
+          <p class="text-[11px] text-slate-500">Müəllim profili</p>
+        </div>
+      </a>
+      <a href="/search" class="text-xs font-bold text-slate-500 hover:text-slate-800">← Axtarışa qayıt</a>
+    </div>
+  </header>
+
+  <main id="profileMain" class="max-w-4xl mx-auto px-4 py-6 space-y-5">
+    <div class="p-10 text-center text-sm text-slate-400">Yüklənir...</div>
+  </main>
+
+  <!-- MODAL: MÜRACİƏT -->
+  <div id="inquiryModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">✉️ Müraciət</h3>
+        <button onclick="closeInquiry()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
+      </div>
+      <p id="inquiryGroupName" class="text-[11px] text-slate-500"></p>
+      <input id="inqName" type="text" placeholder="Adınız" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200">
+      <input id="inqPhone" type="tel" placeholder="Telefon (+994...)" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200">
+      <textarea id="inqMessage" rows="3" placeholder="Qısa qeyd (ixtiyari)" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200"></textarea>
+      <p id="inquiryError" class="hidden text-[11px] text-rose-600"></p>
+      <div class="flex gap-2">
+        <button onclick="closeInquiry()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">İmtina</button>
+        <button onclick="sendInquiry()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">Göndər</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="py-6 text-center text-[11px] text-slate-400">
+    RepetitorAI — müəllim və valideyn arasında şəffaf körpü
+  </footer>
+
+  <script src="teacher-profile.js"></script>
+</body>
+</html>

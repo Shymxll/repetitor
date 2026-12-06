@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Şagird Portalı — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-100 flex flex-col justify-between text-slate-800">
+
+  <!-- Yuxarı Başlıq -->
+  <header class="bg-white border-b border-slate-200 py-3.5 px-4 shadow-sm sticky top-0 z-20">
+    <div class="max-w-xl mx-auto flex items-center justify-between">
+      <div onclick="goHome()" class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition" title="Ana Səhifəyə Qayıt">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+          R
+        </div>
+        <span class="font-bold text-slate-900 tracking-tight text-sm">Repetitor<span class="text-indigo-600">AI</span> / <span data-i18n="student_title">Şagird</span></span>
+      </div>
+
+      <!-- Dil, Gecə/Gündüz və Çat -->
+      <div class="flex items-center space-x-2">
+        <select id="langSelect" onchange="changeLanguage(this.value)" class="text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
+          <option value="az">🇦🇿 AZ</option>
+          <option value="ru">🇷🇺 RU</option>
+          <option value="en">🇬🇧 EN</option>
+        </select>
+
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          🌙 Gecə
+        </button>
+
+        <!-- Bildiriş Zəngi -->
+        <div class="relative">
+          <button id="btnStudentNotifs" onclick="toggleStudentNotifs()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 relative transition" title="Bildirişlər və Xəbərdarlıqlar">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="studentNotifBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <!-- Dropdown -->
+          <div id="studentNotifDropdown" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 p-3 space-y-2">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+              <span class="text-xs font-bold text-slate-800">🔔 Xəbərdarlıqlar</span>
+              <span id="studentNotifCountText" class="text-[10px] text-slate-400 font-semibold">0 bildiriş</span>
+            </div>
+            <div id="studentNotifsList" class="space-y-1.5 text-xs max-h-60 overflow-y-auto">
+              <p class="text-slate-400 text-center py-3">Bildiriş yoxdur.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Məktublar -->
+        <div class="relative">
+          <button onclick="openStudentMail()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 relative transition" title="Müəllimdən gələn mesajlar">
+            <span class="text-base">✉️</span>
+            <span id="studentMailBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-indigo-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
+          </button>
+        </div>
+
+        <button id="btnOpenStudentChat" onclick="toggleStudentChat()" class="hidden p-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-xs flex items-center space-x-1">
+          <i data-lucide="message-square" class="w-4 h-4"></i>
+          <span data-i18n="ask_teacher">Müəllimə Yaz</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TAYMER BAR (YALNIZ TAYMERLİ İMTAHANDA AÇILIR) -->
+    <div id="countdownTimerBar" class="hidden bg-gradient-to-r from-amber-500 to-rose-500 text-white px-4 py-2 mt-2 rounded-2xl max-w-xl mx-auto shadow-md flex items-center justify-between animate-pulse">
+      <div class="flex items-center space-x-2">
+        <span class="text-lg">⏱️</span>
+        <span class="text-xs font-bold uppercase tracking-wider">İmtahan Vaxtı:</span>
+        <span id="timerDisplay" class="font-mono text-base font-extrabold bg-black/20 px-2 py-0.5 rounded-lg">05:00</span>
+      </div>
+      <button type="button" onclick="requestMoreTime()" class="px-3 py-1 bg-white text-rose-700 hover:bg-rose-50 rounded-xl text-xs font-extrabold shadow-sm transition">
+        +5 Dəq Vaxt İstə
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto w-full px-4 py-8 flex-1 flex flex-col justify-center">
+
+    <!-- 1. GİRİŞ EKRANI (NİKNEYM VƏ PAROL) -->
+    <div id="pinScreen" class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-inner">
+        <i data-lucide="key-round" class="w-8 h-8"></i>
+      </div>
+
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900" data-i18n="student_title">Şagird Portalı</h2>
+        <p class="text-xs text-slate-500 mt-1">Müəlliminizin təyin etdiyi nikneym və parolu daxil edin</p>
+      </div>
+
+      <form onsubmit="handleStudentLogin(event)" class="space-y-3.5 text-left max-w-xs mx-auto">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="username">Şagird Nikneymi:</label>
+          <input type="text" id="studentUsernameInput" value="ayxan" placeholder="Məs: ayxan" required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="password">Şifrə / PIN:</label>
+          <input type="password" id="studentPasswordInput" value="1001" placeholder="Parolu daxil edin" required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+        </div>
+
+        <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold text-xs shadow-md shadow-indigo-100 transition flex items-center justify-center space-x-2">
+          <span data-i18n="login_btn">Daxil Ol</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <p class="text-[11px] text-slate-400">Nümunə: Nikneym: <strong class="text-indigo-600">ayxan</strong> | Şifrə: <strong class="text-indigo-600">1001</strong></p>
+    </div>
+
+    <!-- 2. TAPŞIRIQ SEÇİMİ VƏ DASHBOARD -->
+    <div id="dashboardScreen" class="hidden space-y-4">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900" id="welcomeStudentName">Salam, Şagird</h2>
+          <p class="text-xs text-slate-500" id="welcomeGroupInfo">Qrup və Müəllim</p>
+        </div>
+        <button onclick="logoutStudent()" class="text-xs text-red-500 font-bold hover:underline" data-i18n="logout">Çıxış</button>
+      </div>
+
+      <!-- TƏHSİL HAQQI / 1 DƏRS QALMIŞ XƏBƏRDARLIQ BANERİ -->
+      <div id="studentFeeWarningBanner" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4 rounded-2xl shadow-sm text-xs space-y-1">
+        <div class="flex items-center space-x-2 text-amber-900 font-bold">
+          <span class="text-base">⚠️</span>
+          <span id="studentFeeWarningTitle">Təhsil Haqqı Xatırlatması</span>
+        </div>
+        <p class="text-amber-800 text-[11px] leading-relaxed" id="studentFeeWarningText">
+          Dərslər paketinizin bitməsinə cəmi 1 dərs qaldı. Dərslərin fasiləsiz davam etməsi üçün zəhmət olmasa ödənişi edin.
+        </p>
+      </div>
+
+      <!-- DAVAMİYYƏT & CANLI ONLİNE DƏRS KARTI -->
+      <div id="studentAttendanceCard" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">📍</span>
+            <div>
+              <h3 class="text-xs font-bold text-slate-900">Dərsə Giriş (Davamiyyət)</h3>
+              <p class="text-[10px] text-slate-500" id="studentAttendStatusText">İştirakı müəllim qeyd edir — siz sadəcə QR kodu göstərin</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="openSelfCheckinQr()" id="btnStudentQr" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+              🔳 Mən sinifdəyəm (QR)
+            </button>
+          </div>
+        </div>
+
+        <!-- Canlı Online Dərs Başlayıbsa -->
+        <div id="studentLiveOnlineBox" class="hidden p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+            <div>
+              <span class="text-xs font-extrabold text-emerald-900 block">🎥 Canlı Online Dərs Başlayıb!</span>
+              <span class="text-[10px] text-emerald-700" id="liveOnlineClassTitle">Qoşulduqda davamiyyətiniz avtomatik qeyd olunacaq.</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="openStudentWhiteboard()" class="px-3 py-2 bg-white hover:bg-slate-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap">
+              🖍 Lövhə
+            </button>
+            <button onclick="joinLiveOnlineClass()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap">
+              Qoşul →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SON DƏRS HESABATI -->
+      <div id="studentLessonCard" class="hidden bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-slate-900">📊 Son dərs</h3>
+          <span id="lessonCardStatus" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">—</span>
+        </div>
+        <div id="lessonCardBody" class="text-[11px] text-slate-600">Yüklənir...</div>
+      </div>
+
+      <!-- DƏRS QİYMƏTLƏNDİRMƏLƏRİ -->
+      <div id="studentEvaluationsCard" class="hidden bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-slate-900">📝 Dərs qiymətləndirmələri</h3>
+          <span id="studentEvalAvg" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">—</span>
+        </div>
+        <div id="studentEvaluationsList" class="space-y-1.5 text-[11px] text-slate-600"></div>
+      </div>
+
+      <div id="studentAds" class="space-y-2"></div>
+
+      <!-- MƏNİM MÜƏLLİMLƏRİM VƏ QRUPLARIM (DÜYMƏ / KARTLAR) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center">
+            <i data-lucide="graduation-cap" class="w-4 h-4 text-indigo-600 mr-1.5"></i>
+            Mənim Müəllimlərim və Qruplarım:
+          </span>
+          <span id="enrollmentCountBadge" class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">1 fənn</span>
+        </div>
+        <div id="studentTeacherCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+
+      <!-- ÇOXMÜƏLLİMLİ ŞAGİRD ÜÇÜN FƏNN SEÇİCİ FİLTRİ -->
+      <div id="studentSubjectsBar" class="hidden flex items-center gap-2 overflow-x-auto pb-1 pt-1">
+        <div id="subjectsChipsContainer" class="flex items-center gap-1.5 overflow-x-auto">
+          <!-- JS ilə dinamik doldurulacaq -->
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider" id="assignmentsListHeading">Aktiv Tapşırıqlar və İmtahanlar</h3>
+          <span id="activeSubjectBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Bütün Fənlər</span>
+        </div>
+        <div id="studentAssignmentsList" class="space-y-3">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+
+      <!-- ÜMUMİ NƏTİCƏLƏRİM VƏ SON İMTAHAN STATİSTİKASI -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center">
+            <span class="mr-1.5">📊</span> Ümumi Nəticələrim & Son İmtahanlar
+          </h3>
+          <span id="totalAvgBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Orta: 0%</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+            <span class="text-[10px] text-slate-400 font-bold block">Tamamlanan</span>
+            <span class="text-base font-extrabold text-indigo-600" id="statStudentDoneCount">0</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+            <span class="text-[10px] text-slate-400 font-bold block">Son Nəticə</span>
+            <span class="text-base font-extrabold text-emerald-600" id="statStudentLastScore">-</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+            <span class="text-[10px] text-slate-400 font-bold block">Orta Bal</span>
+            <span class="text-base font-extrabold text-violet-600" id="statStudentAvgPct">0%</span>
+          </div>
+        </div>
+
+        <div id="studentResultsHistoryList" class="space-y-2.5">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. TESTİ HƏLL ETMƏ EKRANI -->
+    <div id="solveScreen" class="hidden space-y-4">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100 uppercase" id="solveTopicBadge">Fənn</span>
+          <h2 class="text-base font-bold text-slate-900 mt-1" id="solveTitle">Tapşırıq Başlığı</h2>
+        </div>
+        <button onclick="backToDashboard()" class="text-xs text-slate-400 hover:text-slate-600 font-semibold" data-i18n="cancel">Geri qayıt</button>
+      </div>
+
+      <form id="solveForm" class="space-y-4">
+        <div id="solveQuestionsContainer" class="space-y-4">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+
+        <!-- Psixoloji və Əhval Mikro-Sorğusu -->
+        <div class="bg-gradient-to-r from-violet-50 to-indigo-50 p-5 rounded-2xl border border-indigo-100 space-y-3">
+          <div class="flex items-center space-x-2">
+            <span class="text-base">🧠</span>
+            <h4 class="text-xs font-bold text-indigo-950 uppercase">Bugünkü əhvalın və enerjin necədir?</h4>
+          </div>
+          <p class="text-xs text-slate-600">Süni intellekt nəticəni təhlil edərkən yorğunluq dərəcənizi və sərf olunan vaxtı nəzərə alacaq:</p>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="p-3 bg-white rounded-xl border border-indigo-100 flex items-center space-x-2 cursor-pointer hover:border-indigo-400">
+              <input type="radio" name="studentMood" value="confident" checked class="text-indigo-600">
+              <span class="font-medium">🚀 İnamlı və Rahatam</span>
+            </label>
+            <label class="p-3 bg-white rounded-xl border border-indigo-100 flex items-center space-x-2 cursor-pointer hover:border-indigo-400">
+              <input type="radio" name="studentMood" value="normal" class="text-indigo-600">
+              <span class="font-medium">😐 Normalam</span>
+            </label>
+            <label class="p-3 bg-white rounded-xl border border-indigo-100 flex items-center space-x-2 cursor-pointer hover:border-indigo-400">
+              <input type="radio" name="studentMood" value="tired" class="text-indigo-600">
+              <span class="font-medium">😴 Yorğunam</span>
+            </label>
+            <label class="p-3 bg-white rounded-xl border border-indigo-100 flex items-center space-x-2 cursor-pointer hover:border-indigo-400">
+              <input type="radio" name="studentMood" value="stressed" class="text-indigo-600">
+              <span class="font-medium">⚡ Tələskənəm</span>
+            </label>
+          </div>
+        </div>
+
+        <button type="button" onclick="submitExam()" id="btnSubmitExam" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-md shadow-emerald-100 transition flex items-center justify-center space-x-2">
+          <i data-lucide="check-circle" class="w-5 h-5"></i>
+          <span data-i18n="submit_exam">Cavabları Təsdiqlə və Yoxla</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- 4. NƏTİCƏ EKRANI -->
+    <div id="resultScreen" class="hidden space-y-4">
+      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-xl text-center space-y-4">
+        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl font-bold">
+          🎉
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900" data-i18n="exam_done">İmtahan Yoxlanıldı!</h2>
+          <p class="text-xs text-slate-500 mt-1">Süni İntellekt nəticənizi, sərf etdiyiniz vaxtı və əlyazmanızı dəyərləndirdi</p>
+        </div>
+
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex justify-around">
+          <div>
+            <span class="text-[11px] text-slate-400 font-bold block">Toplanan Bal</span>
+            <span class="text-2xl font-extrabold text-indigo-600" id="resScore">0/0</span>
+          </div>
+          <div class="border-r border-slate-200"></div>
+          <div>
+            <span class="text-[11px] text-slate-400 font-bold block">Müvəffəqiyyət</span>
+            <span class="text-2xl font-extrabold text-emerald-600" id="resPercent">0%</span>
+          </div>
+          <div class="border-r border-slate-200"></div>
+          <div>
+            <span class="text-[11px] text-slate-400 font-bold block">Sərf Olunan Vaxt</span>
+            <span class="text-base font-extrabold text-slate-700 mt-1 block" id="resTimeTaken">0 dəq</span>
+          </div>
+        </div>
+
+        <div class="bg-indigo-50/70 p-4 rounded-2xl border border-indigo-100 text-left space-y-1">
+          <span class="text-[11px] font-bold text-indigo-800 uppercase tracking-wider flex items-center">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 mr-1 text-indigo-600"></i> <span data-i18n="ai_feedback">AI Şərhi və Tövsiyəsi:</span>
+          </span>
+          <p class="text-xs text-slate-700 leading-relaxed" id="resAiFeedback">-</p>
+        </div>
+
+        <div id="resQuestionsBreakdown" class="text-left text-xs space-y-2 pt-2 border-t border-slate-100">
+          <!-- Hər sualın nəticəsi -->
+        </div>
+
+        <button onclick="backToDashboard()" class="w-full py-3 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition">
+          Əsas Səhifəyə Qayıt
+        </button>
+      </div>
+    </div>
+
+    <!-- 5. ŞAGİRDİN MÜƏLLİMLƏ ÇAT EKRANI -->
+    <div id="studentChatScreen" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <h3 class="text-xs font-bold text-slate-900" id="chatTeacherHeaderTitle">Müəllim ilə Çat</h3>
+          <p class="text-[10px] text-slate-400">Başa düşmədiyiniz sualları birbaşa soruşun</p>
+        </div>
+        <div class="flex items-center space-x-2">
+          <select id="chatTeacherSelect" onchange="changeChatTeacher(this.value)" class="text-xs bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold px-2.5 py-1.5 rounded-xl hidden">
+            <!-- JS ilə doldurulacaq -->
+          </select>
+          <button onclick="goHome()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">← Ana Səhifə</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[450px] overflow-hidden">
+        <div id="studentChatMessages" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/50">
+          <!-- Mesajlar gələcək -->
+        </div>
+
+        <div class="p-3 border-t border-slate-200 bg-white flex items-center space-x-2">
+          <button id="studentMicBtn" onclick="toggleStudentVoice()" title="Səsli mesaj" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">🎤</button>
+          <input type="text" id="studentChatInput" placeholder="Müəllimə sualınızı yazın..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button onclick="sendStudentChatMessage()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition" data-i18n="send">
+            Göndər
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: EKRANDA ƏLLƏ YAZ (RƏQƏMSAL LÖVHƏ) -->
+  <div id="canvasModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900" data-i18n="draw_canvas">✍️ Ekranda Həllini Əllə Yaz</h3>
+          <p class="text-[11px] text-slate-500">Barmağınız və ya stilusla düsturu/qaralamanı yazın</p>
+        </div>
+        <button onclick="closeCanvasModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="border-2 border-slate-300 rounded-2xl overflow-hidden bg-slate-50 touch-none relative">
+        <canvas id="drawingCanvas" width="480" height="260" class="w-full bg-white cursor-crosshair"></canvas>
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <button type="button" onclick="clearCanvas()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Təmizlə
+        </button>
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="closeCanvasModal()" class="px-3.5 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200" data-i18n="cancel">
+            İmtina
+          </button>
+          <button type="button" onclick="saveCanvasDrawing()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition" data-i18n="save">
+            ✓ Həlli Yadda Saxla
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="py-4 text-center text-[11px] text-slate-400">
+    RepetitorAI Platforması — Şagird Portalı
+  </footer>
+
+  <!-- MODAL: MƏN SİNİFDƏYƏM (QR KOD) -->
+  <div id="selfCheckinQrModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3 text-center">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">📍 Mən sinifdəyəm</h3>
+        <button onclick="closeSelfCheckinQr()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
+      </div>
+
+      <canvas id="selfCheckinQrCanvas" width="220" height="220" class="mx-auto rounded-xl border border-slate-200 bg-white"></canvas>
+
+      <p class="text-[11px] text-slate-500 leading-relaxed" id="qrModalInfo">Kod hazırlanır...</p>
+      <p id="qrLiveStatus" class="text-[10px] text-emerald-600 font-bold">● Kod canlı yenilənir</p>
+
+      <button onclick="closeSelfCheckinQr()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+        ← Ana səhifəyə qayıt
+      </button>
+      <p class="text-[10px] text-slate-400">Kod yalnız bugün üçün keçərlidir. Müəllim skan edən kimi davamiyyətiniz avtomatik qeyd olunur.</p>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="auth-client.js"></script>
+  <script src="questionVisual.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="student.js"></script>
+  <script src="student-v3.js"></script>
+</body>
+</html>

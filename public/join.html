@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dərsə qoşul — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-sm rounded-3xl border border-slate-200 shadow-sm p-6 text-center space-y-3">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl">🎓</div>
+    <h1 class="text-base font-extrabold text-slate-900">Online dərsə qoşulma</h1>
+    <p id="joinStatus" class="text-xs text-slate-500">Qoşulur...</p>
+    <button id="leaveBtn" onclick="leaveLesson()" class="hidden w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">Dərsdən çıx</button>
+    <p class="text-[10px] text-slate-400">Səhifə açıq qaldıqca iştirakınız davam edir. Bağlasanız, avtomatik çıxış yazılır.</p>
+  </div>
+
+  <script src="join.js"></script>
+</body>
+</html>

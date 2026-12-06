@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ortaq lövhə — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { height: 100%; }
+    #wbCanvas { touch-action: none; cursor: crosshair; }
+  </style>
+</head>
+<body class="bg-slate-100 flex flex-col h-screen">
+  <header class="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
+    <div class="flex items-center gap-2">
+      <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">🖍</span>
+      <div>
+        <h1 class="text-sm font-extrabold text-slate-900">Ortaq lövhə</h1>
+        <p class="text-[10px] text-slate-500" id="wbRoomLabel">—</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-1" id="wbColors">
+        <button data-color="#1e293b" class="w-6 h-6 rounded-full border-2 border-slate-300" style="background:#1e293b"></button>
+        <button data-color="#dc2626" class="w-6 h-6 rounded-full border-2 border-slate-300" style="background:#dc2626"></button>
+        <button data-color="#2563eb" class="w-6 h-6 rounded-full border-2 border-slate-300" style="background:#2563eb"></button>
+        <button data-color="#16a34a" class="w-6 h-6 rounded-full border-2 border-slate-300" style="background:#16a34a"></button>
+        <button data-color="#f59e0b" class="w-6 h-6 rounded-full border-2 border-slate-300" style="background:#f59e0b"></button>
+      </div>
+
+      <input id="wbWidth" type="range" min="1" max="12" value="3" class="w-24">
+      <button id="wbEraserBtn" onclick="toggleEraser()" title="Silgi — əl ilə poz" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center gap-1">
+        <span class="relative inline-block w-6 h-5 align-middle">
+          <span class="absolute left-0 top-0 text-[15px] leading-none">🖐️</span>
+          <span class="absolute right-0 -top-1 text-[11px] leading-none rotate-12">🧽</span>
+        </span>
+        <span>Silgi</span>
+      </button>
+      <button onclick="snapshotBoard()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">📸 Şəklini çək</button>
+      <button id="wbClearBtn" onclick="clearBoard()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">Tam təmizlə</button>
+      <a href="/teacher.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Bağla</a>
+    </div>
+  </header>
+
+  <main class="flex-1 p-2">
+    <canvas id="wbCanvas" class="bg-white rounded-2xl shadow-sm border border-slate-200 w-full h-full"></canvas>
+  </main>
+
+  <!-- Silgi göstəricisi (barmağın ucunda) -->
+  <div id="eraserCursor" class="fixed z-50 pointer-events-none hidden" style="transform:translate(-40%,-70%)">
+    <div style="position:relative;width:44px;height:44px">
+      <span style="position:absolute;left:0;top:8px;font-size:30px;line-height:1">🖐️</span>
+      <span style="position:absolute;right:0;top:0;font-size:20px;line-height:1">🧽</span>
+    </div>
+  </div>
+
+  <script src="whiteboard.js"></script>
+</body>
+</html>

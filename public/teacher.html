@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Müəllim Kabineti — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
+
+  <!-- YUXARI BAŞLIQ -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        
+        <!-- Loqo və Ad -->
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-100 font-bold text-xl">
+            R
+          </div>
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="font-extrabold text-xl tracking-tight text-slate-900">Repetitor<span class="text-indigo-600">AI</span></span>
+              <span class="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium border border-indigo-100" data-i18n="teacher_title">Müəllim Kabineti</span>
+            </div>
+            <p class="text-[11px] text-slate-500" data-i18n="app_subtitle">Fərdi və Qrup Hazırlığı İdarəetməsi</p>
+          </div>
+        </div>
+
+        <!-- Sağ Alətlər: Dil, Gecə/Gündüz, Müəllim Adı və Çıxış -->
+        <div class="flex items-center space-x-2 sm:space-x-3">
+          <select id="langSelect" onchange="changeLanguage(this.value)" class="text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
+            <option value="az">🇦🇿 AZ</option>
+            <option value="ru">🇷🇺 RU</option>
+            <option value="en">🇬🇧 EN</option>
+          </select>
+
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            🌙 Gecə
+          </button>
+
+          <!-- Bildiriş Zəngi -->
+          <div class="relative">
+            <button onclick="toggleTeacherNotifs()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl relative transition" title="Bildirişlər və Xəbərdarlıqlar">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="teacherNotifBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <!-- Bildiriş Dropdown -->
+            <div id="teacherNotifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 p-3 space-y-2 max-h-96 overflow-y-auto">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <span class="text-xs font-bold text-slate-800">🔔 Xəbərdarlıq və Bildirişlər</span>
+                <span id="teacherNotifCountText" class="text-[10px] text-slate-400 font-semibold">0 bildiriş</span>
+              </div>
+              <div id="teacherNotifsList" class="space-y-1.5 text-xs">
+                <p class="text-slate-400 text-center py-4">Bildiriş yoxdur.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Məktublar (valideyn / şagird mesajları) -->
+          <div class="relative">
+            <button onclick="openTeacherMail()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl relative transition" title="Gələn məktublar">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+              <span id="teacherMailBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-indigo-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
+            </button>
+          </div>
+
+          <!-- Adminə Yaz Düyməsi -->
+          <button onclick="openSupportModal()" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl transition flex items-center space-x-1" title="Super-Adminlə Əlaqə">
+            <span>👑</span>
+            <span class="hidden sm:inline">Adminə Sual</span>
+          </button>
+
+          <div id="teacherProfileBar" class="hidden flex items-center space-x-2 pl-2 border-l border-slate-200">
+            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100" id="currentTeacherNameBadge">
+              Müəllim
+            </span>
+            <button onclick="openTeacherProfile()" title="Profilim" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition flex items-center space-x-1">
+              <span>🪪</span>
+              <span class="hidden sm:inline">Profilim</span>
+            </button>
+            <button onclick="openTeacherFinance()" title="Maliyyə" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition flex items-center space-x-1">
+              <span>📊</span>
+              <span class="hidden lg:inline">Maliyyə</span>
+            </button>
+            <button onclick="openTeacherExpenses()" title="Xərclərim" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold rounded-xl transition flex items-center space-x-1">
+              <span>💸</span>
+              <span class="hidden lg:inline">Xərclərim</span>
+            </button>
+            <button onclick="openChangePasswordModal()" title="Şifrəni Dəyiş" class="p-1.5 text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">
+              <i data-lucide="key" class="w-4 h-4"></i>
+            </button>
+            <button onclick="teacherLogout()" class="px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 rounded-lg text-xs font-bold transition" data-i18n="logout">
+              Çıxış
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tab Naviqasiya -->
+    <div id="teacherTabsNav" class="hidden bg-slate-50/80 border-t border-slate-200 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto flex space-x-2 sm:space-x-3 overflow-x-auto py-2">
+        <button onclick="switchTab('tab-photo')" id="btn-tab-photo" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 bg-indigo-600 text-white shadow-sm shadow-indigo-200">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span data-i18n="tab_photo">📸 Şəkildən Tapşırıq Yarat</span>
+        </button>
+
+        <button onclick="switchTab('tab-groups')" id="btn-tab-groups" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center space-x-2 text-slate-600 hover:bg-slate-200/60">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span data-i18n="tab_groups">👥 Qruplar və Şagirdlər</span>
+        </button>
+
+        <button onclick="switchTab('tab-classroom')" id="btn-tab-classroom" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center space-x-2 text-slate-600 hover:bg-slate-200/60">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span data-i18n="tab_classroom">🎯 Dərs Paneli</span>
+        </button>
+
+        <button onclick="switchTab('tab-results')" id="btn-tab-results" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center space-x-2 text-slate-600 hover:bg-slate-200/60">
+          <i data-lucide="award" class="w-4 h-4"></i>
+          <span data-i18n="tab_results">📊 İmtahan Nəticələri & Əlyazmalar</span>
+        </button>
+
+        <button onclick="switchTab('tab-reports')" id="btn-tab-reports" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center space-x-2 text-slate-600 hover:bg-slate-200/60">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span data-i18n="tab_reports">📲 Valideynə WhatsApp Hesabatı</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+    <!-- Axtarış və filtrlər "Qruplar və Şagirdlər" tabının içindədir -->
+
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col justify-center">
+
+    <!-- 1. MÜƏLLİM GİRİŞ EKRANI -->
+    <div id="teacherLoginScreen" class="max-w-md mx-auto w-full bg-white p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-inner">
+        <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+      </div>
+
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900" data-i18n="teacher_title">Müəllim Girişi</h2>
+        <p class="text-xs text-slate-500 mt-1">Şəxsi repetitor kabinetinizə daxil olun</p>
+      </div>
+
+      <form onsubmit="handleTeacherLogin(event)" class="space-y-4 text-left">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="username">Müəllim Nikneymi (İstifadəçi Adı):</label>
+          <input type="text" id="teacherLoginUser" placeholder="Məs: nergiz və ya rauf" required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="password">Şifrə (Parol):</label>
+          <input type="password" id="teacherLoginPass" placeholder="Şifrənizi daxil edin" required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+        </div>
+
+        <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-100 transition flex items-center justify-center space-x-1.5">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span data-i18n="login_btn">Kabinetə Daxil Ol</span>
+        </button>
+      </form>
+
+      <p class="text-[11px] text-slate-400">
+        Demo Giriş: Nikneym: <strong class="text-indigo-600">nergiz</strong> | Şifrə: <strong class="text-indigo-600">123</strong>
+      </p>
+
+      <p class="text-[11px] text-slate-500">
+        Hesabınız yoxdur? <a href="/teacher-register.html" class="text-indigo-600 hover:underline font-bold">Müəllim qeydiyyatı</a>
+      </p>
+    </div>
+
+    <!-- 2. MÜƏLLİMİN ƏSAS İŞ MƏKANI -->
+    <div id="teacherWorkspace" class="hidden space-y-6">
+
+      <!-- TAB 1: TAPŞIRIQ YARAT (FOTODAN SEÇİM VƏ YA AI İLƏ TƏRTİB) -->
+      <section id="tab-photo" class="tab-content">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- SOL PANEL: ŞƏKİL YÜKLƏMƏ VƏ 2 DÜYMƏLİ İDARƏ -->
+          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h2 class="text-base font-bold text-slate-900 flex items-center">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 mr-2"></span>
+                Dərslik / Test Səhifəsi
+              </h2>
+              <span class="text-xs font-semibold bg-violet-50 text-violet-700 px-2.5 py-1 rounded-full border border-violet-100 flex items-center">
+                <i data-lucide="sparkles" class="w-3 h-3 mr-1 text-violet-500"></i> Çoxfunksiyalı
+              </span>
+            </div>
+
+            <!-- MÖVZULAR (MƏTN SƏHİFƏLƏRİ) -->
+            <div class="border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-2xl p-4 text-center bg-amber-50/40 cursor-pointer transition relative">
+              <input type="file" id="topicImagesInput" accept="image/*" multiple onchange="handleTopicFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-amber-600 text-lg">📖</div>
+              <p class="text-xs font-bold text-slate-800">Mövzuları yüklə</p>
+              <p class="text-[10px] text-slate-500">Mətn / reading səhifələri (bir neçə şəkil ola bilər)</p>
+              <div id="topicPreview" class="text-[10px] text-amber-800 font-semibold mt-1"></div>
+            </div>
+
+            <!-- SUALLAR -->
+            <div class="border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-2xl p-4 text-center bg-indigo-50/40 cursor-pointer transition relative">
+              <input type="file" id="questionImagesInput" accept="image/*" multiple onchange="handleQuestionFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-indigo-600 text-lg">❓</div>
+              <p class="text-xs font-bold text-slate-800">Sualları yüklə</p>
+              <p class="text-[10px] text-slate-500">Test / sual səhifələri (bir neçə şəkil ola bilər)</p>
+              <div id="questionPreview" class="text-[10px] text-indigo-800 font-semibold mt-1"></div>
+            </div>
+
+            <!-- CAVAB KARTI (varsa) -->
+            <div class="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-2xl p-4 text-center bg-emerald-50/40 cursor-pointer transition relative">
+              <input type="file" id="answerKeyImagesInput" accept="image/*" multiple onchange="handleAnswerKeyFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-emerald-600 text-lg">🔑</div>
+              <p class="text-xs font-bold text-slate-800">Cavab kartı (varsa)</p>
+              <p class="text-[10px] text-slate-500">Cavab açarı şəkli — AI cavabları buradan götürəcək</p>
+              <div id="answerKeyPreview" class="text-[10px] text-emerald-800 font-semibold mt-1"></div>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Mövzu / Fənn:</label>
+                <input type="text" id="aiSubject" value="Məntiq (Cədvəllər)" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
+              </div>
+
+              <!-- MƏTN / PASSAJ (əl ilə düzəliş) -->
+              <div class="p-3 bg-amber-50/60 rounded-2xl border border-amber-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-amber-900">📖 Mətn / Passaj</span>
+                  <button type="button" onclick="addPassageBlock()" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[11px] font-bold">+ Mətn əlavə et</button>
+                </div>
+                <div id="passagesContainer" class="space-y-2"></div>
+                <p class="text-[10px] text-amber-800/70">AI mətni yuxarıdaki şəkillərdən çıxarır; burada düzəliş edə bilərsən.</p>
+              </div>
+
+              <!-- ƏSAS DÜYMƏ -->
+              <button type="button" id="btnCreateFromUploads" onclick="createQuestionsFromUploads()" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center justify-center space-x-2 transition">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>✨ Sual yarat (AI)</span>
+              </button>
+            </div>
+
+            <!-- FOTODAN AŞKAR EDİLƏN SUALLARIN SİYAHISI (CHECKBOX İLƏ SEÇİM) -->
+            <div id="detectedQuestionsBox" class="hidden p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-900 flex items-center">
+                  <i data-lucide="check-square" class="w-3.5 h-3.5 mr-1 text-indigo-600"></i> Şəkildə Tapılan Suallar:
+                </span>
+                <button type="button" onclick="toggleSelectAllDetected()" class="text-[11px] font-bold text-indigo-600 hover:underline">
+                  Hamısını Seç
+                </button>
+              </div>
+              <div id="detectedCheckboxesContainer" class="max-h-48 overflow-y-auto space-y-1.5 text-xs pr-1">
+                <!-- Checkboxlar JS ilə doldurulacaq -->
+              </div>
+              <button type="button" onclick="addSelectedDetectedToRightPanel()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center space-x-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>Seçilmişləri Sağ Panelə Əlavə Et</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- SAĞ PANEL: SEÇİLMİŞ TESTLƏR, REDAKTƏ/SİLMƏ VƏ ZAMAN AYARI -->
+          <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900" id="previewTitle">Tərtib Edilmiş İmtahan Testləri</h3>
+                  <p class="text-xs text-slate-500" id="previewSubtitle">Fotodan və ya AI-dan əlavə edilən məsələlər buradadır. Hər birini redaktə edə və ya silə bilərsiniz.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="addManualQuestion()" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold">+ Sual</button>
+                  <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100" id="totalQuestionsBadge">
+                    0 sual
+                  </span>
+                </div>
+              </div>
+
+              <!-- Suallar siyahısı -->
+              <div id="questionsContainer" class="mt-4 space-y-4 max-h-[440px] overflow-y-auto pr-2">
+                <div class="py-16 text-center text-slate-400">
+                  <i data-lucide="file-question" class="w-12 h-12 mx-auto mb-2 text-slate-300"></i>
+                  <p class="text-sm font-medium">Hələ ki sağ panelə sual əlavə olunmayıb</p>
+                  <p class="text-xs text-slate-400 mt-1">Soldan "Fotodan Sualları Oxu" və ya "AI ilə Tərtib Et" düymələrindən istifadə edin.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- AŞAĞI: BAŞLIQ, NÖV, ZAMAN REJİMİ VƏ QRUPA GÖNDƏR -->
+            <div id="publishActions" class="hidden pt-4 border-t border-slate-200 space-y-3 mt-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-800 mb-1">Başlıq (İmtahan / Tapşırıq adı):</label>
+                  <input type="text" id="assignmentTitleInput" placeholder="Məs: Məntiq — Kublar və ya Ev Tapşırığı #1" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                  <label class="block font-bold text-slate-800 mb-1">Tapşırığın Növü:</label>
+                  <div class="flex items-center space-x-3 pt-1.5">
+                    <label class="flex items-center space-x-1.5 cursor-pointer">
+                      <input type="radio" name="assignmentCategory" value="exam" checked class="text-indigo-600">
+                      <span class="text-xs text-slate-700 font-bold">🎓 İmtahan</span>
+                    </label>
+                    <label class="flex items-center space-x-1.5 cursor-pointer">
+                      <input type="radio" name="assignmentCategory" value="homework" class="text-indigo-600">
+                      <span class="text-xs text-slate-700 font-bold text-emerald-700">📝 Gündəlik Tapşırıq</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-800 mb-1">Hədəf Qrup:</label>
+                  <select id="targetGroupSelect" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <!-- JS ilə doldurulacaq -->
+                  </select>
+                </div>
+
+                <!-- ZAMAN REJİMİ SEÇİMİ (ZAMANLA VƏ YA SƏRBƏST) -->
+                <div>
+                  <label class="block font-bold text-slate-800 mb-1">İmtahan Vaxtı Rejimi:</label>
+                  <div class="flex items-center space-x-3 pt-1">
+                    <label class="flex items-center space-x-1.5 cursor-pointer">
+                      <input type="radio" name="assignmentTimeMode" value="free" checked onchange="toggleTimeLimitInput()" class="text-indigo-600">
+                      <span class="text-xs text-slate-700 font-medium">Sərbəst (Vaxtsız)</span>
+                    </label>
+                    <label class="flex items-center space-x-1.5 cursor-pointer">
+                      <input type="radio" name="assignmentTimeMode" value="timed" onchange="toggleTimeLimitInput()" class="text-indigo-600">
+                      <span class="text-xs text-slate-700 font-bold text-indigo-700">⏱️ Zamanla</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Əgər zamanla seçilərsə dəqiqə girişi -->
+              <div id="timeLimitBox" class="hidden p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-center justify-between text-xs">
+                <span class="font-bold text-indigo-950">Şagirdə verilən müddət (Dəqiqə ilə):</span>
+                <div class="flex items-center space-x-2">
+                  <input type="number" id="assignmentMinutesInput" value="5" min="1" max="120" class="w-20 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-center">
+                  <span class="font-bold text-slate-600">dəqiqə</span>
+                </div>
+              </div>
+
+              <button onclick="publishAssignment()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-100 flex items-center justify-center space-x-2 transition">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>İmtahanı Təsdiqlə və Qrupa Göndər</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: QRUPLAR VƏ ŞAGİRDLƏR -->
+      <section id="tab-groups" class="tab-content hidden space-y-6">
+        <!-- AXTARIŞ VƏ FİLTR PANELİ -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col lg:flex-row gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="studentSearchInput" oninput="handleStudentSearch(this.value)" placeholder="Şagird adı, nikneym, telefon və ya qrup adı ilə axtar..." class="w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <select id="groupFilterSelect" onchange="handleGroupFilterChange(this.value)" class="text-xs px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-700 lg:w-56">
+              <option value="all">Bütün qruplar</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-st-filter="all" onclick="setStudentFilter('all')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-indigo-600 text-white border-indigo-600 shadow-sm">Hamısı</button>
+            <button data-st-filter="debtor" onclick="setStudentFilter('debtor')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-100">💸 Pul verməyənlər</button>
+            <button data-st-filter="due_soon" onclick="setStudentFilter('due_soon')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-100">⏳ 1 dərs qalanlar</button>
+            <button data-st-filter="low_score" onclick="setStudentFilter('low_score')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-100">📉 Aşağı nəticə</button>
+            <button data-st-filter="urgent" onclick="setStudentFilter('urgent')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-100">🚨 Əlaclar</button>
+            <span id="studentFilterSummary" class="text-[11px] text-slate-500 ml-auto font-semibold"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900" data-i18n="tab_groups">Qruplar və Tələbə İdarəetməsi</h2>
+            <p class="text-xs text-slate-500">Müəllimin dərsləri, həftəlik qrafiki, təhsil haqqı və şagirdlərin fərdi nikneym və parolları</p>
+          </div>
+          <div class="flex space-x-2">
+            <button onclick="openTeacherLeads()" class="px-3.5 py-2 text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl transition flex items-center space-x-1">
+              <span>📨</span>
+              <span>Müraciətlər</span>
+              <span id="leadsCountBadge" class="text-[10px] bg-emerald-600 text-white px-1.5 rounded-full">0</span>
+            </button>
+            <button onclick="openNewGroupModal()" class="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition flex items-center space-x-1" data-i18n="new_group">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+              <span>+ Yeni Qrup</span>
+            </button>
+            <button onclick="openNewStudentModal()" class="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition flex items-center space-x-1" data-i18n="new_student">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>+ Yeni Şagird</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center" data-i18n="my_groups">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 mr-2"></span>
+              Mənim Qruplarım
+            </h3>
+            <span class="text-xs text-slate-400 font-semibold" id="groupCountBadge">0 qrup</span>
+          </div>
+          <div id="groupsCardsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- JS ilə doldurulacaq -->
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <h3 class="text-sm font-bold text-slate-800" data-i18n="students_list">Qeydiyyatdakı Şagirdlər</h3>
+            <span class="text-xs font-semibold text-slate-500" id="studentCountBadge">0 şagird</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4">Şagirdin Adı</th>
+                  <th class="py-3 px-4">Qrup</th>
+                  <th class="py-3 px-4">Giriş Nikneymi</th>
+                  <th class="py-3 px-4">Giriş Parolu</th>
+                  <th class="py-3 px-4">Valideyn və Əlaqə</th>
+                  <th class="py-3 px-4">Ödəniş & Qalan Dərs</th>
+                  <th class="py-3 px-4">Şagird Giriş Linki</th>
+                  <th class="py-3 px-4 text-right">Valideyn Kartı</th>
+                  <th class="py-3 px-4 text-center">Sil</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody" class="divide-y divide-slate-100">
+                <!-- JS ilə doldurulacaq -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DƏRS PANELİ & İZLƏMƏ MƏRKƏZİ -->
+      <section id="tab-classroom" class="tab-content hidden space-y-4">
+        
+        <!-- Yuxarı bar: Qrup seçimi + tarix -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
+          <div class="flex items-center space-x-2 flex-1 min-w-[200px]">
+            <i data-lucide="users" class="w-4 h-4 text-indigo-500"></i>
+            <select id="classroomGroupSelect" onchange="loadClassroomPanel()" class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
+              <option value="">— Qrup seçin —</option>
+            </select>
+          </div>
+          <div class="flex items-center space-x-2">
+            <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
+            <input type="date" id="classroomDateInput" onchange="loadClassroomPanel()" class="text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+          <div id="lessonBar" class="flex items-center gap-2 flex-wrap"></div>
+          <button type="button" id="btnToggleOnlineClass" onclick="toggleOnlineClass()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5">
+            <span>🎥</span>
+            <span id="onlineClassBtnText">Online Dərs Başlat</span>
+          </button>
+          <button type="button" id="btnStopOnlineClass" onclick="stopOnlineClass()" class="hidden px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5">
+            <span>⏹</span>
+            <span>Dayandır</span>
+          </button>
+          <button type="button" onclick="openClassWhiteboard()" class="px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5">
+            <span>🖍</span>
+            <span>Lövhə</span>
+          </button>
+          <div id="classroomStatsBadges" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- Əsas panel: 2 sütun -->
+        <div class="flex flex-col lg:flex-row gap-4">
+
+          <!-- SOL: Şagird siyahısı -->
+          <div class="w-full lg:w-72 xl:w-80 flex-shrink-0 space-y-3">
+            
+            <!-- DAVAMİYYƏT İDARƏETMƏSİ -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">📋 Davamiyyət</h3>
+                <span id="attendanceStatText" class="text-xs text-slate-500 font-medium">—</span>
+              </div>
+
+              <button onclick="markAllOnline()" class="w-full py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded-xl text-xs font-bold border border-sky-200 transition">
+                📶 Hamısını online et
+              </button>
+              <button onclick="openClassWhiteboard()" class="w-full py-2.5 bg-violet-50 hover:bg-violet-100 text-violet-800 rounded-xl text-xs font-bold border border-violet-200 transition">
+                🖍 Ortaq lövhə aç
+              </button>
+              <button onclick="openKiosk()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                📷 Qapı rejimi (kamera açıq)
+              </button>
+              <button onclick="openManualAttendance()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 transition">
+                ✍️ Əl ilə icra et
+              </button>
+              <p class="text-[10px] text-slate-400 text-center leading-relaxed">Əsasən QR ilə avtomatik qeyd olunur; telefonu olmayanda əl ilə icra edin.</p>
+              <button onclick="openGroupMessage()" class="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold border border-emerald-200 transition">
+                💬 Qrupa mesaj yaz
+              </button>
+            </div>
+
+            <!-- Şagird siyahısı -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="p-3 border-b border-slate-100 bg-slate-50/50">
+                <h3 class="text-xs font-bold text-slate-800">👥 Şagirdlər</h3>
+              </div>
+              <div id="classroomStudentList" class="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
+                <div class="p-6 text-center text-xs text-slate-400">Qrup seçin</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SAĞ: Detallar paneli (3 bölmə tab-ları ilə) -->
+          <div class="flex-1 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[560px]">
+            
+            <!-- Şagird seçilməyib -->
+            <div id="classroomDetailEmpty" class="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-400">
+              <i data-lucide="mouse-pointer-click" class="w-12 h-12 mb-3 opacity-30"></i>
+              <p class="text-sm font-medium">Şagird seçin</p>
+              <p class="text-xs mt-1">Sol siyahıdan şagird üzərinə klikləyin</p>
+            </div>
+
+            <!-- Şagird məlumatı başlığı -->
+            <div id="classroomDetailHeader" class="hidden p-4 border-b border-slate-200 bg-gradient-to-r from-indigo-50 to-violet-50 flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center space-x-3">
+                <div id="detailStudentAvatar" class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-sm"></div>
+                <div>
+                  <h3 id="detailStudentName" class="text-sm font-bold text-slate-900"></h3>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span id="detailOnlineStatus" class="text-[10px] font-semibold"></span>
+                    <span id="detailAttendStatus" class="text-[10px] font-semibold"></span>
+                  </div>
+                </div>
+              </div>
+              <!-- Mini tab keçidləri -->
+              <div class="flex items-center gap-2">
+                <button onclick="openLessonEvaluation()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">📝 Qiymətləndir</button>
+                <div class="flex items-center bg-slate-100 rounded-xl p-1 gap-1">
+                  <button onclick="switchDetailTab('tasks')" id="detailTabTasks" class="detail-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm">📋 Tapşırıqlar</button>
+                  <button onclick="switchDetailTab('chat')" id="detailTabChat" class="detail-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">💬 Çat <span id="unreadChatBadge" class="hidden ml-0.5 bg-red-500 text-white text-[9px] rounded-full px-1.5">0</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tapşırıq paneli -->
+            <div id="classroomDetailTasks" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
+              <div id="tasksContent" class="space-y-3">
+                <div class="text-xs text-slate-400 text-center py-8">Tapşırıq məlumatları yüklənir...</div>
+              </div>
+            </div>
+
+            <!-- Çat paneli -->
+            <div id="classroomDetailChat" class="hidden flex-1 flex flex-col">
+              <div class="px-3 pt-2 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                <button id="chatChanStudent" onclick="setClassroomChatChannel('student')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white">🎓 Şagird</button>
+                <button id="chatChanParent" onclick="setClassroomChatChannel('parent')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">👨‍👩‍👧 Valideyn</button>
+              </div>
+              <div id="classroomChatMessages" class="flex-1 p-4 overflow-y-auto space-y-2 max-h-[380px]">
+                <div class="text-center text-xs text-slate-400 py-6">Mesaj yüklənir...</div>
+              </div>
+              <div class="p-3 border-t border-slate-200 flex items-center space-x-2 bg-white">
+                <input type="text" id="classroomChatInput" placeholder="Mesaj yazın..." onkeydown="if(event.key==='Enter')sendClassroomMessage()" class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button onclick="sendClassroomMessage()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tapşırıq Detalları Modal -->
+      <div id="submissionDetailModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] flex flex-col">
+          <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900" id="submissionModalTitle">Tapşırıq Detalları</h3>
+            <button onclick="document.getElementById('submissionDetailModal').classList.add('hidden')" class="p-2 hover:bg-slate-100 rounded-xl text-slate-500">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div id="submissionModalBody" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: İMTAHAN NƏTİCƏLƏRİ VƏ ƏLYAZMALAR -->
+      <section id="tab-results" class="tab-content hidden space-y-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900" data-i18n="tab_results">İmtahan Jurnalı, AI Təhlili və Əlyazmalar</h2>
+            <p class="text-xs text-slate-500">Şagirdlərin topladığı ballar, yorğunluq əhvalı, sərf etdiyi zaman və əlyazma həlləri</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] font-bold text-slate-500">Status:</label>
+            <select id="assignmentStatusFilter" onchange="filterResultsByStatus(this.value)" class="text-xs px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              <option value="all">Hamısı</option>
+              <option value="active">🟢 Aktiv</option>
+              <option value="pending">🟡 Təhvil gözləyir</option>
+              <option value="completed">⚪ Tamamlanıb</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- TAPŞIRIQLARIN STATUSU VƏ TARİX-ZAMANI -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 mr-2"></span>
+            Tapşırıqların Statusu və Tarix-Zamanı
+          </h3>
+          <div id="assignmentsStatusList" class="space-y-2">
+            <!-- JS ilə doldurulacaq -->
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4">Şagird</th>
+                  <th class="py-3 px-4">Tapşırıq</th>
+                  <th class="py-3 px-4">Bal / Faiz</th>
+                  <th class="py-3 px-4">Sərf Olunan Vaxt</th>
+                  <th class="py-3 px-4">Əhval (AI)</th>
+                  <th class="py-3 px-4">Şagirdin Əlyazması</th>
+                  <th class="py-3 px-4">AI Rəyi</th>
+                </tr>
+              </thead>
+              <tbody id="resultsTableBody" class="divide-y divide-slate-100">
+                <!-- JS ilə doldurulacaq -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: VALİDEYNƏ WHATSAPP HESABATI -->
+      <section id="tab-reports" class="tab-content hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-lg border border-emerald-100">
+              <i data-lucide="message-square" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900" data-i18n="tab_reports">Sıfır Zəhmətli Valideyn Bildirişləri</h2>
+              <p class="text-xs text-slate-500">Süni İntellekt fərdi tərəqqi hesabatını tərtib edir, bir kliklə WhatsApp-a yönləndirir.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Şagirdi Seçin:</label>
+              <select id="reportStudentSelect" onchange="generateReportPreview()" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <!-- JS ilə doldurulacaq -->
+              </select>
+
+              <div class="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <span class="text-xs font-bold text-slate-700 block mb-1">Valideynin Şəxsi Canlı Linki:</span>
+                <div class="flex items-center space-x-2">
+                  <input type="text" id="parentLiveLink" readonly class="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg w-full text-indigo-700 font-medium">
+                  <button onclick="copyParentLink()" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-100">Kopyala</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-between bg-emerald-50/50 p-5 rounded-2xl border border-emerald-100">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> WhatsApp Mesaj Xülasəsi
+                  </span>
+                  <span class="text-xs text-emerald-600 bg-emerald-100/60 px-2 py-0.5 rounded-full">Avtomatik Hazır</span>
+                </div>
+                <div id="reportPreviewBox" class="bg-white p-3.5 rounded-xl border border-emerald-200 text-xs text-slate-700 whitespace-pre-wrap font-sans leading-relaxed shadow-sm min-h-[140px]">
+                  Şagird seçildikdə hesabat hazırlanacaq...
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <a id="btnSendWhatsApp" href="#" target="_blank" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  <span>Valideynə WhatsApp ilə Göndər</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <!-- MODALLAR: SUAL REDAKTƏ, YENİ QRUP, YENİ ŞAGİRD, ŞİFRƏ DƏYİŞMƏ, ƏLYAZMA -->
+  <!-- MODAL: SUAL REDAKTƏ ET -->
+  <div id="editQuestionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Sualı Redaktə Et</h3>
+        <button onclick="closeEditQuestionModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Sual Başlığı / Nömrəsi:</label>
+          <input type="text" id="editQHeader" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Sualın Mətni:</label>
+          <textarea id="editQText" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-sans"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Düzgün Cavab (A, B, C, D və ya E):</label>
+            <input type="text" id="editQCorrect" class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase font-bold">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Bal:</label>
+            <input type="number" id="editQPoints" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Variantlar (hər sətir: A) mətn):</label>
+          <textarea id="editQOptions" rows="5" placeholder="A) Birinci variant&#10;B) İkinci variant&#10;C) ..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs"></textarea>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">İzah və ya Qanunauyğunluq:</label>
+          <input type="text" id="editQExplanation" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end space-x-2">
+        <button onclick="closeEditQuestionModal()" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl" data-i18n="cancel">İmtina</button>
+        <button onclick="saveEditedQuestion()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow-sm" data-i18n="save">Yadda Saxla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: YENİ QRUP -->
+  <div id="newGroupModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900" data-i18n="new_group">Yeni Qrup Yarat</h3>
+        <button onclick="closeNewGroupModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Qrupun Adı:</label>
+          <input type="text" id="modalGroupName" autocomplete="off" placeholder="Məs: 10-cu sinif Blok Hazırlığı" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
+        </div>
+
+        <!-- DƏRS GÜNLƏRİ VƏ HƏR GÜNÜN ÖZ SAATI -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-slate-800" data-i18n="days">Dərs Günləri (Seçin):</label>
+            <span class="text-[11px] text-slate-400">Hər günün öz fərdi saatı ola bilər</span>
+          </div>
+
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5" id="daysCheckboxContainer">
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="B.e" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">B.e</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="Ç.a" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">Ç.a</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="Çərş" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">Çərş</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="C.a" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">C.a</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="Cümə" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">Cümə</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="Şənbə" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">Şənbə</span>
+            </label>
+            <label class="day-chip flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer text-center bg-slate-50 transition select-none">
+              <input type="checkbox" name="groupDays" value="Bazar" onchange="renderGroupSchedulePickers()" class="text-indigo-600 rounded">
+              <span class="mt-1 font-bold text-[11px]">Bazar</span>
+            </label>
+          </div>
+
+          <!-- Seçilmiş günlərin fərdi saat siyahısı -->
+          <div id="groupDaysTimeContainer" class="p-3 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between pb-1 border-b border-slate-200/60">
+              <span class="font-bold text-slate-700 text-xs flex items-center">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-600 mr-1.5"></i>
+                Hər gün üçün dərs saatı:
+              </span>
+              <button type="button" onclick="applySameTimeToAllDays()" class="text-[10px] text-indigo-600 hover:underline font-bold">
+                ⚡ Hamısına eyni saatı tətbiq et
+              </button>
+            </div>
+            
+            <div id="groupIndividualTimesList" class="space-y-1.5 pt-1">
+              <p class="text-[11px] text-slate-400 text-center py-2">Zəhmət olmasa yuxarıdan ən azı bir dərs günü seçin.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TƏHSİL HAQQI FORMASI -->
+        <div class="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 space-y-3">
+          <label class="block font-bold text-slate-800" data-i18n="tuition_fee">Təhsil Haqqı Forması:</label>
+          
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center p-2.5 bg-white rounded-lg border border-indigo-100 cursor-pointer space-x-2">
+              <input type="radio" name="modalGroupFeeType" value="monthly" checked onchange="toggleFeeInputs()" class="text-indigo-600">
+              <span class="font-bold text-slate-700" data-i18n="monthly">Aylıq ödəniş</span>
+            </label>
+            <label class="flex items-center p-2.5 bg-white rounded-lg border border-indigo-100 cursor-pointer space-x-2">
+              <input type="radio" name="modalGroupFeeType" value="per_lesson" onchange="toggleFeeInputs()" class="text-indigo-600">
+              <span class="font-bold text-slate-700" data-i18n="per_lesson">Dərs sayı ilə (Paket)</span>
+            </label>
+          </div>
+
+          <!-- Aylıq Rejim -->
+          <div id="feeMonthlyBox" class="pt-1">
+            <label class="block font-semibold text-slate-700 mb-1">Aylıq Məbləğ (AZN):</label>
+            <div class="relative">
+              <input type="number" id="modalGroupFeeAmount" value="80" placeholder="80" class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold">
+              <span class="absolute left-3 top-2.5 text-slate-400 font-bold">₼</span>
+            </div>
+          </div>
+
+          <!-- Dərs Sayı ilə Rejim -->
+          <div id="feePerLessonBox" class="hidden space-y-2.5 pt-1">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Dərs Sayı (Paket):</label>
+                <div class="relative">
+                  <input type="number" id="modalLessonCount" value="8" min="1" oninput="updateLessonSummary()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-center">
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Toplam Məbləğ (AZN):</label>
+                <div class="relative">
+                  <input type="number" id="modalLessonFeeAmount" value="80" min="0" oninput="updateLessonSummary()" class="w-full pl-7 pr-2 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold">
+                  <span class="absolute left-2.5 top-2.5 text-slate-400 font-bold">₼</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Bir Dərsin Müddəti (Saat / Dəqiqə):</label>
+              <select id="modalLessonDuration" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
+                <option value="60 dəq (1 saat)">60 dəqiqə (1 saat)</option>
+                <option value="80 dəq">80 dəqiqə</option>
+                <option value="90 dəq (1.5 saat)" selected>90 dəqiqə (1.5 saat)</option>
+                <option value="120 dəq (2 saat)">120 dəqiqə (2 saat)</option>
+              </select>
+            </div>
+
+            <!-- Avtomatik Paket Hesabatı -->
+            <div class="p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 font-bold text-[11px] flex items-center justify-between" id="lessonSummaryBadge">
+              <span>💡 Paket: 8 dərs = 80 AZN</span>
+              <span class="text-amber-700 font-semibold">(1 dərs = 10 AZN)</span>
+            </div>
+          </div>
+
+          <!-- ÖDƏNİŞ SİSTEMİ -->
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+            <label class="block font-semibold text-slate-700">Ödəniş sistemi:</label>
+            <select id="modalGroupPaymentMode" onchange="togglePaymentDueDay()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
+              <option value="advance">💳 Qabaqcadan ödəniş (paket əvvəlcədən)</option>
+              <option value="postpaid">🧾 Ay sonu (dərslər keçəndən sonra)</option>
+            </select>
+            <div id="paymentDueDayBox" class="hidden items-center gap-2">
+              <label class="font-semibold text-slate-600">Ödəniş günü (ayın):</label>
+              <input type="number" id="modalGroupDueDay" min="1" max="28" value="5" class="w-20 px-3 py-1.5 rounded-xl border border-slate-200 text-center font-bold">
+            </div>
+            <p class="text-[10px] text-slate-400 leading-relaxed">
+              Heç biri məcburi deyil. Fərq yalnız xəbərdarlıqdadır: qabaqcadan rejimində paket bitəndə,
+              ay sonu rejimində isə ödəniş günü çatanda xatırlatma gedir.
+            </p>
+          </div>
+
+          <!-- TUTUM VƏ AXTARIŞDA GÖRÜNMƏ -->
+          <div class="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-indigo-900">👥 Qrupun tutumu və axtarışda görünməsi</span>
+              <span class="text-[10px] text-indigo-700">Boş yer avtomatik hesablanır</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Maksimum şagird:</label>
+                <input type="number" id="modalGroupMaxStudents" value="8" min="1" max="50" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-center">
+              </div>
+              <div class="col-span-1">
+                <label class="block font-semibold text-slate-700 mb-1">Ünvan:</label>
+                <div id="groupProfileAddress" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-[11px] text-slate-600 truncate">Profilinizdəki ünvan</div>
+              </div>
+            </div>
+
+            <input type="hidden" id="modalGroupArea">
+            <input type="hidden" id="modalGroupRoutes">
+
+            <label class="flex items-start gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="modalGroupIsPublic" class="mt-0.5 text-indigo-600 rounded">
+              <span>Axtarış saytında göstər — boş yer olsa, valideynlər qrupu tapa bilər.</span>
+            </label>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end space-x-2">
+        <button onclick="closeNewGroupModal()" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-200" data-i18n="cancel">İmtina</button>
+        <button onclick="saveNewGroup()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 shadow-sm">Qrupu Yarat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: YENİ VƏ YA MÖVCUD ŞAGİRD ƏLAVƏ ET -->
+  <div id="newStudentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center">
+          <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600 mr-2"></i>
+          Şagird Əlavə Et
+        </h3>
+        <button onclick="closeNewStudentModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Tab Seçimi: Mövcud Şagird vs Yeni Şagird -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+        <button type="button" id="tabBtnFindStudent" onclick="switchStudentModalMode('find')" class="py-2 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-sm transition flex items-center justify-center space-x-1">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          <span>Mövcud Şagirdi Tap</span>
+        </button>
+        <button type="button" id="tabBtnCreateStudent" onclick="switchStudentModalMode('create')" class="py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+          <span>Yeni Hesab Yarat</span>
+        </button>
+      </div>
+
+      <!-- 1. MÖVCUD ŞAGİRDİ TAP & QOŞ REJİMİ -->
+      <div id="studentModeFind" class="space-y-3.5 text-xs">
+        <p class="text-slate-500 text-[11px] bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-100 leading-relaxed">
+          💡 Şagird artıq digər fəndən (məs: Riyaziyyat, Fizika) RepetitorAI-da qeydiyyatdan keçibsə, eyni nikneymlə onu öz qrupunuza da qoşa bilərsiniz.
+        </p>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Şagirdin Nikneymi, Kodu və ya Telefonu:</label>
+          <div class="flex space-x-2">
+            <input type="text" id="findStudentQueryInput" autocomplete="off" placeholder="Məs: nahid və ya +99450..." onkeydown="if(event.key==='Enter')searchExistingStudent()" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs">
+            <button type="button" onclick="searchExistingStudent()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition flex items-center space-x-1">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              <span>Axtar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Axtarış Nəticəsi Kartı -->
+        <div id="foundStudentResultCard" class="hidden p-3.5 rounded-xl border text-xs space-y-2">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+
+        <!-- Əgər şagird tapılıbsa qrup seçimi -->
+        <div id="enrollGroupSection" class="hidden space-y-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mənim Qrupum (Hansı qrupa əlavə edilsin?):</label>
+            <select id="enrollStudentGroupSelect" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
+              <!-- JS ilə doldurulacaq -->
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Aylıq ödəniş (AZN) — boş buraxsan qrup qiyməti:</label>
+            <input type="number" id="enrollStudentFee" min="0" step="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold">
+          </div>
+          <button type="button" onclick="enrollFoundStudent()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Bu Şagirdi Qrupuma Əlavə Et</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. YENİ ŞAGİRD HESABI YARATMA REJİMİ -->
+      <div id="studentModeCreate" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Şagirdin Adı, Soyadı:</label>
+          <input type="text" id="modalStudentName" autocomplete="off" placeholder="Məs: Nicat Əhmədov" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Aid Olduğu Qrup:</label>
+          <select id="modalStudentGroup" onchange="prefillStudentFee()" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- JS ilə doldurulacaq -->
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Aylıq ödəniş (AZN) — qrup qiyməti avtomatik:</label>
+          <input type="number" id="modalStudentFeeAmount" min="0" step="1" placeholder="Qrupun qiyməti" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold">
+          <p class="text-[10px] text-slate-400 mt-0.5">Endirim etmək istəsəniz, bu rəqəmi dəyişin — bütün hesablamalar bu qiymətlə aparılacaq.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1" data-i18n="username">Şagird Nikneymi:</label>
+            <input type="text" id="modalStudentUsername" autocomplete="off" placeholder="Məs: nicat" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1" data-i18n="password">Giriş Parolu:</label>
+            <input type="text" id="modalStudentPassword" autocomplete="off" placeholder="Məs: 1234" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Valideynin Adı:</label>
+            <input type="text" id="modalStudentParent" placeholder="Məs: Günel xanım" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Valideyn WhatsApp:</label>
+            <input type="text" id="modalStudentPhone" placeholder="+99450XXXXXXX" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Hədəf Bal:</label>
+          <input type="number" id="modalStudentTarget" value="600" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+
+        <div class="pt-2 flex justify-end space-x-2">
+          <button onclick="closeNewStudentModal()" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-200" data-i18n="cancel">İmtina</button>
+          <button onclick="saveNewStudent()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 shadow-sm" data-i18n="save">Yadda Saxla</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: ŞİFRƏNİ DƏYİŞ -->
+  <div id="changePasswordModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Şəxsi Şifrəni Dəyiş</h3>
+        <button onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Yeni Şifrəniz:</label>
+          <input type="password" id="modalNewPassword" placeholder="Ən azı 3 simvol" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end space-x-2">
+        <button onclick="closeChangePasswordModal()" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-200" data-i18n="cancel">İmtina</button>
+        <button onclick="saveNewPassword()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 shadow-sm">Şifrəni Yenilə</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ŞAGİRDİN ƏLYAZMASINA BAXIŞ -->
+  <div id="handwritingModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900" id="handwritingModalTitle">Şagirdin Əlyazma Həlli</h3>
+        <button onclick="closeHandwritingModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="handwritingModalContent" class="max-h-[70vh] overflow-y-auto space-y-4 p-2 text-center">
+        <!-- JS ilə doldurulacaq -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SUPER-ADMİNLƏ ƏLAQƏ / DƏSTƏK -->
+  <div id="supportModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center">
+          <span class="mr-2">👑</span> Super-Adminə Sual / Dəstək
+        </h3>
+        <button onclick="closeSupportModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Mövzu:</label>
+          <input type="text" id="supportSubjectInput" placeholder="Məs: Abunə haqqı, yeni imkanlar və ya texniki sual" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Müraciətiniz / Sualınız:</label>
+          <textarea id="supportMessageInput" rows="3" placeholder="Sualınızı ətraflı qeyd edin..." class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <button onclick="sendSupportTicket()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition">
+          🚀 Sualı Super-Adminə Göndər
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100">
+        <h4 class="text-xs font-bold text-slate-800 mb-2">Əvvəlki Müraciətlərim və Admin Cavabları:</h4>
+        <div id="teacherTicketsList" class="space-y-2 max-h-48 overflow-y-auto">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ŞAGİRDİN TƏHSİL HAQQI VƏ ÖDƏNİŞ BALANSI -->
+  <div id="studentPaymentModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center space-x-2">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">
+            💳
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900" id="payModalStudentName">Şagird Ödəniş Sistemi</h3>
+            <p class="text-xs text-slate-500" id="payModalGroupName">Qrup məlumatı</p>
+          </div>
+        </div>
+        <button onclick="closeStudentPaymentModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Cari Balans və Status Kartı -->
+      <div id="payModalStatusCard" class="p-4 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 border-slate-200">
+        <div>
+          <span id="payModalStatusBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+            🟢 8 dərs qalıb
+          </span>
+          <div class="text-xs text-slate-600 mt-1 font-medium" id="payModalBalanceSummary">
+            İştirak edilən: 0 dərs | Ödənilən cəmi: 0 AZN
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5" id="payModalCycleBreakdown">
+            <!-- Köhnə ay və yeni ay izahı -->
+          </div>
+        </div>
+        <button id="payModalWhatsAppBtn" onclick="sendPaymentWhatsAppReminder()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1 transition">
+          <span>💬</span> Valideynə Xatırlat
+        </button>
+      </div>
+
+      <!-- Borc və Status Xəbərdarlığı -->
+      <div id="payDebtNotice" class="empty:hidden"></div>
+
+      <!-- Yeni Ödəniş Formu -->
+      <div class="bg-slate-50/70 p-4 rounded-xl border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <span>➕</span> Yeni Ödəniş Qəbul Et / Qeyd Et
+          </h4>
+          <span id="payRateBadge" class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-200">
+            1 dərs = 10 AZN
+          </span>
+        </div>
+
+        <input type="hidden" id="payInputStudentId">
+        <input type="hidden" id="payInputTeacherId">
+        <input type="hidden" id="payInputGroupId">
+        
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-700">Məbləğ (AZN):</label>
+              <span class="text-[10px] text-slate-400">Yazmaq sərbəstdir</span>
+            </div>
+            <input type="number" id="payInputAmount" value="0" min="0" oninput="onPaymentAmountInput()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-700">Əlavə Dərs Sayı:</label>
+              <span class="text-[10px] text-slate-400">Dərsə görə hesablanır</span>
+            </div>
+            <input type="number" id="payInputLessons" value="0" min="0" oninput="onPaymentLessonsInput()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+
+        <!-- Cəld Seçim Düymələri -->
+        <div id="payQuickButtons" class="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+
+        <!-- Canlı Dərs və Ay Bölgüsü İzahı (Sistem qarışdırmasın) -->
+        <div id="payCyclePreviewBox" class="p-2.5 bg-indigo-50/80 border border-indigo-100 rounded-xl text-xs space-y-1 text-slate-700">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ödəniş Tarixi:</label>
+            <input type="date" id="payInputDate" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Qeyd / Təyinat:</label>
+            <input type="text" id="payInputNote" placeholder="Məs: Qabaqcadan növbəti ay ödənişi" value="Aylıq təhsil haqqı" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <button onclick="submitStudentPayment()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+            <span>💾</span> Ödənişi Təsdiqlə və Qeydə Al
+          </button>
+        </div>
+      </div>
+
+      <!-- Ödəniş Tarixçəsi Qəbzlər -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+          <span>📜 Əvvəlki Qəbzlər və Tarixçə</span>
+          <span id="payHistoryCount" class="text-[11px] text-slate-400 font-normal">0 ödəniş</span>
+        </h4>
+        <div id="payModalHistoryList" class="max-h-40 overflow-y-auto space-y-1.5 text-xs">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="py-4 text-center text-xs text-slate-400">
+    RepetitorAI — Müəllim Portalı
+  </footer>
+
+  <script src="i18n.js"></script>
+  <script src="auth-client.js"></script>
+  <script src="questionVisual.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="teacher.js"></script>
+  <script src="teacher-v3.js"></script>
+</body>
+</html>

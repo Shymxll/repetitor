@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Müəllim qeydiyyatı — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+    <div class="text-center space-y-1">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl">🎓</div>
+      <h1 class="text-base font-extrabold text-slate-900">Müəllim qeydiyyatı</h1>
+      <p id="refInfo" class="text-[11px] text-slate-500">Referal yoxlanılır...</p>
+    </div>
+
+    <div class="space-y-2 text-xs">
+      <input id="regName" placeholder="Ad, Soyad" class="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+      <input id="regSubject" placeholder="Fənn (məs: Riyaziyyat)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+      <input id="regPhone" placeholder="Telefon (+994...)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+      <input id="regUsername" placeholder="Giriş nikneymi" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono">
+      <input id="regPassword" type="password" placeholder="Şifrə" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono">
+      <div id="regError" class="text-[11px] text-rose-600"></div>
+      <button onclick="submitTeacherRegistration()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">Qeydiyyatdan keç</button>
+      <p class="text-[10px] text-slate-400 text-center">Qeydiyyatdan sonra hesab avtomatik aktiv olur. 14 gün sınaq müddəti verilir.</p>
+    </div>
+
+    <div class="text-center">
+      <a href="/teacher.html" class="text-[11px] text-indigo-600 hover:underline font-bold">Artıq hesabım var →</a>
+    </div>
+  </div>
+
+  <script src="teacher-register.js"></script>
+</body>
+</html>

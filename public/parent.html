@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Valideyn Nəzarət Paneli — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+
+  <!-- Yuxarı Başlıq -->
+  <header class="bg-white border-b border-slate-200 py-4 px-4 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-4xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          👪
+        </div>
+        <div>
+          <span class="font-extrabold text-base text-slate-900 tracking-tight">Valideyn Tərəqqi Kartı</span>
+          <p class="text-[11px] text-slate-500">RepetitorAI Şəffaf Təhsil Portalı</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openParentMail()" class="relative px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition" title="Gələn məktublar">
+          ✉️
+          <span id="parentMailBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
+        </button>
+        <span class="text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-bold border border-emerald-200">
+          ● Canlı Yenilənmə
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- TƏHSİL HAQQI / 1 DƏRS QALMIŞ XATIRLATMA BANERİ -->
+    <div id="parentFeeAlert" class="hidden bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-2 rounded-xl shadow-sm flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-2 min-w-0">
+        <span class="text-lg">⚠️</span>
+        <div class="min-w-0">
+          <h4 class="text-[11px] font-extrabold uppercase tracking-wide" id="parentFeeAlertTitle">Təhsil Haqqı Xatırlatması</h4>
+          <p class="text-[10px] text-white/90 truncate" id="parentFeeAlertText">Şagirdin cari paketinin bitməsinə cəmi 1 dərs qaldı.</p>
+        </div>
+      </div>
+      <span id="parentFeeAlertBadge" class="text-[10px] bg-white text-orange-700 font-extrabold px-2 py-1 rounded-lg shadow-sm whitespace-nowrap">
+        1 Dərs Qalıb
+      </span>
+    </div>
+
+    <!-- DƏRS QİYMƏTLƏNDİRMƏLƏRİ (valideyn tez görsün) -->
+    <div id="parentEvaluationsCard" class="hidden bg-white p-4 rounded-2xl border border-amber-200 shadow-sm space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-slate-900">📝 Dərs qiymətləndirmələri</h3>
+        <span id="parentEvalAvg" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">—</span>
+      </div>
+      <div id="parentEvaluationsList" class="space-y-1.5 text-[11px]"></div>
+    </div>
+
+    <!-- UŞAQLAR SEÇİCİSİ (ÇOXUŞAQ İDARƏETMƏSİ) -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center space-x-2">
+          <span class="text-base">🧒</span>
+          <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Uşaqlarım</h3>
+          <span id="childrenCountBadge" class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100">1</span>
+          <span id="totalDebtBadge" class="text-[10px] font-bold bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full border border-rose-100">Ümumi borc: 0 AZN</span>
+        </div>
+        <button onclick="openAddChildModal()" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold transition">
+          + Uşaq əlavə et
+        </button>
+      </div>
+      <div id="parentChildrenList" class="flex flex-wrap gap-2">
+        <!-- JS ilə doldurulacaq -->
+      </div>
+    </div>
+
+    <!-- ÖDƏNİŞ FİLTRLƏRİ -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2">
+      <span class="text-[11px] font-bold text-slate-500 mr-1">Ödəniş filtri:</span>
+      <button data-pay-filter="all" onclick="handlePaymentFilter('all')" class="pay-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-indigo-600 text-white border-indigo-600">Hamısı</button>
+      <button data-pay-filter="due_soon" onclick="handlePaymentFilter('due_soon')" class="pay-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">⚠️ Yaxın ödəniş</button>
+      <button data-pay-filter="overdue" onclick="handlePaymentFilter('overdue')" class="pay-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">🚨 Gecikmiş</button>
+      <button data-pay-filter="last_month" onclick="handlePaymentFilter('last_month')" class="pay-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-bold border transition bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">🧾 Son ayda ödənənlər</button>
+      <span id="paymentFilterInfo" class="text-[10px] text-slate-400 ml-auto"></span>
+    </div>
+
+    <!-- 1. Şagird və Müəllim Məlumat Kartı -->
+    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div class="flex items-center space-x-4">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700 font-extrabold text-2xl" id="avatarLetter">
+          Ş
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-xl font-extrabold text-slate-900" id="parentStudentName">Şagird Adı</h1>
+            <span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold" id="parentGroupName">Qrup</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Müəllim: <strong class="text-slate-800" id="parentTeacherName">-</strong> (<span id="parentTeacherSubject">-</span>)
+          </p>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Valideyn: <strong class="text-slate-800" id="parentContactName">-</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- Müəllimə WhatsApp yaz -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openParentChat()" class="inline-flex items-center space-x-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+          <span>💬</span>
+          <span>Müəllimə mesaj yaz</span>
+        </button>
+        <a id="btnTeacherWa" href="#" target="_blank" class="inline-flex items-center space-x-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span>Müəllimə WhatsApp-la Yaz</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 2. Əsas Statistik Göstəricilər -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+        <span class="text-[11px] text-slate-400 font-bold block">Orta Müvəffəqiyyət</span>
+        <span class="text-2xl font-extrabold text-indigo-600 mt-1 block" id="statAvgScore">0%</span>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+        <span class="text-[11px] text-slate-400 font-bold block">Hədəf DİM Balı</span>
+        <span class="text-2xl font-extrabold text-slate-800 mt-1 block" id="statTargetScore">0</span>
+        <button id="editTargetBtn" class="ml-2 text-xs text-emerald-600 hover:underline" onclick="openEditModal()">Redaktə</button>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+        <span class="text-[11px] text-slate-400 font-bold block">İcra Olunmuş Sınaqlar</span>
+        <span class="text-2xl font-extrabold text-emerald-600 mt-1 block" id="statCompletedTests">0</span>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
+        <span class="text-[11px] text-slate-400 font-bold block">Davamiyyət / Aktivlik</span>
+        <span class="text-2xl font-extrabold text-teal-600 mt-1 block" id="statAttendance">100%</span>
+      </div>
+    </div>
+
+    <!-- 3. ŞƏFFAF ÖDƏNİŞ SİSTEMİ VƏ BALANS KARTI -->
+    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+        <div class="flex items-center space-x-2.5">
+          <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg font-bold">
+            💳
+          </span>
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Təhsil Haqqı və Ödəniş Balansı</h3>
+            <p class="text-[11px] text-slate-500">Müəllim və valideyn arasında canlı, şəffaf maliyyə hesabatı</p>
+          </div>
+        </div>
+        <div id="paymentStatusBadgeContainer">
+          <span id="paymentStatusBadge" class="text-xs font-bold px-3 py-1 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
+            Ödənilib
+          </span>
+        </div>
+      </div>
+
+      <!-- 4 Maliyyə Metriki -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+          <span class="text-[10px] font-bold text-slate-400 block uppercase">Dərsin / Qrupun Haqqı</span>
+          <span class="text-base font-extrabold text-slate-800 mt-0.5 block" id="feeGroupAmount">0 AZN</span>
+          <span class="text-[10px] text-slate-500" id="feeGroupType">Aylıq (8 dərs)</span>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+          <span class="text-[10px] font-bold text-slate-400 block uppercase">İştirak Edilən Dərslər</span>
+          <span class="text-base font-extrabold text-indigo-700 mt-0.5 block" id="feeAttendedLessons">0 dərs</span>
+          <span class="text-[10px] text-slate-500">Qeydə alınan davamiyyət</span>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80" id="feeRemainingBox">
+          <span class="text-[10px] font-bold text-slate-400 block uppercase">Paketdə Qalan Dərslər</span>
+          <span class="text-base font-extrabold mt-0.5 block" id="feeRemainingLessons">0 dərs</span>
+          <span class="text-[10px] font-medium" id="feeRemainingSubtext">Cari dövr üzrə</span>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+          <span class="text-[10px] font-bold text-slate-400 block uppercase">İndiyədək Ödənilən</span>
+          <span class="text-base font-extrabold text-emerald-700 mt-0.5 block" id="feeTotalPaid">0 AZN</span>
+          <span class="text-[10px] text-slate-500">Bütün qəbzlər cəmi</span>
+        </div>
+      </div>
+
+      <!-- Ödəniş Tarixçəsi və Qəbzlər -->
+      <div class="pt-2">
+        <div class="flex items-center justify-between mb-2">
+          <h4 class="text-xs font-bold text-slate-800 flex items-center">
+            <span class="mr-1.5">🧾</span> Ödəniş Tarixçəsi və Qəbzlər:
+          </h4>
+          <a id="btnSendReceiptWa" href="#" target="_blank" class="text-[11px] text-emerald-700 hover:text-emerald-800 font-bold flex items-center space-x-1">
+            <span>Müəllimə Ödəniş Bildirişi Göndər</span> →
+          </a>
+        </div>
+        <div id="paymentHistoryContainer" class="space-y-1.5 max-h-36 overflow-y-auto">
+          <!-- JS ilə doldurulacaq -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 3.5. FƏNLƏR ÜZRƏ NƏTİCƏLƏR (BÜTÜN MÜƏLLİMLƏR) -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">📚 Fənlər üzrə nəticələr və ödənişlər</h2>
+        <span class="text-[11px] text-slate-400">Bütün müəllimlər birlikdə</span>
+      </div>
+      <div id="parentSubjectsContainer" class="space-y-4">
+        <p class="text-xs text-slate-400">Yüklənir...</p>
+      </div>
+    </div>
+
+    <!-- 4. ÜMUMİ AI TƏHLİLİ (BÜTÜN FƏNLƏR) -->
+    <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 rounded-3xl shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center space-x-2.5">
+          <span class="p-2.5 bg-indigo-800/80 rounded-2xl text-xl shadow-inner">🧠</span>
+          <div>
+            <h3 class="text-sm font-bold tracking-tight text-white">Ümumi AI təhlili — bütün fənlər birlikdə</h3>
+            <p class="text-[11px] text-indigo-200">Sərt valideyn təhlili, risklər və konkret addımlar</p>
+          </div>
+        </div>
+        <span class="text-xs px-3 py-1 rounded-full font-bold border self-start sm:self-auto" id="aiProfileBadge">
+          Analiz aparılır...
+        </span>
+      </div>
+
+      <div class="bg-white/10 p-5 rounded-2xl backdrop-blur-sm border border-white/10 text-xs leading-relaxed space-y-3" id="aiPsychologicalReport">
+        Yüklənir...
+      </div>
+    </div>
+
+    <!-- 4. İmtahan və Tapşırıqların Xronologiyası -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <h3 class="text-sm font-bold text-slate-900 flex items-center">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-2"></span>
+        Son İmtahan və Tapşırıqların Nəticələri
+      </h3>
+
+      <div class="space-y-3" id="parentSubmissionsList">
+        <!-- JS ilə doldurulacaq -->
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: ŞAGİRD MƏLUMATINI REDAKTƏ ET -->
+  <div id="editStudentModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">✏️ Şagird məlumatını redaktə et</h3>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
+      </div>
+
+      <div class="space-y-2 text-left">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Hədəf DİM balı (0–700)</label>
+          <input id="editTargetScore" type="number" min="0" max="700" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Valideyn adı</label>
+          <input id="editParentName" type="text" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Valideyn telefonu</label>
+          <input id="editParentPhone" type="tel" placeholder="+994..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-0.5">Qeydlər</label>
+          <textarea id="editNotes" rows="3" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+      </div>
+
+      <p id="editModalError" class="hidden text-[11px] text-rose-600"></p>
+
+      <div class="flex items-center gap-2">
+        <button onclick="closeEditModal()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">İmtina</button>
+        <button onclick="saveStudentEdit()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">Yadda saxla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UŞAQ ƏLAVƏ ET -->
+  <div id="addChildModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">➕ Uşaq əlavə et</h3>
+        <button onclick="closeAddChildModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
+      </div>
+
+      <p class="text-[11px] text-slate-500 leading-relaxed">
+        Müəllimin verdiyi şagird kodunu (məs: <code class="font-mono text-indigo-600">ayxan-1001</code>) daxil edin.
+      </p>
+      <input id="addChildCode" type="text" placeholder="Şagird kodu" class="w-full text-xs font-mono px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <p id="addChildError" class="hidden text-[11px] text-rose-600"></p>
+
+      <div class="flex items-center gap-2">
+        <button onclick="closeAddChildModal()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">İmtina</button>
+        <button onclick="addChildByCode()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">Əlavə et</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="py-6 text-center text-xs text-slate-400">
+    RepetitorAI — Valideynlər və Müəllimlər arasında şəffaf təhsil körpüsü
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="auth-client.js"></script>
+  <script src="parent.js"></script>
+  <script src="parent-v2.js"></script>
+</body>
+</html>

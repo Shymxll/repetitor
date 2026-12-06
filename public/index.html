@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RepetitorAI — Repetitor tap, dərsi izlə, nəticəni gör</title>
+  <meta name="description" content="Azərbaycanda repetitor axtarışı, qrup idarəetməsi və valideyn üçün şəffaf nəticə hesabatı. Fənn, ərazi və marşrut üzrə müəllim tapın.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+
+  <!-- HEADER -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-100">R</div>
+        <div>
+          <span class="font-extrabold text-base text-slate-900 tracking-tight">Repetitor<span class="text-indigo-600">AI</span></span>
+          <p class="text-[10px] text-slate-500">Repetitor axtarışı və dərs idarəetməsi</p>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-5 text-xs font-bold text-slate-600">
+        <a href="#how" class="hover:text-indigo-700">Necə işləyir</a>
+        <a href="#features" class="hover:text-indigo-700">İmkanlar</a>
+        <a href="#teachers" class="hover:text-indigo-700">Müəllimlər üçün</a>
+        <a href="#faq" class="hover:text-indigo-700">Suallar</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="/search" class="hidden sm:inline-flex px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">🔍 Müəllim axtar</a>
+        <a href="/login.html" class="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition">Giriş</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="relative overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 text-center space-y-6">
+      <span class="inline-block px-3.5 py-1 rounded-full text-[11px] font-bold bg-white/10 border border-white/15 text-indigo-100">
+        🇦🇿 Azərbaycan repetitorları üçün vahid platforma
+      </span>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+        Övladınıza doğru repetitoru tapın —<br class="hidden sm:block">
+        <span class="text-amber-300">nəticəni isə hər gün görün.</span>
+      </h1>
+
+      <p class="text-sm sm:text-base text-indigo-100/90 max-w-2xl mx-auto">
+        Fənn, rayon və ya avtobus marşrutu üzrə müəllim axtarın. Qrupda boş yer görün, müəllimlə əlaqə saxlayın.
+        Dərslər başlayandan sonra davamiyyət, ödəniş və imtahan nəticələri valideyn kabinetində şəffaf görünür.
+      </p>
+
+      <!-- AXTARIŞ -->
+      <form onsubmit="landingSearch(event)" class="bg-white rounded-3xl p-3 shadow-2xl max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 text-left">
+        <input id="heroSubject" type="text" placeholder="Fənn: Riyaziyyat, Fizika..."
+          class="text-xs px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <input id="heroQuery" type="text" placeholder="Ərazi / marşrut: Nərimanov, 7 nömrəli..."
+          class="text-xs px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button type="submit" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-2xl transition whitespace-nowrap">
+          Axtar →
+        </button>
+      </form>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 text-[11px]">
+        <span class="text-indigo-200">Populyar:</span>
+        <button onclick="quickSearch('Riyaziyyat')" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 hover:bg-white/20 transition">Riyaziyyat</button>
+        <button onclick="quickSearch('Fizika')" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 hover:bg-white/20 transition">Fizika</button>
+        <button onclick="quickSearch('Kimya')" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 hover:bg-white/20 transition">Kimya</button>
+        <button onclick="quickSearch('İngilis dili')" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 hover:bg-white/20 transition">İngilis dili</button>
+        <button onclick="quickSearch('Ədəbiyyat')" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 hover:bg-white/20 transition">Ədəbiyyat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- QISA FAYDA ZOLAĞI -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 -mt-8 relative z-10">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-xl grid grid-cols-2 lg:grid-cols-4 divide-x divide-slate-100">
+      <div class="p-4 text-center">
+        <div class="text-2xl">🧠</div>
+        <div class="text-[11px] font-extrabold text-slate-900 mt-1">AI nəticə analizi</div>
+        <p class="text-[10px] text-slate-500">Səhvlərin səbəbi, zəif mövzular</p>
+      </div>
+      <div class="p-4 text-center">
+        <div class="text-2xl">📊</div>
+        <div class="text-[11px] font-extrabold text-slate-900 mt-1">Şəffaf ödəniş</div>
+        <p class="text-[10px] text-slate-500">Qalan dərs, borc, qəbzlər</p>
+      </div>
+      <div class="p-4 text-center">
+        <div class="text-2xl">📍</div>
+        <div class="text-[11px] font-extrabold text-slate-900 mt-1">QR davamiyyət</div>
+        <p class="text-[10px] text-slate-500">Dərsə gəldi-gəlmədi dəqiq</p>
+      </div>
+      <div class="p-4 text-center">
+        <div class="text-2xl">👨‍👩‍👧</div>
+        <div class="text-[11px] font-extrabold text-slate-900 mt-1">Valideyn kabineti</div>
+        <p class="text-[10px] text-slate-500">Bütün müəllimlər bir yerdə</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- NECƏ İŞLƏYİR -->
+  <section id="how" class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+    <div class="text-center space-y-2 mb-8">
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Necə işləyir?</h2>
+      <p class="text-sm text-slate-500">Valideyn üçün 3 addım, müəllim üçün tam idarəetmə</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-2">
+        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-extrabold">1</div>
+        <h3 class="text-sm font-extrabold text-slate-900">Müəllimi tapın</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">Fənn, rayon və ya marşrut üzrə axtarın. Qrupun cədvəli, qiyməti və <b>boş yeri</b> kartda görünür.</p>
+      </div>
+      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-2">
+        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-extrabold">2</div>
+        <h3 class="text-sm font-extrabold text-slate-900">Müraciət edin</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">"Maraqlanıram" düyməsi ilə ad və telefonunuzu yazın — müəllim sizinlə əlaqə saxlayır.</p>
+      </div>
+      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-2">
+        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-extrabold">3</div>
+        <h3 class="text-sm font-extrabold text-slate-900">Nəticəni izləyin</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">Valideyn kabinetində bütün fənlər üzrə bal, davamiyyət, ödəniş və AI təhlili bir yerdə.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- İMKANLAR -->
+  <section id="features" class="bg-white border-y border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+      <div class="text-center space-y-2 mb-8">
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Platformanın imkanları</h2>
+        <p class="text-sm text-slate-500">Həm müəllim, həm şagird, həm valideyn üçün</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">📸</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Şəkildən test yaratma</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Dərslik səhifəsini şəklə çəkin — suallar, cədvəllər və fiqurlar avtomatik çıxarılsın.</p>
+        </div>
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">🧠</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Sərt, dürüst AI təhlili</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Hansı mövzuda zəifdir, nə üçün səhv edir, nə etmək lazımdır — konkret addımlarla.</p>
+        </div>
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">💬</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Müəllim–şagird çatı</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Sual ver, cavab al. Qrupa ümumi mesaj və ya fərdi yazışma.</p>
+        </div>
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">🎯</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Dərs rejimi</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Dərs başladı/bitdi, 50 dəqiqə qaydası, kim gəldi-kim gəlmədi — avtomatik hesabat.</p>
+        </div>
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">💳</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Ödəniş balansı</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Qalan dərs, borc, qabaqcadan ödəniş və qəbz tarixçəsi — hər iki tərəf üçün açıq.</p>
+        </div>
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="text-xl">👨‍👩‍👧</div>
+          <h3 class="text-xs font-extrabold text-slate-900">Çoxmüəllimli valideyn profili</h3>
+          <p class="text-[11px] text-slate-600 leading-relaxed">Bir uşaq, 10 müəllim — hamısı bir səhifədə, fənn üzrə ayrı-ayrı.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MÜƏLLİMLƏR ÜÇÜN -->
+  <section id="teachers" class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+    <div class="bg-gradient-to-br from-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+      <div class="space-y-4">
+        <span class="inline-block text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Müəllimlər üçün</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">Qrupu idarə edin, yeni şagirdlər tapsın</h2>
+        <ul class="space-y-2 text-xs text-indigo-100/90">
+          <li>👥 <b>Qrup tutumu</b> — maksimum şagird sayı, boş yerlər avtomatik hesablanır.</li>
+          <li>🌐 <b>Axtarışda görünmə</b> — bir düymə ilə qrupu paylaşın, valideynlər tapsın.</li>
+          <li>🪪 <b>Geniş profil</b> — bioqrafiya, təhsil, kitablar, YouTube videoları.</li>
+          <li>📨 <b>Müraciətlər</b> — saytdan gələn sorğular bir paneldə, telefonla əlaqə.</li>
+          <li>📊 <b>Analitika</b> — hər şagird üzrə sərt, konkret hesabat.</li>
+        </ul>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a href="/teacher.html" class="px-4 py-2.5 bg-white text-indigo-900 text-xs font-extrabold rounded-xl hover:bg-indigo-50 transition">Müəllim kabinetinə keç</a>
+          <a href="/search" class="px-4 py-2.5 bg-white/10 border border-white/20 text-white text-xs font-bold rounded-xl hover:bg-white/20 transition">Axtarış necə görünür?</a>
+        </div>
+      </div>
+
+      <div class="bg-white/5 border border-white/10 rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-indigo-100">Nümunə qrup kartı</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">5 boş yer</span>
+        </div>
+        <div class="text-white">
+          <div class="text-sm font-extrabold">Riyaziyyat — 11-ci sinif blok</div>
+          <div class="text-[11px] text-indigo-200">B.e, Ç, C — 16:30 · Nərimanov</div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-indigo-100">
+          <span>👥 3/8 şagird</span>
+          <span>💰 80 AZN / ay</span>
+        </div>
+        <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+          <div class="h-full w-[37%] bg-emerald-400"></div>
+        </div>
+        <p class="text-[10px] text-indigo-200/80">Valideyn axtarışda bu kartı görür və "Maraqlanıram" yazır.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- AXTARIŞDA OLAN QRUPLAR -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-14">
+    <div class="flex items-end justify-between mb-4">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Axtarışda olan qruplar</h2>
+        <p class="text-xs text-slate-500">Müəllimlərin paylaşdığı, boş yeri olan qruplar</p>
+      </div>
+      <a href="/search" class="text-xs font-bold text-indigo-700 hover:underline whitespace-nowrap">Hamısına bax →</a>
+    </div>
+    <div id="landingGroups" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="p-6 rounded-3xl border border-dashed border-slate-200 text-xs text-slate-400">Yüklənir...</div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="bg-white border-y border-slate-200">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-14 space-y-4">
+      <h2 class="text-2xl font-extrabold text-slate-900 text-center">Tez-tez verilən suallar</h2>
+
+      <details class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
+        <summary class="text-xs font-extrabold text-slate-900 cursor-pointer">Axtarışda müəllim görmürəm, niyə?</summary>
+        <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">Yalnız müəllimin özü "Axtarışda göstər" düyməsini aktiv etdiyi qruplar görünür. Müəllimə müraciət edin ki, qrupunu paylaşsın.</p>
+      </details>
+
+      <details class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
+        <summary class="text-xs font-extrabold text-slate-900 cursor-pointer">"Boş yer" nə deməkdir?</summary>
+        <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">Müəllimin təyin etdiyi maksimum şagird sayından hazırda qrupda olan şagirdlərin çıxılmasıdır. Boş yer bitəndə kartda "Yer yoxdur" yazılır.</p>
+      </details>
+
+      <details class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
+        <summary class="text-xs font-extrabold text-slate-900 cursor-pointer">Valideyn nəyi görə bilir?</summary>
+        <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">Bütün müəllimlər üzrə nəticələr, davamiyyət, ödəniş balansı, AI təhlili və dərs hesabatları — fənn üzrə ayrı-ayrı.</p>
+      </details>
+
+      <details class="p-4 rounded-2xl border border-slate-200 bg-slate-50">
+        <summary class="text-xs font-extrabold text-slate-900 cursor-pointer">Ödəniş platforma üzərindən keçir?</summary>
+        <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">Hazırda ödəniş müəllim və valideyn arasında aparılır; platforma yalnız balansı və qəbzləri şəffaf şəkildə izləyir.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- SON CTA -->
+  <section class="max-w-4xl mx-auto px-4 sm:px-6 py-14 text-center space-y-4">
+    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Doğru müəllim bir axtarış uzaqlığındadır</h2>
+    <p class="text-sm text-slate-500">Fənn, rayon və ya marşrut seçin — boş yeri olan qrupları görün.</p>
+    <div class="flex flex-wrap justify-center gap-2">
+      <a href="/search" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-2xl shadow-sm transition">🔍 Müəllim axtar</a>
+      <a href="/login.html" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold rounded-2xl transition">Sistemə giriş</a>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-xs">
+      <div class="space-y-1">
+        <div class="font-extrabold text-slate-900">RepetitorAI</div>
+        <p class="text-[11px] text-slate-500">Müəllim, şagird və valideyn üçün vahid platforma.</p>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-slate-700">Valideynlər üçün</div>
+        <a href="/search" class="block text-slate-500 hover:text-indigo-700">Müəllim axtarışı</a>
+        <a href="/parent.html" class="block text-slate-500 hover:text-indigo-700">Nümunə valideyn kartı</a>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-slate-700">Müəllimlər üçün</div>
+        <a href="/teacher.html" class="block text-slate-500 hover:text-indigo-700">Müəllim kabineti</a>
+        <a href="/teacher-profile" class="block text-slate-500 hover:text-indigo-700">Profil nümunəsi</a>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-slate-700">Digər</div>
+        <a href="/login.html" class="block text-slate-500 hover:text-indigo-700">Giriş</a>
+        <a href="/student.html" class="block text-slate-500 hover:text-indigo-700">Şagird portalı</a>
+        <a href="/admin.html" class="block text-slate-400 hover:text-slate-600">Admin</a>
+      </div>
+    </div>
+    <div class="border-t border-slate-100 py-4 text-center text-[11px] text-slate-400">
+      © <span id="year">2026</span> RepetitorAI — Müəllim, Şagird və Valideyn Ekosistemi
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>
