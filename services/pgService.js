@@ -182,6 +182,11 @@ async function init() {
   const { Pool } = require('pg');
   pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 
+  // DB yenidən başladıqda proses çökməsin
+  pool.on('error', (err) => {
+    console.warn('Postgres bağlantı xətası:', err.message);
+  });
+
   await ensureSchema(pool);
 
   const loaded = await loadFromTables(pool);
