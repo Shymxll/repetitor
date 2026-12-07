@@ -42,19 +42,22 @@
         🇦🇿 Azərbaycan repetitorları üçün vahid platforma
       </span>
 
-      <div id="heroTextBlock" class="space-y-6 transition-opacity duration-500">
-        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-          Övladınıza doğru repetitoru tapın —<br class="hidden sm:block">
-          <span class="text-amber-300">nəticəni isə hər gün görün.</span>
-        </h1>
+      <div class="relative min-h-[210px] sm:min-h-[230px] flex items-center justify-center">
+        <div id="heroTextBlock" class="w-full space-y-6 transition-all duration-700 ease-in-out">
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Övladınıza doğru repetitoru tapın —<br class="hidden sm:block">
+            <span class="text-amber-300">nəticəni isə hər gün görün.</span>
+          </h1>
 
-        <p class="text-sm sm:text-base text-indigo-100/90 max-w-2xl mx-auto">
-          Fənn, rayon və ya avtobus marşrutu üzrə müəllim axtarın. Qrupda boş yer görün, müəllimlə əlaqə saxlayın.
-          Dərslər başlayandan sonra davamiyyət, ödəniş və imtahan nəticələri valideyn kabinetində şəffaf görünür.
-        </p>
+          <p class="text-sm sm:text-base text-indigo-100/90 max-w-2xl mx-auto">
+            Fənn, rayon və ya avtobus marşrutu üzrə müəllim axtarın. Qrupda boş yer görün, müəllimlə əlaqə saxlayın.
+            Dərslər başlayandan sonra davamiyyət, ödəniş və imtahan nəticələri valideyn kabinetində şəffaf görünür.
+          </p>
+        </div>
+
+        <div id="heroTeacherBlock"
+          class="absolute inset-0 opacity-0 pointer-events-none transition-all duration-700 ease-in-out grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto w-full place-items-center content-center"></div>
       </div>
-
-      <div id="heroTeacherBlock" class="hidden transition-opacity duration-500 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto"></div>
 
       <!-- AXTARIŞ -->
       <form onsubmit="landingSearch(event)" class="bg-white rounded-3xl p-3 shadow-2xl max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 text-left">

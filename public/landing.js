@@ -70,6 +70,11 @@
     let showingTeachers = false;
     let nextIndex = 0;
 
+    textBlock.style.opacity = '1';
+    textBlock.style.transform = 'translateY(0)';
+    teacherBlock.style.opacity = '0';
+    teacherBlock.style.transform = 'translateY(6px)';
+
     setInterval(() => {
       if (!showingTeachers) {
         const count = Math.min(2, pool.length);
@@ -80,25 +85,25 @@
         }
 
         teacherBlock.innerHTML = pair.map(heroCard).join('');
-        teacherBlock.style.opacity = '0';
-        teacherBlock.classList.remove('hidden');
 
-        requestAnimationFrame(() => { teacherBlock.style.opacity = '1'; });
         textBlock.style.opacity = '0';
+        textBlock.style.transform = 'translateY(-10px)';
+        teacherBlock.style.opacity = '1';
+        teacherBlock.style.transform = 'translateY(0)';
+        teacherBlock.style.pointerEvents = 'auto';
 
-        setTimeout(() => { textBlock.classList.add('hidden'); }, 450);
         showingTeachers = true;
       } else {
-        textBlock.classList.remove('hidden');
-        textBlock.style.opacity = '0';
-
-        requestAnimationFrame(() => { textBlock.style.opacity = '1'; });
         teacherBlock.style.opacity = '0';
+        teacherBlock.style.transform = 'translateY(8px)';
+        teacherBlock.style.pointerEvents = 'none';
 
-        setTimeout(() => { teacherBlock.classList.add('hidden'); }, 450);
+        textBlock.style.opacity = '1';
+        textBlock.style.transform = 'translateY(0)';
+
         showingTeachers = false;
       }
-    }, 2000);
+    }, 3200);
   }
 
   async function loadShowcase() {
