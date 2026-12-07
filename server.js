@@ -5180,6 +5180,7 @@ app.post('/api/admin/clear-payments', (req, res) => {
   (dbData.teachers || []).forEach(t => {
     t.walletBalance = 0;
     t.lastChargeMonth = null;
+    t.subscriptionPaidUntil = null;
   });
 
   db.saveDb(dbData);
