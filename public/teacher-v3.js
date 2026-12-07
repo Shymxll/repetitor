@@ -1885,7 +1885,7 @@
               <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 min-w-[120px] py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold">Pul tələb et</button>
             </div>
 
-            <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
+            <div id="tpWalletLine" class="hidden text-[11px] text-slate-600"></div>
 
             <button onclick="openTeacherExpenses()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">💸 Xərclərim / Xərc əlavə et</button>
 
@@ -2716,14 +2716,15 @@
   async function refreshTeacherWallet() {
     if (!activeTeacher) return;
     const line = $('tpWalletLine');
-    if (!line) return;
+    const metaEl = $('tpWalletMeta');
+    if (!line && !metaEl) return;
 
     const months = Number($('tpMonths') ? $('tpMonths').value : 1) || 1;
 
     try {
       const res = await fetch(`/api/teacher/wallet?teacherId=${activeTeacher.id}&months=${months}`);
       const data = await res.json();
-      if (!data.success) { line.innerText = 'Balans yüklənmədi.'; return; }
+      if (!data.success) { if (line) line.innerText = 'Balans yüklənmədi.'; return; }
 
       const balance = Number(data.balance) || 0;
       const debt = Math.max(0, Number(data.debt) || 0);
@@ -2747,14 +2748,14 @@
           : 'flex-1 py-2 bg-slate-200 text-slate-400 rounded-xl font-bold cursor-not-allowed';
       }
 
-      if (!data.hasStudents) {
-        line.innerHTML = `ℹ️ Abunə haqqı <b>ilk şagird qeydiyyatından</b> sonra başlayır. Balans: <b>${balance.toFixed(2)} AZN</b>`;
-      } else if (data.expired || debt > 0.01 || balance < -0.01) {
-        line.innerHTML = `<b class="text-rose-700">${data.expired ? 'Müddət bitib. ' : ''}Borciniz: ${debt.toFixed(2)} AZN</b> — “Aylığını ödə” düyməsi ilə bağlayın`;
-      } else if (balance > 0.01) {
-        line.innerHTML = `Balans: <b class="text-emerald-700">${balance.toFixed(2)} AZN</b> (artıq ödəniş / komissiya)`;
-      } else {
-        line.innerHTML = `Balans: <b>${balance.toFixed(2)} AZN</b>`;
+      if (line) {
+        if (!data.hasStudents) {
+          line.innerHTML = `ℹ️ Abunə haqqı <b>ilk şagird qeydiyyatından</b> sonra başlayır.`;
+        } else if (data.expired || debt > 0.01 || balance < -0.01) {
+          line.innerHTML = `<b class="text-rose-700">${data.expired ? 'Müddət bitib. ' : ''}Borciniz: ${debt.toFixed(2)} AZN</b> — “Aylığını ödə” düyməsi ilə bağlayın`;
+        } else {
+          line.innerHTML = '';
+        }
       }
 
       if (data.expired) {
