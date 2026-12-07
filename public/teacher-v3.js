@@ -1886,6 +1886,7 @@
             </div>
 
             <div id="tpWalletLine" class="hidden text-[11px] text-slate-600"></div>
+            <div id="tpGraceBox" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800"></div>
 
             <button onclick="openTeacherExpenses()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">💸 Xərclərim / Xərc əlavə et</button>
 
@@ -2768,12 +2769,24 @@
         if (banner) banner.remove();
 
         const warnDays = Number(data.warningDays) || 7;
-        if (data.daysLeft !== null && data.daysLeft <= warnDays) {
-          showTeacherGraceBanner(data.daysLeft, debt);
-        } else {
-          const graceBanner = $('teacherGraceBanner');
-          if (graceBanner) graceBanner.remove();
+        const graceBox = $('tpGraceBox');
+
+        if (graceBox) {
+          if (data.daysLeft !== null && data.daysLeft <= warnDays) {
+            const text = data.daysLeft > 0
+              ? `⏳ Abunə ${data.daysLeft} gün sonra bitir.`
+              : `⚠️ Abunə bitib — ${Math.abs(data.daysLeft)} gün güzəşt qalıb.`;
+            graceBox.innerHTML = `${text} Borc: ${debt.toFixed(2)} AZN. <button onclick="paySubscriptionFromBalance()" class="underline font-extrabold">Ödə →</button>`;
+            graceBox.classList.remove('hidden');
+          } else {
+            graceBox.classList.add('hidden');
+            graceBox.innerHTML = '';
+          }
         }
+
+        // Köhnə üzən banneri götür
+        const oldGraceBanner = $('teacherGraceBanner');
+        if (oldGraceBanner) oldGraceBanner.remove();
 
         if (data.daysLeft !== null && data.daysLeft <= warnDays && !sessionStorage.getItem('subWarned')) {
           sessionStorage.setItem('subWarned', '1');
@@ -2843,8 +2856,6 @@
 
       if (data.expired) {
         showTeacherExpiredBanner(Math.max(0, Number(data.debt) || 0));
-      } else if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7)) {
-        showTeacherGraceBanner(data.daysLeft, Math.max(0, Number(data.debt) || 0));
       }
 
       refreshLeadsBadge();
