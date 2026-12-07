@@ -1824,6 +1824,7 @@
 
   async function openTeacherFinance() {
     if (!activeTeacher) return;
+    const round2Ui = (v) => (Number(v) || 0).toFixed(2);
 
     ensureModal('tv3FinanceModal', `
       <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
@@ -1869,9 +1870,9 @@
         <div class="space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white">
-              <div class="text-[10px] font-bold text-indigo-200 uppercase">Platform balansı</div>
-              <div class="text-2xl font-extrabold">${f.cash} AZN</div>
-              <div class="text-[10px] text-indigo-200 mt-1">Gəlir ${f.income} AZN − xərc ${f.spent} AZN</div>
+              <div class="text-[10px] font-bold text-indigo-200 uppercase">Platforma kassası</div>
+              <div class="text-2xl font-extrabold">${round2Ui((Number(f.cash) || 0) + (Number(f.networkIncome) || 0))} AZN</div>
+              <div class="text-[10px] text-indigo-200 mt-1">Daxil etdiyiniz ${round2Ui(f.cash)} + komandadan ${round2Ui(f.networkIncome)}</div>
             </div>
 
             <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">
@@ -1896,7 +1897,6 @@
               </select>
               <button onclick="paySubscriptionFromBalance()" class="flex-1 min-w-[120px] py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
               <button onclick="topUpBalance()" class="flex-1 min-w-[120px] py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">+ Balansı artır</button>
-              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 min-w-[120px] py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold">Pul tələb et</button>
             </div>
 
             <div id="tpWalletLine" class="hidden text-[11px] text-slate-600"></div>
@@ -1906,22 +1906,25 @@
 
             <div class="flex gap-2">
               <button onclick="openYearReset()" class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">🧨 İli sıfırla (8989)</button>
-              <button onclick="openTeacherNetwork()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold">🕸️ Şəbəkəm</button>
+              <button onclick="openTeacherNetwork()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold">👥 Komandam</button>
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            ${card('Bu ay balansa gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
+            ${card('Bu ay platforma kassasına gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
             ${card('Bu ay çıxan', f.monthExpense + ' AZN', 'text-rose-600')}
             ${card('Qabaqcadan ödəniş', f.advanceAmount + ' AZN', 'text-indigo-700')}
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}
             ${card('Şagird sayı', f.studentCount, 'text-slate-800')}
-            ${card('Şəbəkədən gəlir', (Number(f.networkIncome) || 0).toFixed(2) + ' AZN', 'text-emerald-700')}
+            ${card('Komandadan gəlir', (Number(f.networkIncome) || 0).toFixed(2) + ' AZN', 'text-emerald-700')}
+            <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center">
+              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="w-full py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">💸 Pul tələb et</button>
+            </div>
           </div>
 
           <div>
-            <div class="text-[11px] font-bold text-slate-800 mb-1">🕸️ Şəbəkədən gələn pullar</div>
+            <div class="text-[11px] font-bold text-slate-800 mb-1">👥 Komandadan gələn pullar</div>
             <div class="max-h-40 overflow-y-auto">
               ${(f.networkOps || []).length
                 ? f.networkOps.map(op => `
@@ -2692,7 +2695,7 @@
       ensureModal('tv3NetworkModal', `
         <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
           <div class="p-4 border-b border-slate-100">
-            <h3 class="text-sm font-bold text-slate-900">🕸️ Şəbəkəm</h3>
+            <h3 class="text-sm font-bold text-slate-900">👥 Komandam</h3>
             <p class="text-[11px] text-slate-500">Sizin gətirdiyiniz müəllimlər — yalnız ad və aktiv aylar</p>
           </div>
           <div class="p-4 text-xs space-y-1 max-h-72 overflow-y-auto">
