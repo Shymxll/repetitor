@@ -4733,7 +4733,14 @@ app.get('/api/teacher/wallet', (req, res) => {
   const graceEnd = activeUntil > 0 ? activeUntil + warningDays * 86400000 : 0;
   const expired = isFreeTeacher ? false : (activeUntil > 0 ? now > graceEnd : false);
   const daysLeft = isFreeTeacher || activeUntil <= 0 ? null : Math.ceil((activeUntil - now) / 86400000);
-  const debt = isFreeTeacher ? 0 : (balance < 0 ? Math.abs(balance) : due);
+
+  // Cari abunə aktivdirsə əlavə aylıq borc yoxdur
+  const activeNow = activeUntil > now;
+  let debt = 0;
+  if (!isFreeTeacher) {
+    if (balance < 0) debt = Math.abs(balance);
+    else if (!activeNow) debt = round2(Math.max(0, gross - balance));
+  }
 
   res.json({
     success: true,
@@ -4835,6 +4842,13 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
   const balance = round2(Number(teacher.walletBalance) || 0);
   if (balance <= 0) {
     return res.json({ success: false, message: 'Balansınızda çıxarılacaq məbləğ yoxdur.' });
+  }
+
+  // Aylıq borc varsa balansdan çıxarışa icazə verilmir
+  const fee = Number(teacher.subscriptionFee) || 25;
+  const paidUntilTs = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil).getTime() : 0;
+  if (paidUntilTs < Date.now() && balance < fee) {
+    return res.json({ success: false, message: 'Əvvəlcə aylıq abunə borcunu ödəyin.' });
   }
 
   if (!dbData.paymentRequests) dbData.paymentRequests = [];
