@@ -849,7 +849,7 @@ async function loadAdminNetwork() {
         </div>
         <div class="flex items-center justify-between mt-1">
           <span class="text-[10px] text-slate-500">
-            Komissiya: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
+            Altdan komissiya: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
           </span>
           <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
         </div>

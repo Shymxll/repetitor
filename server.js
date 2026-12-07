@@ -4636,7 +4636,8 @@ function cascadeCommission(dbData, fromTeacherId, baseAmount) {
     const upline = (dbData.teachers || []).find(t => t.id === current.referredBy);
     if (!upline) break;
 
-    const rate = Number(upline.commissionRate) || 0;
+    // Faiz ödəyən (alt) müəllimin faizidir — upline həmin faizi alır
+    const rate = Number(current.commissionRate) || 0;
     if (rate <= 0) break;
 
     const commission = round2(base * rate / 100);
