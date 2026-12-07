@@ -1362,33 +1362,6 @@
         </div>
 
         <div class="p-4 space-y-3 max-h-[70vh] overflow-y-auto text-xs">
-          <div class="p-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700">💳 Abunə</span>
-              <span class="text-[11px] text-slate-500">
-                ${activeTeacher.subscriptionPaidUntil
-                  ? 'Ödənilib: ' + new Date(activeTeacher.subscriptionPaidUntil).toLocaleDateString('az-AZ')
-                  : (activeTeacher.trialExpiresAt ? 'Sınaq: ' + new Date(activeTeacher.trialExpiresAt).toLocaleDateString('az-AZ') : '—')}
-              </span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="tpMonths" onchange="refreshTeacherWallet()" class="px-2 py-2 rounded-xl border border-slate-200 font-bold">
-                <option value="1">1 ay</option>
-                <option value="3">3 ay</option>
-                <option value="6">6 ay</option>
-                <option value="12">12 ay</option>
-              </select>
-              <button onclick="paySubscriptionFromBalance()" class="flex-1 min-w-[120px] py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
-              <button onclick="topUpBalance()" class="flex-1 min-w-[120px] py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">+ Balansı artır</button>
-              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 min-w-[120px] py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold">Pul tələb et</button>
-            </div>
-            <div id="tpWalletMeta" class="text-[10px] text-slate-500"></div>
-            <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
-            <p class="text-[10px] text-slate-400">Aylıq haqq yalnız aktiv qrupu/şagirdi olan müəllimlərdən hesablanır.</p>
-            <button onclick="openYearReset()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">🧨 İli sıfırla (kod: 8989)</button>
-            <button onclick="openTeacherNetwork()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold">🕸️ Şəbəkəm (gətirdiyim müəllimlər)</button>
-          </div>
-
           <div>
             <label class="block font-bold text-slate-600 mb-1">Ad, Soyad</label>
             <input id="tpFullName" type="text" placeholder="Məs: Nərgiz Əliyeva" class="w-full px-3 py-2 rounded-xl border border-slate-200">
@@ -1894,6 +1867,32 @@
             <div class="text-[10px] text-indigo-200 mt-1">Gəlir ${f.income} AZN − xərc ${f.spent} AZN</div>
           </div>
 
+          <div class="p-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">💳 Abunə və kassa</span>
+              <span id="tpWalletMeta" class="text-[10px] text-slate-500"></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="tpMonths" onchange="refreshTeacherWallet()" class="px-2 py-2 rounded-xl border border-slate-200 font-bold">
+                <option value="1">1 ay</option>
+                <option value="3">3 ay</option>
+                <option value="6">6 ay</option>
+                <option value="12">12 ay</option>
+              </select>
+              <button onclick="paySubscriptionFromBalance()" class="flex-1 min-w-[120px] py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
+              <button onclick="topUpBalance()" class="flex-1 min-w-[120px] py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">+ Balansı artır</button>
+              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 min-w-[120px] py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold">Pul tələb et</button>
+            </div>
+
+            <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
+
+            <div class="flex gap-2">
+              <button onclick="openYearReset()" class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">🧨 İli sıfırla (8989)</button>
+              <button onclick="openTeacherNetwork()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold">🕸️ Şəbəkəm</button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-2 gap-2">
             ${card('Bu ay balansa gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
             ${card('Bu ay çıxan', f.monthExpense + ' AZN', 'text-rose-600')}
@@ -1928,6 +1927,8 @@
           <button onclick="remindDebtors()" class="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold">📢 Borclu valideynlərə xatırlatma göndər</button>
         </div>
       `;
+
+      refreshTeacherWallet();
     } catch (e) {
       $('finBody').innerText = 'Xəta: ' + e.message;
     }
@@ -2876,7 +2877,7 @@
         return alert(data.message || 'Ödəniş alınmadı');
       }
 
-      alert('✅ Abunə ödənişi balansdan çıxıldı.');
+      alert(data.message || '✅ Ödəniş sorğusu göndərildi.');
       refreshTeacherWallet();
     } catch (e) {
       alert('Xəta: ' + e.message);

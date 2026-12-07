@@ -4969,25 +4969,34 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
       success: false,
       code: 'INSUFFICIENT_BALANCE',
       needed,
-      message: `Balansınız kifayət etmir. Lazım: ${needed} AZN (abunə ${gross} AZN, balans ${balance} AZN). Əvvəlcə balansı artırın.`
+      message: `Kassada kifayət qədər pul yoxdur. Lazım: ${needed} AZN (abunə ${gross} AZN, kassa ${balance} AZN). Əvvəlcə balansı artırın.`
     });
   }
 
-  const monthKey = new Date().toISOString().slice(0, 7);
-  teacher.walletBalance = round2(balance - gross);
-  teacher.lastChargeMonth = monthKey;
-  addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
+  // Kassadan ödəniş sorğusu (admin təsdiqləyəndə balansdan çıxılır)
+  if (!dbData.paymentRequests) dbData.paymentRequests = [];
 
-  const anchorTs = Math.max(
-    new Date(teacher.subscriptionPaidUntil || 0).getTime(),
-    new Date(teacher.billingStartAt || 0).getTime(),
-    new Date(teacher.trialExpiresAt || 0).getTime(),
-    Date.now()
-  );
-  teacher.subscriptionPaidUntil = new Date(anchorTs + months * 30 * 86400000).toISOString();
+  const request = {
+    id: `req_${Date.now()}`,
+    teacherId,
+    teacherName: teacher.name,
+    months,
+    type: 'subscription',
+    gross,
+    credit: 0,
+    due: gross,
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  };
 
+  dbData.paymentRequests.unshift(request);
   db.saveDb(dbData);
-  res.json({ success: true, walletBalance: teacher.walletBalance, subscriptionPaidUntil: teacher.subscriptionPaidUntil });
+
+  res.json({
+    success: true,
+    request,
+    message: `${months} aylıq abunə üçün kassadan ödəniş sorğusu göndərildi. Admin təsdiqləyəndə balansdan çıxılacaq.`
+  });
 });
 
 // Müəllim balansdan pul çıxarmaq istəyəndə sorğu
@@ -5238,6 +5247,24 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
     });
 
     addLedger(dbData, teacher.id, -paid, 'payout', 'Balansdan çıxarış');
+  } else if (request.type === 'subscription') {
+    const months = Math.max(1, Number(request.months) || 1);
+    const gross = round2((Number(teacher.subscriptionFee) || 25) * months);
+
+    if ((Number(teacher.walletBalance) || 0) < gross) {
+      return res.status(400).json({ success: false, message: 'Müəllimin kassasında kifayət qədər pul yoxdur.' });
+    }
+
+    teacher.walletBalance = round2((teacher.walletBalance || 0) - gross);
+    addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
+
+    const anchorTs = Math.max(
+      new Date(teacher.subscriptionPaidUntil || 0).getTime(),
+      new Date(teacher.billingStartAt || 0).getTime(),
+      new Date(teacher.trialExpiresAt || 0).getTime(),
+      Date.now()
+    );
+    teacher.subscriptionPaidUntil = new Date(anchorTs + months * 30 * 86400000).toISOString();
   } else {
     const months = Math.max(1, Number(request.months) || 1);
     const fee = Number(teacher.subscriptionFee) || 25;
