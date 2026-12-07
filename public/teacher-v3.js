@@ -1867,10 +1867,18 @@
 
       $('finBody').innerHTML = `
         <div class="space-y-3">
-          <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white">
-            <div class="text-[10px] font-bold text-indigo-200 uppercase">Platform balansı</div>
-            <div class="text-2xl font-extrabold">${f.cash} AZN</div>
-            <div class="text-[10px] text-indigo-200 mt-1">Gəlir ${f.income} AZN − xərc ${f.spent} AZN</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white">
+              <div class="text-[10px] font-bold text-indigo-200 uppercase">Platform balansı</div>
+              <div class="text-2xl font-extrabold">${f.cash} AZN</div>
+              <div class="text-[10px] text-indigo-200 mt-1">Gəlir ${f.income} AZN − xərc ${f.spent} AZN</div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">
+              <div class="text-[10px] font-bold text-amber-100 uppercase">Nəğd kassa (cibinizdə)</div>
+              <div class="text-2xl font-extrabold">${(Number(f.cashBalance) || 0).toFixed(2)} AZN</div>
+              <div class="text-[10px] text-amber-100 mt-1">Nağd gəlir ${(Number(f.cashIncome) || 0).toFixed(2)} − nağd xərc ${(Number(f.cashSpent) || 0).toFixed(2)}</div>
+            </div>
           </div>
 
           <div class="p-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 space-y-2">
@@ -1905,7 +1913,6 @@
           <div class="grid grid-cols-2 gap-2">
             ${card('Bu ay balansa gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
             ${card('Bu ay çıxan', f.monthExpense + ' AZN', 'text-rose-600')}
-            ${card('Nəğd kassa (cibinizdə)', (Number(f.cashBalance) || 0).toFixed(2) + ' AZN', 'text-amber-700')}
             ${card('Qabaqcadan ödəniş', f.advanceAmount + ' AZN', 'text-indigo-700')}
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}
