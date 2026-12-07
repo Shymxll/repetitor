@@ -885,9 +885,11 @@ app.get('/api/public/groups', (req, res) => {
       ].join(' '));
 
       const actualFree = Math.max(0, max - count);
-      const showSeats = g.showSeats !== false;
-      const showPrice = g.showPrice !== false;
+      const vis = (teacher && teacher.visibility) || {};
+      const showSeats = g.showSeats !== false && vis.seats !== false;
+      const showPrice = g.showPrice !== false && vis.price !== false;
       const showPhoto = g.showPhoto !== false;
+      const showMap = vis.map !== false;
 
       return {
         id: g.id,
@@ -896,8 +898,8 @@ app.get('/api/public/groups', (req, res) => {
         subject,
         schedule: g.schedule || '',
         days: g.days || [],
-        area: g.area || '',
-        routes: g.routes || '',
+        area: showMap ? (g.area || '') : '',
+        routes: showMap ? (g.routes || '') : '',
         feeType: g.feeType || 'monthly',
         feeAmount: showPrice ? (Number(g.feeAmount) || 0) : null,
         priceHidden: !showPrice,
@@ -3452,21 +3454,25 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
   const teacher = (dbData.teachers || []).find(t => t.id === req.params.id);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
 
+  const vis = teacher.visibility || {};
+  const show = (key) => vis[key] !== false;
+
   const groups = (dbData.groups || [])
     .filter(g => g.teacherId === teacher.id && g.isPublic)
     .map(g => {
       const count = (dbData.students || []).filter(s => s.groupId === g.id).length;
       const max = Number(g.maxStudents) || 8;
-      const showSeats = g.showSeats !== false;
-      const showPrice = g.showPrice !== false;
+      const showSeats = g.showSeats !== false && show('seats');
+      const showPrice = g.showPrice !== false && show('price');
+      const showMap = show('map');
 
       return {
         id: g.id,
         name: g.name,
         subject: teacher.subject || g.subject || 'Fənn',
         schedule: g.schedule || '',
-        area: g.area || '',
-        routes: g.routes || '',
+        area: showMap ? (g.area || '') : '',
+        routes: showMap ? (g.routes || '') : '',
         feeType: g.feeType || 'monthly',
         feeAmount: showPrice ? (Number(g.feeAmount) || 0) : null,
         priceHidden: !showPrice,
@@ -3477,8 +3483,6 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
       };
     });
 
-  const vis = teacher.visibility || {};
-  const show = (key) => vis[key] !== false;
 
   res.json({
     success: true,
@@ -3551,7 +3555,9 @@ app.post('/api/teachers/profile', (req, res) => {
     bio: v.bio !== false,
     education: v.education !== false,
     social: v.social !== false,
-    price: v.price !== false
+    price: v.price !== false,
+    map: v.map !== false,
+    seats: v.seats !== false
   };
 
   db.saveDb(dbData);

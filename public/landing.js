@@ -30,20 +30,75 @@
 
   function tileHtml(g) {
     const photo = g.photoUrl
-      ? `background-image:url('${esc(g.photoUrl)}');background-size:cover;background-position:center;`
-      : 'background:linear-gradient(135deg,#4f46e5,#7c3aed);';
+      ? `<img src="${esc(g.photoUrl)}" alt="${esc(g.teacherName || '')}" class="w-full h-40 object-contain bg-slate-100">`
+      : '<div class="w-full h-40" style="background:linear-gradient(135deg,#4f46e5,#7c3aed)"></div>';
 
     const price = g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə';
 
     return `
-      <div class="relative h-40 rounded-2xl overflow-hidden border border-slate-200 shadow-sm" style="${photo}">
-        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/10 to-transparent"></div>
-        <div class="absolute inset-x-0 bottom-0 p-2.5 text-white">
+      <div class="relative h-40 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+        ${photo}
+        <div class="absolute inset-x-0 bottom-0 p-2.5 text-white bg-gradient-to-t from-slate-900/85 via-slate-900/20 to-transparent">
           <p class="text-[11px] font-extrabold truncate">${esc(g.teacherName || 'Müəllim')}</p>
-          <p class="text-[10px] text-white/80 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
+          <p class="text-[10px] text-white/85 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
           <p class="text-[10px] text-white/70 truncate">${esc(price)}</p>
         </div>
       </div>`;
+  }
+
+  function heroCard(g) {
+    const photo = g.photoUrl
+      ? `<img src="${esc(g.photoUrl)}" alt="" class="w-16 h-16 rounded-2xl object-contain bg-slate-100 border border-white/20 flex-shrink-0">`
+      : `<div class="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-xl font-extrabold flex-shrink-0">${esc(String(g.teacherName || 'M').charAt(0))}</div>`;
+
+    return `
+      <div class="flex items-center gap-3 p-3 rounded-2xl bg-white/10 border border-white/15 text-left">
+        ${photo}
+        <div class="min-w-0">
+          <p class="text-xs font-extrabold truncate">${esc(g.teacherName || 'Müəllim')}</p>
+          <p class="text-[11px] text-indigo-100 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
+          <p class="text-[10px] text-amber-200 truncate">${esc(g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə')}</p>
+        </div>
+      </div>`;
+  }
+
+  function startHeroRotation(pool) {
+    const textBlock = $('heroTextBlock');
+    const teacherBlock = $('heroTeacherBlock');
+    if (!textBlock || !teacherBlock || pool.length === 0) return;
+
+    let showingTeachers = false;
+    let nextIndex = 0;
+
+    setInterval(() => {
+      if (!showingTeachers) {
+        const count = Math.min(2, pool.length);
+        const pair = [];
+
+        for (let i = 0; i < count; i++) {
+          pair.push(pool[nextIndex++ % pool.length]);
+        }
+
+        teacherBlock.innerHTML = pair.map(heroCard).join('');
+        teacherBlock.style.opacity = '0';
+        teacherBlock.classList.remove('hidden');
+
+        requestAnimationFrame(() => { teacherBlock.style.opacity = '1'; });
+        textBlock.style.opacity = '0';
+
+        setTimeout(() => { textBlock.classList.add('hidden'); }, 450);
+        showingTeachers = true;
+      } else {
+        textBlock.classList.remove('hidden');
+        textBlock.style.opacity = '0';
+
+        requestAnimationFrame(() => { textBlock.style.opacity = '1'; });
+        teacherBlock.style.opacity = '0';
+
+        setTimeout(() => { teacherBlock.classList.add('hidden'); }, 450);
+        showingTeachers = false;
+      }
+    }, 2000);
   }
 
   async function loadShowcase() {
@@ -67,6 +122,7 @@
 
       box.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3';
       box.innerHTML = '';
+      startHeroRotation(pool);
 
       const TILE_COUNT = Math.min(pool.length, 10);
       const tiles = [];

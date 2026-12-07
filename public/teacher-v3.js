@@ -1455,10 +1455,6 @@
               <label class="block font-bold text-slate-600 mb-1">Telefon (ictimai)</label>
               <input id="tpPhone" type="tel" placeholder="+994 50 123 45 67" class="w-full px-3 py-2 rounded-xl border border-slate-200">
             </div>
-            <label class="flex items-center gap-2 text-[11px] font-bold text-slate-700 pb-2 cursor-pointer whitespace-nowrap">
-              <input id="tpShowPhone" type="checkbox" class="text-indigo-600 rounded" checked>
-              Elanda görünsün
-            </label>
           </div>
 
           <div>
@@ -1479,6 +1475,9 @@
               <label class="flex items-center gap-1"><input id="tpVisBio" type="checkbox" class="rounded" checked> Tanıtım</label>
               <label class="flex items-center gap-1"><input id="tpVisEducation" type="checkbox" class="rounded" checked> Təhsil</label>
               <label class="flex items-center gap-1"><input id="tpVisSocial" type="checkbox" class="rounded" checked> Sosial şəbəkə</label>
+              <label class="flex items-center gap-1"><input id="tpVisPrice" type="checkbox" class="rounded" checked> Qiymət</label>
+              <label class="flex items-center gap-1"><input id="tpVisMap" type="checkbox" class="rounded" checked> Xəritə / ünvan</label>
+              <label class="flex items-center gap-1"><input id="tpVisSeats" type="checkbox" class="rounded" checked> Boş yerlər</label>
             </div>
           </div>
 
@@ -1544,6 +1543,9 @@
       setVis('tpVisBio', 'bio', true);
       setVis('tpVisEducation', 'education', true);
       setVis('tpVisSocial', 'social', true);
+      setVis('tpVisPrice', 'price', true);
+      setVis('tpVisMap', 'map', true);
+      setVis('tpVisSeats', 'seats', true);
 
       const preview = $('tpPhotoPreview');
       if (preview && t.photoUrl) {
@@ -1580,14 +1582,17 @@
       lat: val('tpLat'),
       lng: val('tpLng'),
       phone: val('tpPhone'),
-      showPhone: $('tpShowPhone') ? $('tpShowPhone').checked : true,
+      showPhone: true,
       visibility: {
         phone: $('tpVisPhone') ? $('tpVisPhone').checked : false,
         email: $('tpVisEmail') ? $('tpVisEmail').checked : false,
         address: $('tpVisAddress') ? $('tpVisAddress').checked : true,
         bio: $('tpVisBio') ? $('tpVisBio').checked : true,
         education: $('tpVisEducation') ? $('tpVisEducation').checked : true,
-        social: $('tpVisSocial') ? $('tpVisSocial').checked : true
+        social: $('tpVisSocial') ? $('tpVisSocial').checked : true,
+        price: $('tpVisPrice') ? $('tpVisPrice').checked : true,
+        map: $('tpVisMap') ? $('tpVisMap').checked : true,
+        seats: $('tpVisSeats') ? $('tpVisSeats').checked : true
       }
     };
 

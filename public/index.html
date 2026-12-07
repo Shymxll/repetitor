@@ -42,22 +42,26 @@
         🇦🇿 Azərbaycan repetitorları üçün vahid platforma
       </span>
 
-      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-        Övladınıza doğru repetitoru tapın —<br class="hidden sm:block">
-        <span class="text-amber-300">nəticəni isə hər gün görün.</span>
-      </h1>
+      <div id="heroTextBlock" class="space-y-6 transition-opacity duration-500">
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+          Övladınıza doğru repetitoru tapın —<br class="hidden sm:block">
+          <span class="text-amber-300">nəticəni isə hər gün görün.</span>
+        </h1>
 
-      <p class="text-sm sm:text-base text-indigo-100/90 max-w-2xl mx-auto">
-        Fənn, rayon və ya avtobus marşrutu üzrə müəllim axtarın. Qrupda boş yer görün, müəllimlə əlaqə saxlayın.
-        Dərslər başlayandan sonra davamiyyət, ödəniş və imtahan nəticələri valideyn kabinetində şəffaf görünür.
-      </p>
+        <p class="text-sm sm:text-base text-indigo-100/90 max-w-2xl mx-auto">
+          Fənn, rayon və ya avtobus marşrutu üzrə müəllim axtarın. Qrupda boş yer görün, müəllimlə əlaqə saxlayın.
+          Dərslər başlayandan sonra davamiyyət, ödəniş və imtahan nəticələri valideyn kabinetində şəffaf görünür.
+        </p>
+      </div>
+
+      <div id="heroTeacherBlock" class="hidden transition-opacity duration-500 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto"></div>
 
       <!-- AXTARIŞ -->
       <form onsubmit="landingSearch(event)" class="bg-white rounded-3xl p-3 shadow-2xl max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 text-left">
         <input id="heroSubject" type="text" placeholder="Fənn: Riyaziyyat, Fizika..."
-          class="text-xs px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          class="text-xs text-slate-900 placeholder:text-slate-400 bg-white px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <input id="heroQuery" type="text" placeholder="Ərazi / marşrut: Nərimanov, 7 nömrəli..."
-          class="text-xs px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          class="text-xs text-slate-900 placeholder:text-slate-400 bg-white px-3.5 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <button type="submit" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-2xl transition whitespace-nowrap">
           Axtar →
         </button>
