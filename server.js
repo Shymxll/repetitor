@@ -3923,6 +3923,11 @@ app.post('/api/admin/teachers/:id/update', (req, res) => {
     teacher.trialExpiresAt = new Date(Date.now() + 86400000 * teacher.trialDays).toISOString();
   }
 
+  if (req.body.walletBalance !== undefined) teacher.walletBalance = round2(Number(req.body.walletBalance) || 0);
+  if (req.body.paidUntil !== undefined) {
+    teacher.subscriptionPaidUntil = req.body.paidUntil ? new Date(req.body.paidUntil).toISOString() : null;
+  }
+
   db.saveDb(dbData);
   res.json({ success: true, teacher });
 });
@@ -5172,6 +5177,14 @@ app.delete('/api/admin/platform-expenses/:id', (req, res) => {
   dbData.platformExpenses = (dbData.platformExpenses || []).filter(e => e.id !== req.params.id);
   db.saveDb(dbData);
   res.json({ success: true, removed: before - dbData.platformExpenses.length });
+});
+
+app.delete('/api/admin/wallet-ledger/:id', (req, res) => {
+  const dbData = db.getDb();
+  const before = (dbData.walletLedger || []).length;
+  dbData.walletLedger = (dbData.walletLedger || []).filter(l => l.id !== req.params.id);
+  db.saveDb(dbData);
+  res.json({ success: true, removed: before - dbData.walletLedger.length });
 });
 
 app.post('/api/admin/wallet-adjust', (req, res) => {
