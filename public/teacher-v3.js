@@ -2870,7 +2870,7 @@
 
       if (!data.success) {
         if (data.code === 'INSUFFICIENT_BALANCE') {
-          if (confirm(data.message + '\n\nBalansı artırmaq istəyirsiniz?')) topUpBalance();
+          if (confirm(data.message + '\n\nBalansı artırmaq istəyirsiniz?')) topUpBalance(data.needed);
           return;
         }
         return alert(data.message || 'Ödəniş alınmadı');
@@ -2883,9 +2883,10 @@
     }
   }
 
-  async function topUpBalance() {
+  async function topUpBalance(defaultAmount) {
     if (!activeTeacher) return;
-    const value = prompt('Balansa əlavə etmək istədiyiniz məbləğ (AZN):');
+    const suggested = Number(defaultAmount) > 0 ? Number(defaultAmount).toFixed(2) : '';
+    const value = prompt('Balansa əlavə etmək istədiyiniz məbləğ (AZN):', suggested);
     if (value === null) return;
 
     const amount = Number(value);

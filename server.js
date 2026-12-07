@@ -4961,10 +4961,12 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
   const balance = round2(Number(teacher.walletBalance) || 0);
 
   if (balance < gross) {
+    const needed = round2(gross - balance);
     return res.status(400).json({
       success: false,
       code: 'INSUFFICIENT_BALANCE',
-      message: `Balansınız kifayət etmir. Lazım: ${gross} AZN, balans: ${balance} AZN. Əvvəlcə balansı artırın.`
+      needed,
+      message: `Balansınız kifayət etmir. Lazım: ${needed} AZN (abunə ${gross} AZN, balans ${balance} AZN). Əvvəlcə balansı artırın.`
     });
   }
 
