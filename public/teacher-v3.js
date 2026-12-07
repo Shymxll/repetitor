@@ -2160,10 +2160,18 @@
       const data = await res.json();
       teacherMailCache = data.messages || [];
 
+      let leadCount = 0;
+      try {
+        const leadRes = await fetch(`/api/teacher/leads?teacherId=${activeTeacher.id}`);
+        const leadData = await leadRes.json();
+        leadCount = (leadData.leads || []).length;
+      } catch (e) { /* sus */ }
+
       const badge = $('teacherMailBadge');
       if (badge) {
-        badge.innerText = data.count || 0;
-        badge.classList.toggle('hidden', !data.count);
+        const total = (data.count || 0) + leadCount;
+        badge.innerText = total;
+        badge.classList.toggle('hidden', !total);
       }
 
       if (teacherMailPrev !== null && (data.count || 0) > teacherMailPrev) {
@@ -2175,6 +2183,26 @@
 
   async function openTeacherMail() {
     await loadTeacherMail();
+
+    let leads = [];
+    try {
+      const leadRes = await fetch(`/api/teacher/leads?teacherId=${activeTeacher.id}`);
+      const leadData = await leadRes.json();
+      leads = leadData.leads || [];
+    } catch (e) { /* sus */ }
+
+    const leadRows = leads.length
+      ? leads.map(l => `
+        <div class="p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-emerald-800">📨 Sorğu — ${esc(l.name || 'Valideyn')}</span>
+            <span class="text-[9px] text-slate-400 whitespace-nowrap">${new Date(l.createdAt).toLocaleString('az-AZ')}</span>
+          </div>
+          <div class="text-[11px] text-slate-700 mt-0.5">📞 ${esc(l.phone || '')}</div>
+          ${l.message ? `<div class="text-[11px] text-slate-600 mt-0.5">${esc(l.message)}</div>` : ''}
+        </div>
+      `).join('')
+      : '';
 
     const rows = teacherMailCache.length
       ? teacherMailCache.map(m => `
@@ -2195,11 +2223,15 @@
         <div class="p-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-900">✉️ Gələn məktublar</h3>
-            <p class="text-[11px] text-slate-500">${teacherMailCache.length} oxunmamış mesaj</p>
+            <p class="text-[11px] text-slate-500">${teacherMailCache.length} mesaj · ${leads.length} sorğu</p>
           </div>
           <button onclick="closeTeacherMail()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Bağla</button>
         </div>
-        <div class="p-3 space-y-1.5 max-h-80 overflow-y-auto">${rows}</div>
+        <div class="p-3 space-y-1.5 max-h-80 overflow-y-auto">
+          ${leadRows ? `<div class="text-[10px] font-bold text-emerald-700 uppercase pb-1">Sorğular</div>${leadRows}` : ''}
+          ${teacherMailCache.length ? `<div class="text-[10px] font-bold text-indigo-700 uppercase pt-2 pb-1">Mesajlar</div>` : ''}
+          ${rows}
+        </div>
       </div>
     `);
   }
