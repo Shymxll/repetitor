@@ -330,6 +330,97 @@ Yalnız JSON qaytar:
   return { paths: [] };
 }
 
+function buildSubmissionPrompt({ assignment, studentAnswers, evaluation }) {
+  const questions = (assignment.questions || []).slice(0, 30);
+  const lines = questions.map((q, i) => {
+    const given = studentAnswers[q.id] || '-';
+    return `${i + 1}) Sual: ${String(q.text || '').slice(0, 300)} | Şagird cavabı: ${given} | Düzgün: ${q.correctAnswer || '-'}`;
+  }).join('\n');
+
+  return `Sən təcrübəli repetitorsan. Aşağıdaki imtahan nəticəsini şagirdin valideyni üçün DƏQİQ və FƏNNƏ UYĞUN təhlil et.
+Fənn: ${assignment.subject || assignment.topic || 'ümumi'}.
+Mövzu: ${assignment.topic || assignment.title || '-'}.
+Nəticə: ${evaluation.score}/${evaluation.maxScore} (${evaluation.percentage}%).
+Müddət: ${evaluation.detailedAnalytics?.durationMinutes || '-'} dəqiqə.
+
+Suallar və cavablar:
+${lines}
+
+Yalnız JSON qaytar:
+{
+  "parentExplanation": "valideyn üçün 3-5 cümləlik konkret izah (hansı mövzularda zəifdir, səbəblər)",
+  "generalAnalysis": {
+    "level": "yüksək|orta|zəif",
+    "progress": "irəliləyiş var|sabitdir|geriləmə var",
+    "situation": "ümumi vəziyyətin 2-3 cümləlik təsviri",
+    "strengths": ["güclü tərəflər"],
+    "weaknesses": ["zəif mövzular"],
+    "advice": ["valideynə və şagirdə konkret tövsiyələr"]
+  }
+}`;
+}
+
+async function analyzeSubmissionWithAI({ assignment, studentAnswers = {}, evaluation }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+  const prompt = buildSubmissionPrompt({ assignment, studentAnswers, evaluation });
+
+  if (apiKey) {
+    for (const model of await resolveGeminiModels(apiKey)) {
+      try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.2, response_mime_type: 'application/json' }
+          })
+        }, 30000);
+
+        if (!response.ok) continue;
+
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = parseJsonLoose(text);
+        if (parsed && (parsed.parentExplanation || parsed.generalAnalysis)) return parsed;
+      } catch (e) {
+        console.warn('AI təhlil xətası:', model, e.message);
+      }
+    }
+  }
+
+  const orKey = settings.openrouterApiKey || process.env.OPENROUTER_API_KEY || '';
+  if (orKey) {
+    try {
+      const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${orKey}`,
+          'HTTP-Referer': 'https://repetitor.avasu.org',
+          'X-Title': 'RepetitorAI'
+        },
+        body: JSON.stringify({
+          model: String(settings.openrouterModel || 'anthropic/claude-sonnet-5.5'),
+          messages: [{ role: 'user', content: prompt }],
+          max_tokens: 900
+        })
+      }, 30000);
+
+      if (response.ok) {
+        const data = await response.json();
+        const text = data.choices?.[0]?.message?.content || '';
+        const parsed = parseJsonLoose(text);
+        if (parsed && (parsed.parentExplanation || parsed.generalAnalysis)) return parsed;
+      }
+    } catch (e) {
+      console.warn('OpenRouter təhlil xətası:', e.message);
+    }
+  }
+
+  return null;
+}
+
 async function extractTasksFromImage({ imagePath, instruction = "", subject = "Məntiq" }) {
   const settings = db.getSettings();
   const apiKey = (settings && settings.geminiApiKey) || process.env.GEMINI_API_KEY || "";
@@ -1541,6 +1632,16 @@ function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission,
     timingText = `\n⏱️ Zamanlama: ${recentSubmission.detailedAnalytics.timingInsight}`;
   }
 
+  const ga = recentSubmission?.detailedAnalytics || {};
+  let generalText = "";
+  if (ga.situation || ga.progress || (ga.advice && ga.advice.length)) {
+    generalText = `\n\n📈 Ümumi təhlil: ${ga.situation || ''}`;
+    if (ga.progress) generalText += `\nİrəliləyiş: ${ga.progress}`;
+    if (Array.isArray(ga.advice) && ga.advice.length) {
+      generalText += `\n✅ Nə etməli: ${ga.advice.join('; ')}`;
+    }
+  }
+
   const message = `Salam hörmətli ${parentName}! 🌟
 
 Mən ${studentName}-in ${teacher.subject} müəllimi ${teacher.name}. 
@@ -1551,7 +1652,7 @@ Mən ${studentName}-in ${teacher.subject} müəllimi ${teacher.name}.
 ⏱️ Əhval və yanaşma: ${moodText}${timingText}${paymentText}
 
 💡 Valideyn üçün AI və Müəllim İzahı:
-${recentSubmission?.detailedAnalytics?.parentExplanation || recentSubmission?.aiFeedback || 'Dərslərdə nizamlı iştirak edir.'}
+${recentSubmission?.detailedAnalytics?.parentExplanation || recentSubmission?.aiFeedback || 'Dərslərdə nizamlı iştirak edir.'}${generalText}
 
 📊 Övladınızın canlı tərəqqi kartı, ödəniş balansı və həlləri:
 🔗 ${publicBase}/parent.html?code=${student.studentCode}
@@ -1566,6 +1667,7 @@ module.exports = {
   extractPassagesFromImage,
   digitizeBoardImage,
   redrawBoardImage,
+  analyzeSubmissionWithAI,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,

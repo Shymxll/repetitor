@@ -1693,7 +1693,7 @@ app.post('/api/attendance/online-join', (req, res) => {
 // -------------------------------------------------------------
 // 8. ŞAGİRD TƏHVİLİ VƏ QİYMƏTLƏNDİRMƏ
 // -------------------------------------------------------------
-app.post('/api/student/submit', (req, res) => {
+app.post('/api/student/submit', async (req, res) => {
   const { assignmentId, studentId, answers, handwritingImages, durationMinutes, mood } = req.body;
   const assignment = db.getAssignmentById(assignmentId);
   if (!assignment) {
@@ -1714,6 +1714,29 @@ app.post('/api/student/submit', (req, res) => {
     timeMode: assignment.timeMode || "free",
     timeLimitMinutes: assignment.timeLimitMinutes || 0
   });
+
+  // AI ilə fənnə uyğun dəqiq təhlil (şablonu əvəz edir)
+  try {
+    const aiAnalysis = await ai.analyzeSubmissionWithAI({
+      assignment,
+      studentAnswers: answers || {},
+      evaluation
+    });
+
+    if (aiAnalysis) {
+      evaluation.detailedAnalytics = {
+        ...(evaluation.detailedAnalytics || {}),
+        ...(aiAnalysis.generalAnalysis || {}),
+        parentExplanation: aiAnalysis.parentExplanation || evaluation.detailedAnalytics?.parentExplanation
+      };
+
+      if (aiAnalysis.parentExplanation) {
+        evaluation.aiFeedback = aiAnalysis.parentExplanation;
+      }
+    }
+  } catch (e) {
+    console.warn('AI təhlil alınmadı:', e.message);
+  }
 
   const newSub = {
     id: `sub_${Date.now()}`,
