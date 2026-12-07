@@ -5401,6 +5401,9 @@ app.post('/api/admin/clear-payments', (req, res) => {
   dbData.subscriptionTransactions = [];
   dbData.walletLedger = [];
   dbData.commissionLedger = [];
+  dbData.payments = [];
+  dbData.expenses = [];
+  dbData.platformExpenses = [];
 
   (dbData.teachers || []).forEach(t => {
     t.walletBalance = 0;
