@@ -2160,18 +2160,10 @@
       const data = await res.json();
       teacherMailCache = data.messages || [];
 
-      let leadCount = 0;
-      try {
-        const leadRes = await fetch(`/api/teacher/leads?teacherId=${activeTeacher.id}`);
-        const leadData = await leadRes.json();
-        leadCount = (leadData.leads || []).length;
-      } catch (e) { /* sus */ }
-
       const badge = $('teacherMailBadge');
       if (badge) {
-        const total = (data.count || 0) + leadCount;
-        badge.innerText = total;
-        badge.classList.toggle('hidden', !total);
+        badge.innerText = data.count || 0;
+        badge.classList.toggle('hidden', !data.count);
       }
 
       if (teacherMailPrev !== null && (data.count || 0) > teacherMailPrev) {
@@ -2234,6 +2226,22 @@
         </div>
       </div>
     `);
+
+    // Açılan məktubları oxunmuş kimi işarələ
+    const unread = teacherMailCache.filter(m => m.sender !== 'teacher');
+    if (unread.length > 0) {
+      Promise.all(unread.map(m => fetch('/api/messages/mark-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teacherId: activeTeacher.id,
+          studentId: m.studentId,
+          channel: m.channel || 'student'
+        })
+      }).catch(() => {}))).then(() => {
+        setTimeout(loadTeacherMail, 400);
+      });
+    }
   }
 
   function closeTeacherMail() { closeModal('tv3MailModal'); }
