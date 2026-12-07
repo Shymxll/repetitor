@@ -2769,24 +2769,19 @@
         if (banner) banner.remove();
 
         const warnDays = Number(data.warningDays) || 7;
-        const graceBox = $('tpGraceBox');
 
-        if (graceBox) {
-          if (data.daysLeft !== null && data.daysLeft <= warnDays) {
-            const text = data.daysLeft > 0
-              ? `⏳ Abunə ${data.daysLeft} gün sonra bitir.`
-              : `⚠️ Abunə bitib — ${Math.abs(data.daysLeft)} gün güzəşt qalıb.`;
-            graceBox.innerHTML = `${text} Borc: ${debt.toFixed(2)} AZN. <button onclick="paySubscriptionFromBalance()" class="underline font-extrabold">Ödə →</button>`;
-            graceBox.classList.remove('hidden');
-          } else {
-            graceBox.classList.add('hidden');
-            graceBox.innerHTML = '';
-          }
+        if (data.daysLeft !== null && data.daysLeft <= warnDays) {
+          showTeacherGraceBanner(data.daysLeft, debt);
+        } else {
+          const graceBanner = $('teacherGraceBanner');
+          if (graceBanner) graceBanner.remove();
         }
 
-        // Köhnə üzən banneri götür
-        const oldGraceBanner = $('teacherGraceBanner');
-        if (oldGraceBanner) oldGraceBanner.remove();
+        const inlineGrace = $('tpGraceBox');
+        if (inlineGrace) {
+          inlineGrace.classList.add('hidden');
+          inlineGrace.innerHTML = '';
+        }
 
         if (data.daysLeft !== null && data.daysLeft <= warnDays && !sessionStorage.getItem('subWarned')) {
           sessionStorage.setItem('subWarned', '1');
@@ -2856,6 +2851,8 @@
 
       if (data.expired) {
         showTeacherExpiredBanner(Math.max(0, Number(data.debt) || 0));
+      } else if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7)) {
+        showTeacherGraceBanner(data.daysLeft, Math.max(0, Number(data.debt) || 0));
       }
 
       refreshLeadsBadge();
