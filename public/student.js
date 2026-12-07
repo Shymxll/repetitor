@@ -79,31 +79,45 @@ async function loginWithCredentials(username, password) {
 
 let studentRefreshTimer = null;
 
-// Dərs gedərkən yeni tapşırıqlar avtomatik görünsün
+// Yüngül yenilənmə: 5 dəqiqədə bir + taba qayıdanda.
+// Canlı dərs aktivdirsə, 60 saniyədə bir yoxlanır.
+async function refreshStudentData() {
+  const s = currentStudentData && currentStudentData.student;
+  if (!s || !s.username || !s.password) return;
+  if (document.hidden) return;
+
+  try {
+    const res = await fetch('/api/student/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: s.username, password: s.password })
+    });
+    const data = await res.json();
+    if (!data.success) return;
+
+    currentStudentData = data;
+    if (data.token) localStorage.setItem('student_token', data.token);
+    sessionStorage.setItem('repetitor_student', JSON.stringify(currentStudentData));
+
+    if (typeof renderAssignmentsList === 'function') renderAssignmentsList();
+    if (typeof checkOnlineClassAndAttendance === 'function') checkOnlineClassAndAttendance(data.enrollments || []);
+  } catch (e) { /* sus */ }
+}
+
 function startStudentRefresh() {
   if (studentRefreshTimer) return;
 
-  studentRefreshTimer = setInterval(async () => {
-    const s = currentStudentData && currentStudentData.student;
-    if (!s || !s.username || !s.password) return;
+  studentRefreshTimer = setInterval(() => {
+    if (window.currentLiveOnlineEnr) refreshStudentData();
+  }, 60000);
 
-    try {
-      const res = await fetch('/api/student/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: s.username, password: s.password })
-      });
-      const data = await res.json();
-      if (!data.success) return;
+  setInterval(refreshStudentData, 5 * 60 * 1000);
 
-      currentStudentData = data;
-      if (data.token) localStorage.setItem('student_token', data.token);
-      sessionStorage.setItem('repetitor_student', JSON.stringify(currentStudentData));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshStudentData();
+  });
 
-      if (typeof renderAssignmentsList === 'function') renderAssignmentsList();
-      if (typeof checkOnlineClassAndAttendance === 'function') checkOnlineClassAndAttendance(data.enrollments || []);
-    } catch (e) { /* sus */ }
-  }, 30000);
+  window.addEventListener('focus', refreshStudentData);
 }
 
 function showDashboard() {
