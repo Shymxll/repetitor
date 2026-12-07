@@ -1237,6 +1237,24 @@
   window.toggleGroupPublic = toggleGroupPublic;
   window.editGroupCapacity = editGroupCapacity;
 
+  async function refreshLeadsBadge() {
+    if (!activeTeacher) return;
+
+    try {
+      const res = await fetch(`/api/teacher/leads?teacherId=${activeTeacher.id}`);
+      const data = await res.json();
+      const count = (data.leads || []).length;
+      const badge = $('leadsCountBadge');
+      if (badge) {
+        badge.innerText = count;
+        badge.classList.toggle('bg-rose-600', count > 0);
+        badge.classList.toggle('bg-emerald-600', count === 0);
+      }
+    } catch (e) { /* sus */ }
+  }
+
+  window.refreshLeadsBadge = refreshLeadsBadge;
+
   async function openTeacherLeads() {
     ensureModal('tv3LeadsModal', `
       <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
@@ -2761,6 +2779,8 @@
       } else if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7)) {
         showTeacherGraceBanner(data.daysLeft, Math.max(0, Number(data.debt) || 0));
       }
+
+      refreshLeadsBadge();
     } catch (e) { /* sus */ }
   }
 
