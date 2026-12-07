@@ -2673,22 +2673,48 @@
 
       if (data.expired) {
         showTeacherExpiredBanner(debt);
+        const grace = $('teacherGraceBanner');
+        if (grace) grace.remove();
       } else {
         window.teacherExpired = false;
         const banner = $('teacherExpiredBanner');
         if (banner) banner.remove();
 
-        if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7) && !sessionStorage.getItem('subWarned')) {
+        const warnDays = Number(data.warningDays) || 7;
+        if (data.daysLeft !== null && data.daysLeft <= warnDays) {
+          showTeacherGraceBanner(data.daysLeft, debt);
+        } else {
+          const graceBanner = $('teacherGraceBanner');
+          if (graceBanner) graceBanner.remove();
+        }
+
+        if (data.daysLeft !== null && data.daysLeft <= warnDays && !sessionStorage.getItem('subWarned')) {
           sessionStorage.setItem('subWarned', '1');
           const msg = data.daysLeft > 0
             ? `⚠️ Abunə müddətiniz ${data.daysLeft} gün sonra bitir. Vaxtında ödəyin.`
-            : `⚠️ Abunə müddəti bitib. ${Number(data.warningDays) || 7} günlük güzəşt müddətindədir — gecikmədən ödəyin.`;
+            : `⚠️ Abunə müddəti bitib. ${warnDays} günlük güzəşt müddətindədir — gecikmədən ödəyin.`;
           setTimeout(() => alert(msg), 800);
         }
       }
     } catch (e) {
       line.innerText = 'Balans yüklənmədi.';
     }
+  }
+
+  function showTeacherGraceBanner(daysLeft, debt) {
+    let bar = $('teacherGraceBanner');
+
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'teacherGraceBanner';
+      bar.className = 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-[60] p-3 rounded-2xl bg-amber-500 text-white shadow-xl text-xs font-bold';
+      document.body.appendChild(bar);
+    }
+
+    const text = daysLeft > 0
+      ? `⏳ Abunə ${daysLeft} gün sonra bitir.`
+      : `⚠️ Abunə bitib — ${Math.abs(daysLeft)} gün güzəşt qalıb.`;
+    bar.innerHTML = `${text} Borc: ${debt.toFixed(2)} AZN. <button onclick="openTeacherProfile()" class="underline ml-1">Ödə →</button>`;
   }
 
   function showTeacherExpiredBanner(debt) {
@@ -2730,6 +2756,8 @@
 
       if (data.expired) {
         showTeacherExpiredBanner(Math.max(0, Number(data.debt) || 0));
+      } else if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7)) {
+        showTeacherGraceBanner(data.daysLeft, Math.max(0, Number(data.debt) || 0));
       }
     } catch (e) { /* sus */ }
   }
