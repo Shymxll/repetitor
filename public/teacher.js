@@ -885,6 +885,12 @@ async function publishAssignment() {
       renderPassageBlocks();
       renderRightPanelQuestions();
       switchTab('tab-groups');
+    } else {
+      alert(data.message || 'Tapşırıq yaradıla bilmədi.');
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        alert('Sessiya bitib. Zəhmət olmasa yenidən daxil olun.');
+      }
     }
   } catch (e) {
     alert("Xəta: " + e.message);
