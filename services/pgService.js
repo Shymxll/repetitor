@@ -98,13 +98,17 @@ const TABLES = {
   payouts: {
     table: 'payouts',
     columns: ['id', 'teacher_id', 'amount', 'date', 'note', 'created_at']
+  },
+  platformExpenses: {
+    table: 'platform_expenses',
+    columns: ['id', 'amount', 'category', 'note', 'date', 'created_at']
   }
 };
 
 const ALL_COLLECTIONS = [
   'teachers', 'groups', 'students', 'assignments', 'submissions', 'messages', 'attendance', 'payments',
   'presence', 'lessonEvaluations', 'expenses', 'ads', 'leads', 'paymentRequests', 'walletLedger',
-  'commissionLedger', 'annualReports', 'subscriptionTransactions', 'payouts'
+  'commissionLedger', 'annualReports', 'subscriptionTransactions', 'payouts', 'platformExpenses'
 ];
 
 function isEnabled() {

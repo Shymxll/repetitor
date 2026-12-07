@@ -277,6 +277,46 @@
         </div>
       </div>
 
+      <!-- MÜHASİBAT -->
+      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">💰 Mühasibat / Maliyyə</h3>
+          <button onclick="loadAdminFinance()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Hesabla</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <input type="date" id="finFrom" class="px-3 py-2 rounded-xl border border-slate-200">
+          <span>—</span>
+          <input type="date" id="finTo" class="px-3 py-2 rounded-xl border border-slate-200">
+        </div>
+
+        <div id="finTotals" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <p class="text-xs font-bold text-slate-700">Xərc əlavə et</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <input id="finExpAmount" type="number" step="0.01" placeholder="Məbləğ" class="px-3 py-2 rounded-xl border border-slate-200">
+            <input id="finExpCategory" placeholder="Kateqoriya" class="px-3 py-2 rounded-xl border border-slate-200">
+            <input id="finExpNote" placeholder="Qeyd" class="px-3 py-2 rounded-xl border border-slate-200">
+            <input id="finExpDate" type="date" class="px-3 py-2 rounded-xl border border-slate-200">
+          </div>
+          <div class="flex justify-end">
+            <button onclick="addPlatformExpense()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl">+ Xərc əlavə et</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+          <div>
+            <p class="font-bold text-slate-700 mb-1">Gəlirlər</p>
+            <div id="finIncome" class="space-y-1 max-h-48 overflow-y-auto text-slate-600">—</div>
+          </div>
+          <div>
+            <p class="font-bold text-slate-700 mb-1">Xərclər</p>
+            <div id="finExpenses" class="space-y-1 max-h-48 overflow-y-auto text-slate-600">—</div>
+          </div>
+        </div>
+      </div>
+
       <!-- BACKUP -->
       <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">

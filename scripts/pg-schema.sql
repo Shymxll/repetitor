@@ -210,6 +210,16 @@ CREATE TABLE IF NOT EXISTS subscription_transactions (
   extra JSONB DEFAULT '{}'::jsonb
 );
 
+CREATE TABLE IF NOT EXISTS platform_expenses (
+  id TEXT PRIMARY KEY,
+  amount NUMERIC DEFAULT 0,
+  category TEXT,
+  note TEXT,
+  date DATE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  extra JSONB DEFAULT '{}'::jsonb
+);
+
 CREATE TABLE IF NOT EXISTS payouts (
   id TEXT PRIMARY KEY,
   teacher_id TEXT,

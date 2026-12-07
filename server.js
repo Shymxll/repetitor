@@ -4858,6 +4858,119 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
   });
 });
 
+// -------------------------------------------------------------
+// ADMIN MALİYYƏ / MÜHASİBAT
+// -------------------------------------------------------------
+app.get('/api/admin/finance', (req, res) => {
+  const dbData = db.getDb();
+  const now = new Date();
+  const defaultFrom = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+
+  const from = String(req.query.from || defaultFrom);
+  const to = String(req.query.to || now.toISOString().slice(0, 10));
+
+  const inRange = (dateStr) => {
+    const d = String(dateStr || '').slice(0, 10);
+    return d && d >= from && d <= to;
+  };
+
+  const payments = (dbData.paymentRequests || [])
+    .filter(r => r.status === 'paid' && r.type !== 'withdraw' && inRange(r.paidAt || r.createdAt))
+    .map(r => ({
+      id: r.id,
+      date: String(r.paidAt || r.createdAt).slice(0, 10),
+      teacherName: r.teacherName,
+      type: r.type === 'debt' ? 'Borc ödənişi' : `${r.months || 1} aylıq abunə`,
+      amount: Number(r.paidAmount || r.due || 0)
+    }));
+
+  const subscriptions = (dbData.subscriptionTransactions || [])
+    .filter(t => (t.status === 'paid' || t.paid === true) && inRange(t.paidAt || t.createdAt))
+    .map(t => ({
+      id: t.id,
+      date: String(t.paidAt || t.createdAt).slice(0, 10),
+      teacherName: t.teacherName || t.teacherId || 'Müəllim',
+      type: 'Onlayn ödəniş',
+      amount: Number(t.amount) || 0
+    }));
+
+  const expenses = (dbData.platformExpenses || [])
+    .filter(e => inRange(e.date || e.createdAt))
+    .map(e => ({
+      id: e.id,
+      date: String(e.date || e.createdAt).slice(0, 10),
+      category: e.category || 'Digər',
+      note: e.note || '',
+      amount: Number(e.amount) || 0
+    }));
+
+  const payouts = (dbData.payouts || [])
+    .filter(p => inRange(p.createdAt || p.date))
+    .map(p => ({
+      id: p.id,
+      date: String(p.createdAt || p.date).slice(0, 10),
+      teacherName: p.teacherName || p.teacherId || 'Müəllim',
+      amount: Number(p.amount) || 0
+    }));
+
+  const incomeList = [...payments, ...subscriptions];
+  const totalIncome = round2(incomeList.reduce((a, x) => a + x.amount, 0));
+  const totalExpenses = round2(expenses.reduce((a, x) => a + x.amount, 0));
+  const totalPayouts = round2(payouts.reduce((a, x) => a + x.amount, 0));
+  const net = round2(totalIncome - totalExpenses - totalPayouts);
+
+  const byMonth = {};
+  const addMonth = (dateStr, key, amount) => {
+    const m = String(dateStr || '').slice(0, 7) || '—';
+    if (!byMonth[m]) byMonth[m] = { month: m, income: 0, expense: 0, payout: 0, net: 0 };
+    byMonth[m][key] = round2(byMonth[m][key] + amount);
+    byMonth[m].net = round2(byMonth[m].income - byMonth[m].expense - byMonth[m].payout);
+  };
+
+  incomeList.forEach(x => addMonth(x.date, 'income', x.amount));
+  expenses.forEach(x => addMonth(x.date, 'expense', x.amount));
+  payouts.forEach(x => addMonth(x.date, 'payout', x.amount));
+
+  res.json({
+    success: true,
+    from,
+    to,
+    totals: { income: totalIncome, expenses: totalExpenses, payouts: totalPayouts, net },
+    income: incomeList.sort((a, b) => b.date.localeCompare(a.date)),
+    expenses,
+    payouts,
+    byMonth: Object.values(byMonth).sort((a, b) => b.month.localeCompare(a.month))
+  });
+});
+
+app.get('/api/admin/platform-expenses', (req, res) => {
+  const dbData = db.getDb();
+  res.json({ success: true, expenses: (dbData.platformExpenses || []).slice(0, 200) });
+});
+
+app.post('/api/admin/platform-expenses', (req, res) => {
+  const { amount, category, note, date } = req.body;
+  if (!(Number(amount) > 0)) {
+    return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil.' });
+  }
+
+  const dbData = db.getDb();
+  if (!dbData.platformExpenses) dbData.platformExpenses = [];
+
+  const expense = {
+    id: `pexp_${Date.now()}`,
+    amount: round2(Number(amount)),
+    category: String(category || 'Digər').slice(0, 60),
+    note: String(note || '').slice(0, 300),
+    date: String(date || new Date().toISOString().slice(0, 10)),
+    createdAt: new Date().toISOString()
+  };
+
+  dbData.platformExpenses.unshift(expense);
+  db.saveDb(dbData);
+  res.json({ success: true, expense });
+});
+
 // Admin: ödəniş sorğuları
 app.get('/api/admin/payment-requests', (req, res) => {
   const dbData = db.getDb();

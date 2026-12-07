@@ -104,6 +104,7 @@ async function loadAdminData() {
       loadAdminPaymentRequests();
       loadAdminBackups();
       loadSubAdmins();
+      loadAdminFinance();
     }
 
     // 2. Müəllimləri gətir
@@ -1097,6 +1098,87 @@ async function loadAdminBackups() {
     `).join('');
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function loadAdminFinance() {
+  const fromEl = document.getElementById('finFrom');
+  const toEl = document.getElementById('finTo');
+  const now = new Date();
+  const defFrom = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+
+  if (fromEl && !fromEl.value) fromEl.value = defFrom;
+  if (toEl && !toEl.value) toEl.value = now.toISOString().slice(0, 10);
+
+  const params = new URLSearchParams();
+  if (fromEl && fromEl.value) params.set('from', fromEl.value);
+  if (toEl && toEl.value) params.set('to', toEl.value);
+
+  try {
+    const res = await fetch(`/api/admin/finance?${params.toString()}`);
+    const data = await res.json();
+    if (!data.success) return;
+
+    const totals = document.getElementById('finTotals');
+    if (totals) {
+      const card = (label, value, color) => `
+        <div class="p-3 rounded-2xl border ${color}">
+          <div class="text-[10px] font-bold opacity-70">${label}</div>
+          <div class="text-sm font-extrabold">${Number(value).toFixed(2)} AZN</div>
+        </div>`;
+      totals.innerHTML =
+        card('Gəlir', data.totals.income, 'bg-emerald-50 border-emerald-200 text-emerald-800') +
+        card('Xərc', data.totals.expenses, 'bg-rose-50 border-rose-200 text-rose-800') +
+        card('Müəllim ödənişi', data.totals.payouts, 'bg-amber-50 border-amber-200 text-amber-800') +
+        card('Xalis', data.totals.net, 'bg-indigo-50 border-indigo-200 text-indigo-800');
+    }
+
+    const incomeBox = document.getElementById('finIncome');
+    if (incomeBox) {
+      incomeBox.innerHTML = data.income.length
+        ? data.income.slice(0, 40).map(x => `<div class="flex justify-between gap-2 border-b border-slate-100 py-1">
+            <span class="truncate">${x.date} · ${x.teacherName} · ${x.type}</span>
+            <b class="text-emerald-700 whitespace-nowrap">+${Number(x.amount).toFixed(2)}</b>
+          </div>`).join('')
+        : 'Gəlir yoxdur.';
+    }
+
+    const expBox = document.getElementById('finExpenses');
+    if (expBox) {
+      expBox.innerHTML = data.expenses.length
+        ? data.expenses.slice(0, 40).map(x => `<div class="flex justify-between gap-2 border-b border-slate-100 py-1">
+            <span class="truncate">${x.date} · ${x.category}${x.note ? ' · ' + x.note : ''}</span>
+            <b class="text-rose-700 whitespace-nowrap">-${Number(x.amount).toFixed(2)}</b>
+          </div>`).join('')
+        : 'Xərc yoxdur.';
+    }
+  } catch (e) {
+    console.warn('Mühasibat yüklənmədi:', e.message);
+  }
+}
+
+async function addPlatformExpense() {
+  const amount = Number(document.getElementById('finExpAmount')?.value) || 0;
+  const category = document.getElementById('finExpCategory')?.value || 'Digər';
+  const note = document.getElementById('finExpNote')?.value || '';
+  const date = document.getElementById('finExpDate')?.value || '';
+
+  if (amount <= 0) return alert('Məbləğ daxil edin.');
+
+  try {
+    const res = await fetch('/api/admin/platform-expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, category, note, date })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Xərc əlavə edilmədi');
+
+    document.getElementById('finExpAmount').value = '';
+    document.getElementById('finExpNote').value = '';
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
   }
 }
 
