@@ -3772,13 +3772,17 @@ app.get('/api/teacher/finance', (req, res) => {
 
   const payments = (dbData.payments || []).filter(p => p.teacherId === teacherId);
   const expenses = (dbData.expenses || []).filter(e => e.teacherId === teacherId);
+  const payouts = (dbData.payouts || []).filter(p => p.teacherId === teacherId);
+  const commissions = (dbData.walletLedger || []).filter(l => l.teacherId === teacherId && l.type === 'commission');
 
-  const income = sum(payments);
+  const income = sum(payments) + sum(payouts) + sum(commissions);
   const spent = sum(expenses);
   const cash = income - spent;
 
   const month = new Date().toISOString().slice(0, 7);
-  const monthIncome = sum(payments.filter(p => String(p.date || p.createdAt).slice(0, 7) === month));
+  const monthIncome = sum(payments.filter(p => String(p.date || p.createdAt).slice(0, 7) === month))
+    + sum(payouts.filter(p => String(p.createdAt || p.date).slice(0, 7) === month))
+    + sum(commissions.filter(c => String(c.createdAt || c.date).slice(0, 7) === month));
   const monthExpense = sum(expenses.filter(e => String(e.date || e.createdAt).slice(0, 7) === month));
 
   const students = (dbData.students || []).filter(s => s.teacherId === teacherId);
@@ -3807,6 +3811,18 @@ app.get('/api/teacher/finance', (req, res) => {
       date: e.date || e.createdAt,
       amount: Number(e.amount) || 0,
       note: `${e.category}${e.note ? ': ' + e.note : ''}`
+    })),
+    ...payouts.map(p => ({
+      type: 'income',
+      date: p.createdAt || p.date,
+      amount: Number(p.amount) || 0,
+      note: `Platformadan ödəniş${p.note ? ': ' + p.note : ''}`
+    })),
+    ...commissions.map(c => ({
+      type: 'income',
+      date: c.createdAt || c.date,
+      amount: Number(c.amount) || 0,
+      note: `Komissiya${c.extra && c.extra.note ? ': ' + c.extra.note : ''}`
     }))
   ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 20);
 
@@ -4576,19 +4592,36 @@ app.post('/api/admin/payout', (req, res) => {
   const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
 
+  const paid = round2(Number(amount) || 0);
+  if (paid <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil.' });
+
   if (!dbData.payouts) dbData.payouts = [];
   const payout = {
     id: `pay_${Date.now()}`,
     teacherId,
     teacherName: teacher.name,
-    amount: Number(amount) || 0,
+    amount: paid,
     note: String(note || ''),
     createdAt: new Date().toISOString()
   };
   dbData.payouts.unshift(payout);
-  db.saveDb(dbData);
 
-  res.json({ success: true, payout });
+  // Müəllimin balansından çıxarış
+  teacher.walletBalance = round2((teacher.walletBalance || 0) - paid);
+
+  // Platformanın xərci kimi qeyd
+  if (!dbData.platformExpenses) dbData.platformExpenses = [];
+  dbData.platformExpenses.unshift({
+    id: `pexp_${Date.now()}`,
+    amount: paid,
+    category: 'Müəllim ödənişi',
+    note: `${teacher.name}${note ? ' · ' + note : ''}`,
+    date: new Date().toISOString().slice(0, 10),
+    createdAt: new Date().toISOString()
+  });
+
+  db.saveDb(dbData);
+  res.json({ success: true, payout, walletBalance: teacher.walletBalance });
 });
 
 app.get('/api/teacher/network', (req, res) => {
@@ -4936,14 +4969,15 @@ app.get('/api/admin/finance', (req, res) => {
   const totalIncome = round2(incomeList.reduce((a, x) => a + x.amount, 0));
   const totalExpenses = round2(expenses.reduce((a, x) => a + x.amount, 0));
   const totalPayouts = round2(payouts.reduce((a, x) => a + x.amount, 0));
-  const net = round2(totalIncome - totalExpenses - totalPayouts);
+  // Müəllim ödənişləri artıq platform xərclərinə də yazılır — iki dəfə çıxmırıq
+  const net = round2(totalIncome - totalExpenses);
 
   const byMonth = {};
   const addMonth = (dateStr, key, amount) => {
     const m = String(dateStr || '').slice(0, 7) || '—';
     if (!byMonth[m]) byMonth[m] = { month: m, income: 0, expense: 0, payout: 0, net: 0 };
     byMonth[m][key] = round2(byMonth[m][key] + amount);
-    byMonth[m].net = round2(byMonth[m].income - byMonth[m].expense - byMonth[m].payout);
+    byMonth[m].net = round2(byMonth[m].income - byMonth[m].expense);
   };
 
   incomeList.forEach(x => addMonth(x.date, 'income', x.amount));
