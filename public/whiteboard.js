@@ -213,6 +213,46 @@
     }
   }
 
+  async function redrawBoard(input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+
+    alert('AI rəsmi yenidən çəkir, bir az gözləyin...');
+
+    const fd = new FormData();
+    fd.append('boardImage', file);
+
+    try {
+      const res = await fetch('/api/whiteboard/redraw', { method: 'POST', body: fd });
+      const data = await res.json();
+
+      if (!data.success || !Array.isArray(data.paths) || data.paths.length === 0) {
+        alert('AI rəsm çəkə bilmədi. Daha aydın şəkil yoxlayın.');
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+
+      data.paths.forEach(path => {
+        const stroke = {
+          color: '#1e293b',
+          width: path.width || 3,
+          points: path.points.map(pt => ({ x: pt.x * rect.width, y: pt.y * rect.height }))
+        };
+
+        if (stroke.points.length < 2) return;
+
+        drawStroke(stroke, true);
+        pushStroke(stroke);
+      });
+    } catch (e) {
+      alert('Xəta: ' + e.message);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  window.redrawBoard = redrawBoard;
   window.digitizeBoard = digitizeBoard;
   window.snapshotBoard = snapshotBoard;
 

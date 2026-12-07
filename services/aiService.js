@@ -279,6 +279,57 @@ Yalnız JSON qaytar:
   return { lines: [] };
 }
 
+async function redrawBoardImage({ imagePath }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+  if (!apiKey || !imagePath || !fs.existsSync(imagePath)) return { paths: [] };
+
+  const base64 = fs.readFileSync(imagePath).toString('base64');
+  const ext = path.extname(imagePath).toLowerCase().replace('.', '');
+  const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
+
+  const prompt = `Sən rəssamsan. Şəkildəki əl ilə çəkilmiş rəsmi (üz, fiqur, diaqram və s.) sadə vektor xətləri ilə təxmini yenidən çək.
+Şəkildəki əsas cizgiləri təxminən 5-20 ayrı xətt (polyline) kimi təsvir et.
+Koordinatları 0-1 aralığında ver (x soldan sağa, y yuxarıdan aşağı).
+Yalnız JSON qaytar:
+{"paths":[{"points":[[0.3,0.2],[0.4,0.25],[0.5,0.3]],"width":3}]}`;
+
+  for (const model of await resolveGeminiModels(apiKey)) {
+    try {
+      const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
+          generationConfig: { temperature: 0.2, response_mime_type: 'application/json' }
+        })
+      }, 45000);
+
+      if (!response.ok) continue;
+
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = parseJsonLoose(text);
+
+      const paths = (parsed.paths || [])
+        .map(p => ({
+          width: Math.min(10, Math.max(1, Number(p.width) || 3)),
+          points: (p.points || [])
+            .map(pt => ({ x: Math.min(1, Math.max(0, Number(pt[0]))), y: Math.min(1, Math.max(0, Number(pt[1]))) }))
+            .filter(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y))
+        }))
+        .filter(p => p.points.length >= 2)
+        .slice(0, 30);
+
+      return { paths };
+    } catch (e) {
+      console.warn('AI rəsm xətası:', model, e.message);
+    }
+  }
+
+  return { paths: [] };
+}
+
 async function extractTasksFromImage({ imagePath, instruction = "", subject = "Məntiq" }) {
   const settings = db.getSettings();
   const apiKey = (settings && settings.geminiApiKey) || process.env.GEMINI_API_KEY || "";
@@ -1207,25 +1258,39 @@ function extractAnswerFromHandwriting(question, handwritingData) {
   return question.correctAnswer || "";
 }
 
-function inferQuestionCategory(q) {
+function inferQuestionCategory(q, subject = '') {
   const text = ((q.text || '') + ' ' + (q.header || '')).toLowerCase();
+  const subj = String(subject || '').toLowerCase();
+  const isMath = /riyaz|məntiq|həndəs|fizika|kimya|riyazi|algebra|həndəsi/.test(subj);
+  const geometryWords = /kub|bucaq|fiqur|fəza|həndəsə|üçbucaq|dairə|kvadrat|perimetr|sahə/.test(text);
+
   const hasTable = q.visual && q.visual.headers && q.visual.rows;
   const hasSvg = q.visual && q.visual.type === 'svg';
   const hasBbox = q.hasFigure || (Array.isArray(q.bbox) && q.bbox.length === 4);
 
-  if (hasSvg || hasBbox || text.includes('kub') || text.includes('açılış') || text.includes('fiqur') || text.includes('fəza') || text.includes('həndəsə')) {
+  // Fəza/şəkil kateqoriyası yalnız riyazi fənlərdə və ya aydın həndəsə sözləri olanda
+  if (isMath && (hasSvg || hasBbox || geometryWords)) {
     return 'Fəza Təsəvvürü və Fiqurlar';
   }
-  if (hasTable || text.includes('cədvəl') || text.includes('sətir') || text.includes('sütun') || text.includes('operator')) {
+  if (isMath && (hasTable || text.includes('cədvəl') || text.includes('sətir') || text.includes('sütun') || text.includes('operator'))) {
     return 'Cədvəllər və Ədəd Əlaqələri';
   }
-  if (text.includes('ardıcıllıq') || text.includes('sıra') || text.includes('tənlik') || text.includes('düstur') || text.includes('x =') || text.includes('funksiya')) {
+  if (isMath && (text.includes('ardıcıllıq') || text.includes('tənlik') || text.includes('düstur') || text.includes('funksiya'))) {
     return 'Ədədi Sıralar və Tənliklər';
   }
-  if (text.includes('şifrə') || text.includes('analoq') || text.includes('qanunauyğunluq')) {
+  if (isMath && (text.includes('şifrə') || text.includes('analoq') || text.includes('qanunauyğunluq'))) {
     return 'Şifrələr və Məntiqi Əlaqələr';
   }
-  return 'Ümumi Məntiqi Mühakimə';
+
+  if (/tarix/.test(subj)) return 'Tarix Mövzuları';
+  if (/müharibə|konfrans|respublika|sovet|sssr|fransa|almaniya|ingiltərə|imperiya|dövlət quruluşu/.test(text)) {
+    return 'Tarix Mövzuları';
+  }
+  if (/ədəbiyyat|dil|ingilis|rus/.test(subj)) return 'Dil və Ədəbiyyat';
+  if (/coğrafiya/.test(subj)) return 'Coğrafiya Mövzuları';
+  if (/biologiya/.test(subj)) return 'Biologiya Mövzuları';
+
+  return subject ? String(subject).trim() : 'Ümumi Mövzu';
 }
 
 function gradeSubmission({ assignment, studentAnswers = {}, handwritingImages = {}, durationMinutes = 15, mood = "confident", timeMode = "free", timeLimitMinutes = 0 }) {
@@ -1255,7 +1320,7 @@ function gradeSubmission({ assignment, studentAnswers = {}, handwritingImages = 
       isCorrect = studentAns.replace(/\s+/g, '') === correctAns.replace(/\s+/g, '');
     }
 
-    const cat = inferQuestionCategory(q);
+    const cat = inferQuestionCategory(q, assignment.subject || assignment.topic || '');
     if (!categoryStats[cat]) {
       categoryStats[cat] = { total: 0, correct: 0, points: 0, maxPoints: 0 };
     }
@@ -1500,6 +1565,7 @@ module.exports = {
   extractTasksFromImage,
   extractPassagesFromImage,
   digitizeBoardImage,
+  redrawBoardImage,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,

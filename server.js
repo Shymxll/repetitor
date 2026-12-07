@@ -1422,6 +1422,17 @@ app.post('/api/whiteboard/digitize', upload.single('boardImage'), async (req, re
   }
 });
 
+// AI şəkildəki rəsmi özü yenidən çəkir (vektor xətlər)
+app.post('/api/whiteboard/redraw', upload.single('boardImage'), async (req, res) => {
+  try {
+    const imagePath = req.file ? req.file.path : null;
+    const result = await ai.redrawBoardImage({ imagePath });
+    res.json({ success: true, paths: result.paths || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'AI rəsm çəkə bilmədi: ' + err.message });
+  }
+});
+
 // AI açarını yoxla (admin üçün)
 app.post('/api/ai/test', async (req, res) => {
   const settings = db.getSettings() || {};
