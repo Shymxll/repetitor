@@ -13,6 +13,27 @@ function setAdminBadge(id, count) {
   el.classList.toggle('hidden', !(count > 0));
 }
 
+function adminSeenTs(section) {
+  const key = `adminSeen_${section}`;
+  let ts = Number(localStorage.getItem(key) || 0);
+  if (!ts) {
+    ts = Date.now();
+    localStorage.setItem(key, String(ts));
+  }
+  return ts;
+}
+
+function adminNewCount(section, items, dateField) {
+  const ts = adminSeenTs(section);
+  return (items || []).filter(x => new Date(x[dateField] || x.createdAt || 0).getTime() > ts).length;
+}
+
+function adminOpenSection(section, cardId, badgeId) {
+  scrollToAdminSection(cardId);
+  localStorage.setItem(`adminSeen_${section}`, String(Date.now()));
+  setAdminBadge(badgeId, 0);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
 
@@ -83,7 +104,7 @@ function showAdminDashboard() {
             teachersList = data.teachers || [];
             document.getElementById('statTeachersCount').innerText =
               teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
-            setAdminBadge('adminTeachersBadge', teachersList.length);
+            setAdminBadge('adminTeachersBadge', adminNewCount('teachers', teachersList, 'createdAt'));
           }
         } catch (e) { /* sus */ }
       }
@@ -153,7 +174,7 @@ async function loadAdminData() {
     if (dataT.success) {
       teachersList = dataT.teachers;
       document.getElementById('statTeachersCount').innerText = teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
-      setAdminBadge('adminTeachersBadge', teachersList.length);
+      setAdminBadge('adminTeachersBadge', adminNewCount('teachers', teachersList, 'createdAt'));
 
       const tbody = document.getElementById('teachersTableBody');
       tbody.innerHTML = teachersList.map(t => {
@@ -564,7 +585,7 @@ async function loadAdminTickets() {
         : "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
     }
 
-    setAdminBadge('adminSupportBadge', openCount);
+    setAdminBadge('adminSupportBadge', adminNewCount('support', tickets.filter(t => t.status === 'open'), 'createdAt'));
 
     if (tickets.length === 0) {
       container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Hələ ki müəllimlərdən heç bir sual və ya müraciət daxil olmayıb.</div>`;
@@ -811,7 +832,7 @@ async function loadAdminPaymentRequests() {
     const res = await fetch('/api/admin/payment-requests');
     const data = await res.json();
     const requests = (data.requests || []).filter(r => r.status === 'pending');
-    setAdminBadge('adminPendingPaymentsBadge', requests.length);
+    setAdminBadge('adminPendingPaymentsBadge', adminNewCount('payments', requests, 'createdAt'));
 
     if (requests.length === 0) {
       box.innerHTML = '<p class="text-slate-400">Gözləyən sorğu yoxdur.</p>';
@@ -1163,8 +1184,7 @@ async function loadAdminFinance() {
     const data = await res.json();
     if (!data.success) return;
 
-    const totals = document.getElementById('finTotals');
-    if (totals) {
+    const totals = document.getElementById('finTotals');    if (totals) {
       const card = (label, value, color) => `
         <div class="p-3 rounded-2xl border ${color}">
           <div class="text-[10px] font-bold opacity-70">${label}</div>
