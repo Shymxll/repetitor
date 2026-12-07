@@ -365,6 +365,9 @@ app.post('/api/settings', (req, res) => {
   if (epointApiUrl !== undefined) patch.epointApiUrl = String(epointApiUrl || '').trim();
   if (epointCallbackSecret !== undefined) patch.epointCallbackSecret = String(epointCallbackSecret || '').trim();
   if (epointCurrency !== undefined) patch.epointCurrency = String(epointCurrency || 'AZN').trim();
+  if (req.body.subscriptionWarningDays !== undefined) {
+    patch.subscriptionWarningDays = Math.min(60, Math.max(1, Number(req.body.subscriptionWarningDays) || 7));
+  }
 
   const updated = db.updateSettings(patch);
   res.json({ success: true, settings: updated });
@@ -4680,7 +4683,15 @@ function chargeMonthlyFees() {
       const chargeDay = Number(t.chargeDay) || billingStart.getDate();
       if (now.getDate() < chargeDay) return;
 
-      const fee = Number(t.subscriptionFee) || 25;
+      const fee = Number(t.subscriptionFee) || 0;
+      if (fee <= 0 || t.status === 'free' || t.freeAccess === true) {
+        if (t.billingPaused !== true) {
+          t.billingPaused = true;
+          changed = true;
+        }
+        return;
+      }
+
       t.walletBalance = round2((t.walletBalance || 0) - fee);
       t.lastChargeMonth = monthKey;
       addLedger(dbData, t.id, -fee, 'monthly_charge', 'Aylıq abunə haqqı');
@@ -4713,9 +4724,12 @@ app.get('/api/teacher/wallet', (req, res) => {
   const trialTs = teacher.trialExpiresAt ? new Date(teacher.trialExpiresAt).getTime() : 0;
   const paidTs = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil).getTime() : 0;
   const activeUntil = Math.max(trialTs || 0, paidTs || 0);
-  const expired = activeUntil > 0 ? now > activeUntil : false;
-  const daysLeft = activeUntil > 0 ? Math.ceil((activeUntil - now) / 86400000) : null;
-  const debt = balance < 0 ? Math.abs(balance) : due;
+
+  const isFreeTeacher = fee <= 0 || teacher.status === 'free' || teacher.freeAccess === true;
+  const expired = isFreeTeacher ? false : (activeUntil > 0 ? now > activeUntil : false);
+  const daysLeft = isFreeTeacher || activeUntil <= 0 ? null : Math.ceil((activeUntil - now) / 86400000);
+  const debt = isFreeTeacher ? 0 : (balance < 0 ? Math.abs(balance) : due);
+  const warningDays = Number((db.getSettings() || {}).subscriptionWarningDays) || 7;
 
   res.json({
     success: true,
@@ -4732,6 +4746,7 @@ app.get('/api/teacher/wallet', (req, res) => {
     subscriptionPaidUntil: teacher.subscriptionPaidUntil || null,
     expired,
     daysLeft,
+    warningDays,
     debt,
     ledger: (dbData.walletLedger || []).filter(l => l.teacherId === teacherId).slice(0, 30)
   });

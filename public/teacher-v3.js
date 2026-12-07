@@ -2678,7 +2678,7 @@
         const banner = $('teacherExpiredBanner');
         if (banner) banner.remove();
 
-        if (data.daysLeft !== null && data.daysLeft <= 7 && !sessionStorage.getItem('subWarned')) {
+        if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7) && !sessionStorage.getItem('subWarned')) {
           sessionStorage.setItem('subWarned', '1');
           setTimeout(() => alert(`⚠️ Abunə müddətiniz ${data.daysLeft} gün sonra bitir. Vaxtında ödəyin.`), 800);
         }
