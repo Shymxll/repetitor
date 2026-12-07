@@ -265,6 +265,7 @@ async function loadAdminData() {
               <div class="flex flex-col">
                 <span class="font-extrabold text-slate-800 text-xs">${fee} AZN <span class="text-[10px] text-slate-400 font-normal">/ ay</span></span>
                 ${subBadge}
+                ${billing.cashBalance && Math.abs(billing.cashBalance) > 0.01 ? `<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 w-fit">💵 Nəğd kassa: ${money(billing.cashBalance)} AZN</span>` : ''}
               </div>
             </td>
 

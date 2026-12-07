@@ -1727,6 +1727,11 @@
               <option>Digər</option>
             </select>
           </div>
+          <select id="expPayMethod" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
+            <option value="cash">💵 Nağd (cibimdən)</option>
+            <option value="platform">💳 Platform balansından</option>
+            <option value="external">🏦 Kənar kartdan</option>
+          </select>
           <input id="expNote" type="text" placeholder="Qeyd (ixtiyari)" class="w-full px-3 py-2 rounded-xl border border-slate-200">
           <button onclick="saveTeacherExpense()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold">+ Xərc əlavə et</button>
         </div>
@@ -1792,6 +1797,7 @@
           category: $('expCategory').value,
           type: $('expType').value,
           note: $('expNote').value.trim(),
+          payMethod: $('expPayMethod') ? $('expPayMethod').value : 'cash',
           date: $('expDate').value || todayStr()
         })
       });
@@ -1862,7 +1868,7 @@
       $('finBody').innerHTML = `
         <div class="space-y-3">
           <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white">
-            <div class="text-[10px] font-bold text-indigo-200 uppercase">Kassa qalığı</div>
+            <div class="text-[10px] font-bold text-indigo-200 uppercase">Platform balansı</div>
             <div class="text-2xl font-extrabold">${f.cash} AZN</div>
             <div class="text-[10px] text-indigo-200 mt-1">Gəlir ${f.income} AZN − xərc ${f.spent} AZN</div>
           </div>
@@ -1899,6 +1905,7 @@
           <div class="grid grid-cols-2 gap-2">
             ${card('Bu ay balansa gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
             ${card('Bu ay çıxan', f.monthExpense + ' AZN', 'text-rose-600')}
+            ${card('Nəğd kassa (cibinizdə)', (Number(f.cashBalance) || 0).toFixed(2) + ' AZN', 'text-amber-700')}
             ${card('Qabaqcadan ödəniş', f.advanceAmount + ' AZN', 'text-indigo-700')}
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}

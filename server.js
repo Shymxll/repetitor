@@ -3725,17 +3725,32 @@ app.post('/api/teacher/expenses', (req, res) => {
     return res.status(400).json({ success: false, message: 'Müəllim və məbləğ tələb olunur' });
   }
 
+  const value = round2(Number(amount));
+  const payMethod = ['cash', 'platform', 'external'].includes(req.body.payMethod) ? req.body.payMethod : 'cash';
+
   const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  if (payMethod === 'platform') {
+    if ((Number(teacher.walletBalance) || 0) < value) {
+      return res.status(400).json({ success: false, message: 'Platform balansında kifayət qədər pul yoxdur.' });
+    }
+    teacher.walletBalance = round2((teacher.walletBalance || 0) - value);
+    addLedger(dbData, teacher.id, -value, 'expense', `Xərc: ${category || 'Digər'}`);
+  }
+
   if (!dbData.expenses) dbData.expenses = [];
 
   const expense = {
     id: `exp_${Date.now()}`,
     teacherId,
-    amount: Number(amount),
+    amount: value,
     category: String(category || 'Digər').slice(0, 80),
     note: String(note || '').slice(0, 300),
     date: date || new Date().toISOString().slice(0, 10),
     type: type === 'withdrawal' ? 'withdrawal' : 'expense',
+    payMethod,
     createdAt: new Date().toISOString()
   };
 
@@ -3758,6 +3773,16 @@ app.get('/api/teacher/expenses', (req, res) => {
 
 app.delete('/api/teacher/expenses/:id', (req, res) => {
   const dbData = db.getDb();
+  const expense = (dbData.expenses || []).find(e => e.id === req.params.id);
+
+  if (expense && expense.payMethod === 'platform') {
+    const teacher = (dbData.teachers || []).find(t => t.id === expense.teacherId);
+    if (teacher) {
+      teacher.walletBalance = round2((teacher.walletBalance || 0) + (Number(expense.amount) || 0));
+      addLedger(dbData, teacher.id, Number(expense.amount) || 0, 'expense_refund', 'Xərc ləğvi (balansa qaytarıldı)');
+    }
+  }
+
   dbData.expenses = (dbData.expenses || []).filter(e => e.id !== req.params.id);
   db.saveDb(dbData);
   res.json({ success: true });
@@ -3815,6 +3840,14 @@ app.get('/api/teacher/finance', (req, res) => {
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
     .slice(0, 20);
 
+  const cashIncome = round2(payments
+    .filter(p => (p.method || 'cash') !== 'card')
+    .reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const cashSpent = round2(expenses
+    .filter(e => (e.payMethod || 'cash') === 'cash')
+    .reduce((a, e) => a + (Number(e.amount) || 0), 0));
+  const cashBalance = round2(cashIncome - cashSpent);
+
   // Şəbəkədən qazanılan faiz (aşağı müəllimlərin abunə ödənişlərindən)
   const allTeachers = dbData.teachers || [];
   const subPaidOf = (id) => (dbData.walletLedger || [])
@@ -3858,6 +3891,9 @@ app.get('/api/teacher/finance', (req, res) => {
       advanceAmount,
       dueSoonCount,
       studentCount: students.length,
+      cashBalance,
+      cashIncome,
+      cashSpent,
       networkIncome: calcCommission(teacherId),
       networkOps,
       operations: ops
@@ -4589,6 +4625,15 @@ app.get('/api/admin/teachers-billing', (req, res) => {
     const monthsAhead = paidTs > now ? Math.ceil((paidTs - now) / (30 * 86400000)) : 0;
     const overpaid = hasStudents && debt <= 0.01 ? round2(Math.max(0, (monthsAhead - 1) * fee)) : 0;
 
+    // Nəğd kassa: şagirddən nağd gəlir − nağd xərclər (platformaya aid deyil)
+    const cashIncome = round2((dbData.payments || [])
+      .filter(p => p.teacherId === t.id && (p.method || 'cash') !== 'card')
+      .reduce((a, p) => a + (Number(p.amount) || 0), 0));
+    const cashSpent = round2((dbData.expenses || [])
+      .filter(e => e.teacherId === t.id && (e.payMethod || 'cash') === 'cash')
+      .reduce((a, e) => a + (Number(e.amount) || 0), 0));
+    const cashBalance = round2(cashIncome - cashSpent);
+
     const paidNow = paidTs > now;
     const trialNow = trialTs > now;
 
@@ -4608,6 +4653,7 @@ app.get('/api/admin/teachers-billing', (req, res) => {
       hasStudents,
       debt,
       overpaid,
+      cashBalance,
       daysLeft,
       activeUntil: activeUntil ? new Date(activeUntil).toISOString() : null,
       trialExpiresAt: t.trialExpiresAt || null,
