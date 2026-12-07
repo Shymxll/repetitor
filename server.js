@@ -5189,6 +5189,9 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
     return res.json({ success: false, message: 'Balansınızda çıxarılacaq məbləğ yoxdur.' });
   }
 
+  const requested = round2(Number(req.body.amount) || 0);
+  const amount = requested > 0 ? Math.min(requested, balance) : balance;
+
   // Aylıq borc varsa balansdan çıxarışa icazə verilmir
   const fee = Number(teacher.subscriptionFee) || 25;
   const paidUntilTs = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil).getTime() : 0;
@@ -5204,9 +5207,9 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
     teacherName: teacher.name,
     months: 0,
     type: 'withdraw',
-    gross: balance,
+    gross: amount,
     credit: 0,
-    due: balance,
+    due: amount,
     status: 'pending',
     createdAt: new Date().toISOString()
   };
@@ -5217,7 +5220,7 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
   res.json({
     success: true,
     request,
-    message: `Balansınızdan ${balance} AZN çıxarma sorğusu yaradıldı. Admin təsdiqləyəndə ödəniləcək.`
+    message: `Balansınızdan ${amount} AZN çıxarma sorğusu yaradıldı. Admin təsdiqləyəndə ödəniləcək.`
   });
 });
 

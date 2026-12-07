@@ -1848,6 +1848,7 @@
       }
 
       const f = data.finance;
+      window.teacherNetworkIncome = Number(f.networkIncome) || 0;
       const card = (label, value, color) => `
         <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50">
           <div class="text-[10px] font-bold text-slate-400 uppercase">${label}</div>
@@ -2955,13 +2956,24 @@
 
   function withdrawBalance() {
     if (!activeTeacher) return;
-    requestTeacherPayment(true);
+
+    const max = Number(window.teacherNetworkIncome) || 0;
+    if (max <= 0) return alert('Komandadan gələn faiz yoxdur — çıxarış edilə bilməz.');
+
+    const value = prompt(`Maksimum ${max.toFixed(2)} AZN çıxara bilərsiniz. Məbləğ:`, max.toFixed(2));
+    if (value === null) return;
+
+    const amount = Number(value);
+    if (!(amount > 0)) return alert('Məbləği düzgün daxil edin.');
+    if (amount > max + 0.001) return alert(`Maksimum ${max.toFixed(2)} AZN çıxara bilərsiniz.`);
+
+    requestTeacherPayment(true, amount);
   }
 
   window.payMonthlyFee = payMonthlyFee;
   window.withdrawBalance = withdrawBalance;
 
-  async function requestTeacherPayment(isWithdraw = false) {
+  async function requestTeacherPayment(isWithdraw = false, amount = 0) {
     if (!activeTeacher) return;
     const months = Number($('tpMonths') ? $('tpMonths').value : 1) || 1;
 
@@ -2969,7 +2981,9 @@
       const res = await fetch(isWithdraw ? '/api/teacher/wallet/withdraw' : '/api/teacher/payment-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isWithdraw ? { teacherId: activeTeacher.id } : { teacherId: activeTeacher.id, months })
+        body: JSON.stringify(isWithdraw
+          ? { teacherId: activeTeacher.id, amount }
+          : { teacherId: activeTeacher.id, months })
       });
       const data = await res.json();
       if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
