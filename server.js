@@ -4994,6 +4994,25 @@ app.post('/api/admin/wallet-adjust', (req, res) => {
   res.json({ success: true, walletBalance: teacher.walletBalance });
 });
 
+// Bütün ödəniş/qaimə tarixçəsini təmizlə (test məlumatları üçün)
+app.post('/api/admin/clear-payments', (req, res) => {
+  const dbData = db.getDb();
+
+  dbData.paymentRequests = [];
+  dbData.payouts = [];
+  dbData.subscriptionTransactions = [];
+  dbData.walletLedger = [];
+  dbData.commissionLedger = [];
+
+  (dbData.teachers || []).forEach(t => {
+    t.walletBalance = 0;
+    t.lastChargeMonth = null;
+  });
+
+  db.saveDb(dbData);
+  res.json({ success: true, message: 'Bütün ödənişlər və balanslar təmizləndi.' });
+});
+
 // Admin: ödəniş sorğuları
 app.get('/api/admin/payment-requests', (req, res) => {
   const dbData = db.getDb();
