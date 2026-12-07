@@ -1900,6 +1900,23 @@
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}
             ${card('Şagird sayı', f.studentCount, 'text-slate-800')}
+            ${card('Şəbəkədən gəlir', (Number(f.networkIncome) || 0) + ' AZN', 'text-emerald-700')}
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold text-slate-800 mb-1">🕸️ Şəbəkədən gələn pullar</div>
+            <div class="max-h-40 overflow-y-auto">
+              ${(f.networkOps || []).length
+                ? f.networkOps.map(op => `
+                  <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+                    <div class="min-w-0">
+                      <div class="text-[11px] font-semibold text-slate-700 truncate">${esc(op.note)}</div>
+                      <div class="text-[10px] text-slate-400">${esc(String(op.date || '').slice(0, 10))}</div>
+                    </div>
+                    <span class="text-[11px] font-extrabold text-emerald-700 whitespace-nowrap">+${op.amount} AZN</span>
+                  </div>`).join('')
+                : '<p class="text-slate-400">Hələ komissiya gəlməyib.</p>'}
+            </div>
           </div>
 
           <div>

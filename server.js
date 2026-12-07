@@ -3839,6 +3839,15 @@ app.get('/api/teacher/finance', (req, res) => {
       advanceAmount,
       dueSoonCount,
       studentCount: students.length,
+      networkIncome: sum(commissions),
+      networkOps: commissions
+        .map(c => ({
+          date: c.createdAt || c.date,
+          amount: Number(c.amount) || 0,
+          note: (c.extra && c.extra.note) || 'Komissiya'
+        }))
+        .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+        .slice(0, 20),
       operations: ops
     }
   });
