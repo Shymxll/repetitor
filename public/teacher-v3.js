@@ -2164,6 +2164,11 @@
       if (badge) {
         badge.innerText = data.count || 0;
         badge.classList.toggle('hidden', !data.count);
+
+        if (data.count > 0) {
+          badge.classList.add('ring-2', 'ring-rose-400');
+          setTimeout(() => badge.classList.remove('ring-2', 'ring-rose-400'), 3000);
+        }
       }
 
       if (teacherMailPrev !== null && (data.count || 0) > teacherMailPrev) {
@@ -2821,6 +2826,13 @@
       }
 
       refreshLeadsBadge();
+
+      if (!window.teacherMailPollTimer) {
+        window.teacherMailPollTimer = setInterval(() => {
+          loadTeacherMail();
+          refreshLeadsBadge();
+        }, 30000);
+      }
     } catch (e) { /* sus */ }
   }
 

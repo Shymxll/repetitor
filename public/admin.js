@@ -61,6 +61,34 @@ function showAdminDashboard() {
   document.getElementById('adminLogoutBtn').classList.remove('hidden');
   loadAdminData();
   loadAdminTickets();
+
+  if (!window.adminPollTimer) {
+    let tick = 0;
+
+    window.adminPollTimer = setInterval(async () => {
+      if (sessionStorage.getItem('repetitor_admin_auth') !== 'true') return;
+
+      tick++;
+      loadAdminTickets();
+      loadAdminPaymentRequests();
+
+      if (tick % 2 === 0) {
+        loadAdminNetwork();
+        loadAdminFinance();
+
+        try {
+          const res = await fetch('/api/teachers');
+          const data = await res.json();
+          if (data.success) {
+            teachersList = data.teachers || [];
+            document.getElementById('statTeachersCount').innerText =
+              teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
+            setAdminBadge('adminTeachersBadge', teachersList.length);
+          }
+        } catch (e) { /* sus */ }
+      }
+    }, 30000);
+  }
 }
 
 function adminLogout() {
@@ -125,6 +153,7 @@ async function loadAdminData() {
     if (dataT.success) {
       teachersList = dataT.teachers;
       document.getElementById('statTeachersCount').innerText = teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
+      setAdminBadge('adminTeachersBadge', teachersList.length);
 
       const tbody = document.getElementById('teachersTableBody');
       tbody.innerHTML = teachersList.map(t => {
