@@ -3894,7 +3894,7 @@ app.get('/api/teacher/finance', (req, res) => {
       cashBalance,
       cashIncome,
       cashSpent,
-      networkIncome: calcCommission(teacherId),
+      networkIncome: computeTeacherCommission(dbData, teacherId),
       networkOps,
       operations: ops
     }
@@ -4754,7 +4754,7 @@ app.get('/api/admin/network', (req, res) => {
   };
 
   const nodes = teachers.map(t => {
-    const accrued = calcCommission(t.id);
+    const accrued = computeTeacherCommission(dbData, t.id);
     const paid = payouts.filter(p => p.teacherId === t.id).reduce((a, p) => a + (Number(p.amount) || 0), 0);
     const children = teachers.filter(x => x.referredBy === t.id).map(x => x.id);
 
@@ -4886,6 +4886,36 @@ function cascadeCommission(dbData, fromTeacherId, baseAmount) {
     current = upline;
     depth++;
   }
+}
+
+// Müəllimin komandadan qazandığı (istifadə olunmamış) faiz
+function computeTeacherCommission(dbData, teacherId) {
+  const teachers = dbData.teachers || [];
+  const ledger = dbData.walletLedger || [];
+
+  const subPaidOf = (id) => ledger
+    .filter(l => l.teacherId === id && l.type === 'monthly_charge' && Number(l.amount) < 0)
+    .reduce((a, l) => a + Math.abs(Number(l.amount) || 0), 0);
+
+  const calc = (id, depth = 0) => {
+    if (depth > 8) return 0;
+    const t = teachers.find(x => x.id === id);
+    if (!t) return 0;
+
+    const rate = (Number(t.commissionRate) || 0) / 100;
+    if (rate <= 0) return 0;
+
+    const kids = teachers.filter(x => x.referredBy === id);
+    const base = kids.reduce((a, c) => a + subPaidOf(c.id) + calc(c.id, depth + 1), 0);
+
+    return round2(base * rate);
+  };
+
+  const used = round2(ledger
+    .filter(l => l.teacherId === teacherId && l.type === 'commission_use')
+    .reduce((a, l) => a + Math.abs(Number(l.amount) || 0), 0));
+
+  return round2(Math.max(0, calc(teacherId) - used));
 }
 
 // Aylıq haqqı balansa yazır (güzəşt bitəndən sonra, qeydiyyat gününə uyğun)
@@ -5144,19 +5174,28 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
   const fee = Number(teacher.subscriptionFee) || 25;
   const gross = round2(fee * months);
   const balance = round2(Number(teacher.walletBalance) || 0);
+  const commission = computeTeacherCommission(dbData, teacher.id);
+  const totalAvailable = round2(balance + commission);
 
-  if (balance < gross) {
-    const needed = round2(gross - balance);
+  if (totalAvailable < gross) {
+    const needed = round2(gross - totalAvailable);
     return res.status(400).json({
       success: false,
       code: 'INSUFFICIENT_BALANCE',
       needed,
-      message: `Kassada kifayət qədər pul yoxdur. Lazım: ${needed} AZN (abunə ${gross} AZN, kassa ${balance} AZN). Əvvəlcə balansı artırın.`
+      message: `Kassada kifayət qədər pul yoxdur. Lazım: ${needed} AZN (abunə ${gross} AZN, platforma ${balance} AZN, komanda ${commission} AZN). Əvvəlcə balansı artırın.`
     });
   }
 
-  // Virtual kassadan dərhal çıxılır
-  teacher.walletBalance = round2(balance - gross);
+  // Əvvəlcə komandadan gələn faiz xərclənir, çatmayan platforma balansından
+  const useCommission = round2(Math.min(commission, gross));
+  const fromWallet = round2(gross - useCommission);
+
+  if (useCommission > 0) {
+    addLedger(dbData, teacher.id, -useCommission, 'commission_use', 'Komandadan gələn faiz abunəyə xərcləndi');
+  }
+
+  teacher.walletBalance = round2(balance - fromWallet);
   teacher.lastChargeMonth = new Date().toISOString().slice(0, 7);
   addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
 
@@ -5184,20 +5223,13 @@ app.post('/api/teacher/wallet/withdraw', (req, res) => {
   const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
 
-  const balance = round2(Number(teacher.walletBalance) || 0);
-  if (balance <= 0) {
-    return res.json({ success: false, message: 'Balansınızda çıxarılacaq məbləğ yoxdur.' });
+  const commission = computeTeacherCommission(dbData, teacher.id);
+  if (commission <= 0.01) {
+    return res.json({ success: false, message: 'Komandadan gələn faiz yoxdur — çıxarış edilə bilməz.' });
   }
 
   const requested = round2(Number(req.body.amount) || 0);
-  const amount = requested > 0 ? Math.min(requested, balance) : balance;
-
-  // Aylıq borc varsa balansdan çıxarışa icazə verilmir
-  const fee = Number(teacher.subscriptionFee) || 25;
-  const paidUntilTs = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil).getTime() : 0;
-  if (paidUntilTs < Date.now() && balance < fee) {
-    return res.json({ success: false, message: 'Əvvəlcə aylıq abunə borcunu ödəyin.' });
-  }
+  const amount = requested > 0 ? Math.min(requested, commission) : commission;
 
   if (!dbData.paymentRequests) dbData.paymentRequests = [];
 
@@ -5439,7 +5471,7 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
     teacher.walletBalance = round2((teacher.walletBalance || 0) + paid);
     addLedger(dbData, teacher.id, paid, 'topup', 'Balans artırma');
   } else if (request.type === 'withdraw') {
-    teacher.walletBalance = round2((teacher.walletBalance || 0) - paid);
+    addLedger(dbData, teacher.id, -paid, 'commission_use', 'Komandadan gələn faiz çıxarıldı');
 
     if (!dbData.payouts) dbData.payouts = [];
     dbData.payouts.unshift({
@@ -5450,8 +5482,6 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
       note: 'Balansdan çıxarış',
       createdAt: new Date().toISOString()
     });
-
-    addLedger(dbData, teacher.id, -paid, 'payout', 'Balansdan çıxarış');
   } else if (request.type === 'subscription') {
     const months = Math.max(1, Number(request.months) || 1);
     const gross = round2((Number(teacher.subscriptionFee) || 25) * months);

@@ -2760,11 +2760,12 @@
       }
 
       if (withdrawBtn) {
-        const canWithdraw = balance > 0.01 && debt <= 0.01;
+        const commission = Number(window.teacherNetworkIncome) || 0;
+        const canWithdraw = commission > 0.01 && debt <= 0.01;
         withdrawBtn.disabled = !canWithdraw;
         withdrawBtn.className = canWithdraw
-          ? 'flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold'
-          : 'flex-1 py-2 bg-slate-200 text-slate-400 rounded-xl font-bold cursor-not-allowed';
+          ? 'w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold'
+          : 'w-full py-2 bg-slate-200 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed';
       }
 
       if (line) {
