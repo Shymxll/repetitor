@@ -226,6 +226,59 @@ Yalnız JSON qaytar:
   return { passages: [] };
 }
 
+async function digitizeBoardImage({ imagePath }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+  if (!apiKey || !imagePath || !fs.existsSync(imagePath)) return { lines: [] };
+
+  const base64 = fs.readFileSync(imagePath).toString('base64');
+  const ext = path.extname(imagePath).toLowerCase().replace('.', '');
+  const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
+
+  const prompt = `Sən lövhə yazısını rəqəmsallaşdıran OCR mütəxəssisisən.
+Şəkildəki adi lövhədə əl ilə yazılmış BÜTÜN mətnləri sətir-sətir çıxar.
+Hər sətir üçün koordinatları 0-1 aralığında ver:
+- x: sətrin başladığı üfüqi mövqe (0 solda, 1 sağda)
+- y: sətrin başladığı şaquli mövqe (0 yuxarı, 1 aşağı)
+- size: hərfin hündürlüyü (0-1, şəkil hündürlüyünə nisbətən)
+Yalnız JSON qaytar:
+{"lines":[{"text":"sətir mətni","x":0.1,"y":0.2,"size":0.05}]}`;
+
+  for (const model of await resolveGeminiModels(apiKey)) {
+    try {
+      const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
+          generationConfig: { temperature: 0, response_mime_type: 'application/json' }
+        })
+      }, 30000);
+
+      if (!response.ok) continue;
+
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = parseJsonLoose(text);
+
+      const lines = (parsed.lines || [])
+        .map(l => ({
+          text: String(l.text || '').trim(),
+          x: Math.min(0.95, Math.max(0, Number(l.x) || 0.05)),
+          y: Math.min(0.95, Math.max(0, Number(l.y) || 0.1)),
+          size: Math.min(0.2, Math.max(0.015, Number(l.size) || 0.05))
+        }))
+        .filter(l => l.text.length > 0);
+
+      return { lines };
+    } catch (e) {
+      console.warn('Lövhə OCR xətası:', model, e.message);
+    }
+  }
+
+  return { lines: [] };
+}
+
 async function extractTasksFromImage({ imagePath, instruction = "", subject = "Məntiq" }) {
   const settings = db.getSettings();
   const apiKey = (settings && settings.geminiApiKey) || process.env.GEMINI_API_KEY || "";
@@ -1446,6 +1499,7 @@ Uğurlar arzulayıram!`;
 module.exports = {
   extractTasksFromImage,
   extractPassagesFromImage,
+  digitizeBoardImage,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,

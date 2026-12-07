@@ -76,7 +76,21 @@
   const localStrokes = [];
 
   function drawStroke(stroke, emit) {
-    if (!stroke || !Array.isArray(stroke.points) || stroke.points.length < 2) return;
+    if (!stroke) return;
+
+    // AI ilə çevrilmiş mətn
+    if (stroke.type === 'text' && stroke.text) {
+      const fontSize = Number(stroke.size) || 24;
+      ctx.fillStyle = stroke.color || '#1e293b';
+      ctx.font = `600 ${fontSize}px "Segoe UI", Arial, sans-serif`;
+      ctx.textBaseline = 'top';
+      ctx.fillText(stroke.text, Number(stroke.x) || 0, Number(stroke.y) || 0);
+
+      if (emit !== false) localStrokes.push(stroke);
+      return;
+    }
+
+    if (!Array.isArray(stroke.points) || stroke.points.length < 2) return;
 
     ctx.strokeStyle = stroke.color || '#1e293b';
     ctx.lineWidth = Number(stroke.width) || 3;
@@ -159,6 +173,47 @@
     }, 'image/png');
   }
 
+  async function digitizeBoard(input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+
+    alert('Şəkil AI ilə oxunur, bir az gözləyin...');
+
+    const fd = new FormData();
+    fd.append('boardImage', file);
+
+    try {
+      const res = await fetch('/api/whiteboard/digitize', { method: 'POST', body: fd });
+      const data = await res.json();
+
+      if (!data.success || !Array.isArray(data.lines) || data.lines.length === 0) {
+        alert('Yazı tanınmadı. Daha aydın şəkil çəkin.');
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+
+      data.lines.forEach(line => {
+        const obj = {
+          type: 'text',
+          text: line.text,
+          x: line.x * rect.width,
+          y: line.y * rect.height,
+          size: Math.max(14, line.size * rect.height),
+          color: '#1e293b'
+        };
+
+        drawStroke(obj, true);
+        pushStroke(obj);
+      });
+    } catch (e) {
+      alert('Xəta: ' + e.message);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  window.digitizeBoard = digitizeBoard;
   window.snapshotBoard = snapshotBoard;
 
   async function clearBoard() {

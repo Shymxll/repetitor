@@ -1407,6 +1407,17 @@ app.post('/api/ai/extract-passages', upload.single('bookImage'), async (req, res
   }
 });
 
+// AI ilə adi lövhə şəklini rəqəmsal lövhəyə çevir
+app.post('/api/whiteboard/digitize', upload.single('boardImage'), async (req, res) => {
+  try {
+    const imagePath = req.file ? req.file.path : null;
+    const result = await ai.digitizeBoardImage({ imagePath });
+    res.json({ success: true, lines: result.lines || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Lövhə oxunmadı: ' + err.message });
+  }
+});
+
 // AI açarını yoxla (admin üçün)
 app.post('/api/ai/test', async (req, res) => {
   const settings = db.getSettings() || {};
@@ -4716,7 +4727,24 @@ app.post('/api/whiteboard/:room', (req, res) => {
   const incoming = Array.isArray(req.body.strokes) ? req.body.strokes : [];
 
   incoming.forEach(stroke => {
-    if (!stroke || !Array.isArray(stroke.points) || stroke.points.length < 2) return;
+    if (!stroke) return;
+
+    // Mətn obyekti (AI ilə çevrilmiş yazı)
+    if (stroke.type === 'text' && String(stroke.text || '').trim()) {
+      board.seq++;
+      board.strokes.push({
+        seq: board.seq,
+        type: 'text',
+        text: String(stroke.text).slice(0, 500),
+        x: Number(stroke.x) || 0,
+        y: Number(stroke.y) || 0,
+        size: Number(stroke.size) || 24,
+        color: String(stroke.color || '#1e293b').slice(0, 20)
+      });
+      return;
+    }
+
+    if (!Array.isArray(stroke.points) || stroke.points.length < 2) return;
     board.seq++;
     board.strokes.push({
       seq: board.seq,
