@@ -873,6 +873,41 @@ async function confirmPaymentRequest(requestId, due) {
   }
 }
 
+function filterAdminTeachers() {
+  const q = (document.getElementById('teacherFilter')?.value || '').toLowerCase().trim();
+  const status = document.getElementById('teacherStatusFilter')?.value || 'all';
+  const sub = document.getElementById('teacherSubFilter')?.value || 'all';
+
+  document.querySelectorAll('#teachersTableBody tr').forEach(tr => {
+    const text = tr.innerText.toLowerCase();
+    let show = !q || text.includes(q);
+
+    if (show && status === 'active') show = text.includes('aktiv') && !text.includes('deaktiv');
+    if (show && status === 'inactive') show = text.includes('deaktiv');
+
+    if (show && sub === 'trial') show = text.includes('sınaq') && !text.includes('bitib');
+    if (show && sub === 'paid') show = text.includes('ödənilib');
+    if (show && sub === 'expired') show = text.includes('bitib') || text.includes('borc');
+
+    tr.classList.toggle('hidden', !show);
+  });
+}
+
+function filterAdminNetwork() {
+  const q = (document.getElementById('networkFilter')?.value || '').toLowerCase().trim();
+  const debt = document.getElementById('networkDebtFilter')?.value || 'all';
+
+  document.querySelectorAll('#adminNetworkList > div').forEach(row => {
+    const text = row.innerText.toLowerCase();
+    let show = !q || text.includes(q);
+
+    if (show && debt === 'debt') show = text.includes('qalıq:') && !text.includes('qalıq: 0');
+    if (show && debt === 'credit') show = text.includes('qalıq: 0') === false;
+
+    row.classList.toggle('hidden', !show);
+  });
+}
+
 async function loadAdminNetwork() {
   const box = document.getElementById('adminNetworkList');
   if (!box) return;

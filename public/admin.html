@@ -347,6 +347,14 @@
           <button onclick="loadAdminNetwork()" class="text-[11px] text-indigo-600 hover:underline font-bold">Yenilə</button>
         </div>
         <p class="text-xs text-slate-500">Kim kimi gətirib, hansı faizlə, nə qədər komissiya yığılıb və nə qədər nağd ödənilib.</p>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <input id="networkFilter" oninput="filterAdminNetwork()" placeholder="🔍 Ad, fənn, kod..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-200">
+          <select id="networkDebtFilter" onchange="filterAdminNetwork()" class="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+            <option value="all">Hamısı</option>
+            <option value="debt">Borcu olanlar</option>
+            <option value="credit">Qalığı olanlar</option>
+          </select>
+        </div>
         <div id="adminNetworkList" class="space-y-1.5 text-[11px] text-slate-600">Yüklənir...</div>
 
         <div class="pt-2 border-t border-slate-100">
@@ -404,6 +412,21 @@
             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
             <span>+ Yeni Müəllim Əlavə Et</span>
           </button>
+        </div>
+
+        <div class="p-3 border-b border-slate-100 flex flex-wrap gap-2 text-xs bg-white">
+          <input id="teacherFilter" oninput="filterAdminTeachers()" placeholder="🔍 Ad, fənn, telefon, nikneym..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-200">
+          <select id="teacherStatusFilter" onchange="filterAdminTeachers()" class="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+            <option value="all">Bütün statuslar</option>
+            <option value="active">Aktiv</option>
+            <option value="inactive">Deaktiv</option>
+          </select>
+          <select id="teacherSubFilter" onchange="filterAdminTeachers()" class="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+            <option value="all">Abunə: hamısı</option>
+            <option value="trial">Sınaq</option>
+            <option value="paid">Ödənilib</option>
+            <option value="expired">Bitib / borclu</option>
+          </select>
         </div>
 
         <div class="overflow-x-auto">
