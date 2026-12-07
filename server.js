@@ -373,6 +373,11 @@ app.post('/api/settings', (req, res) => {
 // -------------------------------------------------------------
 // 3. MÜƏLLİMLƏR
 // -------------------------------------------------------------
+// Admin üçün tam tənzimləmələr (açarlar daxil)
+app.get('/api/admin/settings', (req, res) => {
+  res.json({ success: true, settings: db.getSettings() || {} });
+});
+
 // Admin öz hesabı
 app.get('/api/admin/account', (req, res) => {
   const settings = db.getSettings() || {};

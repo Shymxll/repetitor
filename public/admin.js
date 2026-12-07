@@ -60,8 +60,8 @@ function adminLogout() {
 
 async function loadAdminData() {
   try {
-    // 1. Tənzimləmələri gətir
-    const resSet = await fetch('/api/settings');
+    // 1. Tənzimləmələri gətir (admin endpoint — açarlar tam görünür)
+    const resSet = await fetch('/api/admin/settings');
     const dataSet = await resSet.json();
     if (dataSet.success && dataSet.settings) {
       document.getElementById('adminGeminiApiKey').value = dataSet.settings.geminiApiKey || '';
