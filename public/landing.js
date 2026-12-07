@@ -48,16 +48,16 @@
 
   function heroCard(g) {
     const photo = g.photoUrl
-      ? `<img src="${esc(g.photoUrl)}" alt="" class="w-16 h-16 rounded-2xl object-contain bg-slate-100 border border-white/20 flex-shrink-0">`
-      : `<div class="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-xl font-extrabold flex-shrink-0">${esc(String(g.teacherName || 'M').charAt(0))}</div>`;
+      ? `<img src="${esc(g.photoUrl)}" alt="" class="w-24 h-24 rounded-2xl object-contain bg-slate-100 border border-white/20 flex-shrink-0">`
+      : `<div class="w-24 h-24 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-2xl font-extrabold flex-shrink-0">${esc(String(g.teacherName || 'M').charAt(0))}</div>`;
 
     return `
-      <div class="flex items-center gap-3 p-3 rounded-2xl bg-white/10 border border-white/15 text-left">
+      <div class="hero-teacher-card flex items-center gap-3 p-4 rounded-2xl bg-white/10 border border-white/15 text-left w-full">
         ${photo}
         <div class="min-w-0">
-          <p class="text-xs font-extrabold truncate">${esc(g.teacherName || 'Müəllim')}</p>
-          <p class="text-[11px] text-indigo-100 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
-          <p class="text-[10px] text-amber-200 truncate">${esc(g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə')}</p>
+          <p class="text-sm font-extrabold truncate">${esc(g.teacherName || 'Müəllim')}</p>
+          <p class="text-xs text-indigo-100 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
+          <p class="text-[11px] text-amber-200 truncate">${esc(g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə')}</p>
         </div>
       </div>`;
   }
@@ -67,7 +67,8 @@
     const teacherBlock = $('heroTeacherBlock');
     if (!textBlock || !teacherBlock || pool.length === 0) return;
 
-    let showingTeachers = false;
+    const TEXT_MS = 4800;   // yazı +50%
+    const IMAGE_MS = 3680;  // şəkillər +15%
     let nextIndex = 0;
 
     textBlock.style.opacity = '1';
@@ -75,35 +76,48 @@
     teacherBlock.style.opacity = '0';
     teacherBlock.style.transform = 'translateY(6px)';
 
-    setInterval(() => {
-      if (!showingTeachers) {
-        const count = Math.min(2, pool.length);
-        const pair = [];
+    function showTeachers() {
+      const count = Math.min(2, pool.length);
+      const pair = [];
 
-        for (let i = 0; i < count; i++) {
-          pair.push(pool[nextIndex++ % pool.length]);
-        }
-
-        teacherBlock.innerHTML = pair.map(heroCard).join('');
-
-        textBlock.style.opacity = '0';
-        textBlock.style.transform = 'translateY(-10px)';
-        teacherBlock.style.opacity = '1';
-        teacherBlock.style.transform = 'translateY(0)';
-        teacherBlock.style.pointerEvents = 'auto';
-
-        showingTeachers = true;
-      } else {
-        teacherBlock.style.opacity = '0';
-        teacherBlock.style.transform = 'translateY(8px)';
-        teacherBlock.style.pointerEvents = 'none';
-
-        textBlock.style.opacity = '1';
-        textBlock.style.transform = 'translateY(0)';
-
-        showingTeachers = false;
+      for (let i = 0; i < count; i++) {
+        pair.push(pool[nextIndex++ % pool.length]);
       }
-    }, 3200);
+
+      teacherBlock.innerHTML = pair.map(heroCard).join('');
+
+      // Mobil: kartlar aşağıdan yuxarı sürüşərək gəlsin
+      const cards = Array.from(teacherBlock.querySelectorAll('.hero-teacher-card'));
+      cards.forEach((card, i) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(40px)';
+        card.style.transition = 'all 0.65s cubic-bezier(0.22,1,0.36,1)';
+        setTimeout(() => {
+          card.style.opacity = '1';
+          card.style.transform = 'translateY(0)';
+        }, 80 + i * 130);
+      });
+
+      textBlock.style.opacity = '0';
+      textBlock.style.transform = 'translateY(-12px)';
+      teacherBlock.style.opacity = '1';
+      teacherBlock.style.transform = 'translateY(0)';
+      teacherBlock.style.pointerEvents = 'auto';
+
+      setTimeout(showText, IMAGE_MS);
+    }
+
+    function showText() {
+      teacherBlock.style.opacity = '0';
+      teacherBlock.style.transform = 'translateY(-10px)';
+      teacherBlock.style.pointerEvents = 'none';
+      textBlock.style.opacity = '1';
+      textBlock.style.transform = 'translateY(0)';
+
+      setTimeout(showTeachers, TEXT_MS);
+    }
+
+    setTimeout(showTeachers, TEXT_MS);
   }
 
   async function loadShowcase() {
