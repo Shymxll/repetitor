@@ -294,7 +294,10 @@
       <div id="adminFinanceCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💰 Mühasibat / Maliyyə</h3>
-          <button onclick="loadAdminFinance()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Hesabla</button>
+          <div class="flex items-center gap-2">
+            <button onclick="quickAddExpense()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">+ Xərc</button>
+            <button onclick="loadAdminFinance()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Hesabla</button>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs">

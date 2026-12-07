@@ -5148,6 +5148,20 @@ app.post('/api/admin/platform-expenses', (req, res) => {
   res.json({ success: true, expense });
 });
 
+app.put('/api/admin/platform-expenses/:id', (req, res) => {
+  const dbData = db.getDb();
+  const expense = (dbData.platformExpenses || []).find(e => e.id === req.params.id);
+  if (!expense) return res.status(404).json({ success: false, message: 'Xərc tapılmadı' });
+
+  if (req.body.amount !== undefined && Number(req.body.amount) > 0) expense.amount = round2(Number(req.body.amount));
+  if (req.body.category !== undefined) expense.category = String(req.body.category || 'Digər').slice(0, 60);
+  if (req.body.note !== undefined) expense.note = String(req.body.note || '').slice(0, 300);
+  if (req.body.date !== undefined && req.body.date) expense.date = String(req.body.date).slice(0, 10);
+
+  db.saveDb(dbData);
+  res.json({ success: true, expense });
+});
+
 app.delete('/api/admin/platform-expenses/:id', (req, res) => {
   const dbData = db.getDb();
   const before = (dbData.platformExpenses || []).length;

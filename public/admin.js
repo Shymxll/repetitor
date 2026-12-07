@@ -1269,9 +1269,13 @@ async function loadAdminFinance() {
     const expBox = document.getElementById('finExpenses');
     if (expBox) {
       expBox.innerHTML = data.expenses.length
-        ? data.expenses.slice(0, 40).map(x => `<div class="flex justify-between gap-2 border-b border-slate-100 py-1">
+        ? data.expenses.slice(0, 40).map(x => `<div class="flex justify-between items-center gap-2 border-b border-slate-100 py-1">
             <span class="truncate">${x.date} · ${x.category}${x.note ? ' · ' + x.note : ''}</span>
-            <b class="text-rose-700 whitespace-nowrap">-${Number(x.amount).toFixed(2)}</b>
+            <span class="flex items-center gap-1 flex-shrink-0">
+              <b class="text-rose-700 whitespace-nowrap">-${Number(x.amount).toFixed(2)}</b>
+              <button onclick="editPlatformExpense('${x.id}')" title="Redaktə" class="px-1 text-slate-500 hover:text-indigo-600">✏️</button>
+              <button onclick="deletePlatformExpense('${x.id}')" title="Sil" class="px-1 text-slate-500 hover:text-rose-600">🗑</button>
+            </span>
           </div>`).join('')
         : 'Xərc yoxdur.';
     }
@@ -1299,6 +1303,62 @@ async function addPlatformExpense() {
 
     document.getElementById('finExpAmount').value = '';
     document.getElementById('finExpNote').value = '';
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function quickAddExpense() {
+  const amount = Number(prompt('Xərc məbləği (AZN):'));
+  if (!(amount > 0)) return alert('Məbləğ düzgün deyil.');
+
+  const category = prompt('Kateqoriya (məs: Server, Reklam, Müəllim ödənişi):', 'Digər') || 'Digər';
+  const note = prompt('Qeyd (ixtiyari):') || '';
+
+  try {
+    const res = await fetch('/api/admin/platform-expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, category, note, date: new Date().toISOString().slice(0, 10) })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Xərc əlavə edilmədi');
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function editPlatformExpense(id) {
+  const amount = Number(prompt('Yeni məbləğ (AZN):'));
+  if (!(amount > 0)) return;
+  const note = prompt('Yeni qeyd (boş buraxsan dəyişməz):');
+
+  const body = { amount };
+  if (note !== null) body.note = note;
+
+  try {
+    const res = await fetch(`/api/admin/platform-expenses/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Redaktə alınmadı');
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function deletePlatformExpense(id) {
+  if (!confirm('Bu xərci silmək istəyirsiniz?')) return;
+
+  try {
+    const res = await fetch(`/api/admin/platform-expenses/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Silinmədi');
     loadAdminFinance();
   } catch (e) {
     alert('Xəta: ' + e.message);
