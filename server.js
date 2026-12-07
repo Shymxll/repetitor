@@ -4728,16 +4728,16 @@ app.get('/api/teacher/wallet', (req, res) => {
   const warningDays = Number((db.getSettings() || {}).subscriptionWarningDays) || 7;
 
   const isFreeTeacher = fee <= 0 || teacher.status === 'free' || teacher.freeAccess === true;
+  const hasStudents = (dbData.students || []).some(s => s.teacherId === teacherId);
 
-  // Müddət bitəndən sonra "xəbərdarlıq günləri" qədər blok olmur
+  // Şagirdi olmayan müəllimdən abunə haqqı tutulmur
   const graceEnd = activeUntil > 0 ? activeUntil + warningDays * 86400000 : 0;
-  const expired = isFreeTeacher ? false : (activeUntil > 0 ? now > graceEnd : false);
-  const daysLeft = isFreeTeacher || activeUntil <= 0 ? null : Math.ceil((activeUntil - now) / 86400000);
+  const expired = (isFreeTeacher || !hasStudents) ? false : (activeUntil > 0 ? now > graceEnd : false);
+  const daysLeft = (isFreeTeacher || !hasStudents || activeUntil <= 0) ? null : Math.ceil((activeUntil - now) / 86400000);
 
-  // Cari abunə aktivdirsə əlavə aylıq borc yoxdur
   const activeNow = activeUntil > now;
   let debt = 0;
-  if (!isFreeTeacher) {
+  if (hasStudents && !isFreeTeacher) {
     if (balance < 0) debt = Math.abs(balance);
     else if (!activeNow) debt = round2(Math.max(0, gross - balance));
   }
@@ -4758,6 +4758,7 @@ app.get('/api/teacher/wallet', (req, res) => {
     expired,
     daysLeft,
     warningDays,
+    hasStudents,
     debt,
     ledger: (dbData.walletLedger || []).filter(l => l.teacherId === teacherId).slice(0, 30)
   });

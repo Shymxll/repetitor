@@ -2663,7 +2663,9 @@
           : 'flex-1 py-2 bg-slate-200 text-slate-400 rounded-xl font-bold cursor-not-allowed';
       }
 
-      if (data.expired || debt > 0.01 || balance < -0.01) {
+      if (!data.hasStudents) {
+        line.innerHTML = `ℹ️ Abunə haqqı <b>ilk şagird qeydiyyatından</b> sonra başlayır. Balans: <b>${balance.toFixed(2)} AZN</b>`;
+      } else if (data.expired || debt > 0.01 || balance < -0.01) {
         line.innerHTML = `<b class="text-rose-700">${data.expired ? 'Müddət bitib. ' : ''}Borciniz: ${debt.toFixed(2)} AZN</b> — “Aylığını ödə” düyməsi ilə bağlayın`;
       } else if (balance > 0.01) {
         line.innerHTML = `Balans: <b class="text-emerald-700">${balance.toFixed(2)} AZN</b> (artıq ödəniş / komissiya)`;
