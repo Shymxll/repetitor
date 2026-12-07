@@ -4684,6 +4684,41 @@ app.post('/api/teacher/payment-request', (req, res) => {
   });
 });
 
+// Müəllim borcunu ödəmək üçün sorğu (admin təsdiqləyəndə balans sıfıra düşür)
+app.post('/api/teacher/wallet/pay-debt', (req, res) => {
+  const { teacherId } = req.body;
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  const debt = round2(Math.max(0, -(Number(teacher.walletBalance) || 0)));
+  if (debt <= 0) return res.json({ success: false, message: 'Borc yoxdur.' });
+
+  if (!dbData.paymentRequests) dbData.paymentRequests = [];
+
+  const request = {
+    id: `req_${Date.now()}`,
+    teacherId,
+    teacherName: teacher.name,
+    months: 0,
+    type: 'debt',
+    gross: debt,
+    credit: 0,
+    due: debt,
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  };
+
+  dbData.paymentRequests.unshift(request);
+  db.saveDb(dbData);
+
+  res.json({
+    success: true,
+    request,
+    message: `Borciniz: ${debt} AZN. Ödəniş sorğusu yaradıldı; admin təsdiqləyəndə balans sıfırlanacaq.`
+  });
+});
+
 // Admin: ödəniş sorğuları
 app.get('/api/admin/payment-requests', (req, res) => {
   const dbData = db.getDb();

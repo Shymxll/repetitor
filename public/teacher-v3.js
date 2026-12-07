@@ -1360,7 +1360,7 @@
                 <option value="6">6 ay</option>
                 <option value="12">12 ay</option>
               </select>
-              <button onclick="requestTeacherPayment()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">Ödəniş tələb et</button>
+              <button id="tpWalletActionBtn" onclick="handleWalletAction()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">Ödəniş tələb et</button>
             </div>
             <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
             <p class="text-[10px] text-slate-400">Aylıq haqq yalnız aktiv qrupu/şagirdi olan müəllimlərdən hesablanır.</p>
@@ -2609,6 +2609,25 @@
       const data = await res.json();
       if (!data.success) { line.innerText = 'Balans yüklənmədi.'; return; }
 
+      const balance = Number(data.balance) || 0;
+      const btn = $('tpWalletActionBtn');
+
+      if (balance < -0.01) {
+        if (btn) {
+          btn.dataset.action = 'pay';
+          btn.innerText = '💳 Ödəniş et';
+          btn.className = 'flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold';
+        }
+        line.innerHTML = `<b class="text-rose-700">Borciniz: ${Math.abs(balance).toFixed(2)} AZN</b> — ödəniş etmək üçün düyməni basın`;
+        return;
+      }
+
+      if (btn) {
+        btn.dataset.action = 'request';
+        btn.innerText = 'Ödəniş tələb et';
+        btn.className = 'flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold';
+      }
+
       if (data.overpay > 0) {
         line.innerHTML = `<b>${months} ay</b> üçün ödəniş: ${data.gross} AZN · komissiya: ${data.credit} AZN → <b class="text-emerald-700">sistem sizə ${data.overpay} AZN ödəyəcək</b>`;
       } else if (data.due > 0) {
@@ -2641,6 +2660,35 @@
     }
   }
 
+  async function payTeacherDebt() {
+    if (!activeTeacher) return;
+
+    try {
+      const res = await fetch('/api/teacher/wallet/pay-debt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teacherId: activeTeacher.id })
+      });
+      const data = await res.json();
+
+      if (!data.success) return alert(data.message || 'Ödəniş sorğusu yaradıla bilmədi');
+
+      alert(data.message || 'Ödəniş sorğusu yaradıldı.');
+      refreshTeacherWallet();
+    } catch (e) {
+      alert('Xəta: ' + e.message);
+    }
+  }
+
+  function handleWalletAction() {
+    const btn = $('tpWalletActionBtn');
+    const action = btn ? btn.dataset.action : 'request';
+    if (action === 'pay') return payTeacherDebt();
+    return requestTeacherPayment();
+  }
+
+  window.handleWalletAction = handleWalletAction;
+  window.payTeacherDebt = payTeacherDebt;
   window.refreshTeacherWallet = refreshTeacherWallet;
   window.requestTeacherPayment = requestTeacherPayment;
   window.payTeacherSubscription = payTeacherSubscription;
