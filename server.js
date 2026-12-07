@@ -3815,6 +3815,36 @@ app.get('/api/teacher/finance', (req, res) => {
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
     .slice(0, 20);
 
+  // Şəbəkədən qazanılan faiz (aşağı müəllimlərin abunə ödənişlərindən)
+  const allTeachers = dbData.teachers || [];
+  const subPaidOf = (id) => (dbData.walletLedger || [])
+    .filter(l => l.teacherId === id && l.type === 'monthly_charge' && Number(l.amount) < 0)
+    .reduce((a, l) => a + Math.abs(Number(l.amount) || 0), 0);
+
+  const calcCommission = (id, depth = 0) => {
+    if (depth > 8) return 0;
+    const t = allTeachers.find(x => x.id === id);
+    if (!t) return 0;
+
+    const rate = (Number(t.commissionRate) || 0) / 100;
+    if (rate <= 0) return 0;
+
+    const kids = allTeachers.filter(x => x.referredBy === id);
+    const base = kids.reduce((a, c) => a + subPaidOf(c.id) + calcCommission(c.id, depth + 1), 0);
+
+    return round2(base * rate);
+  };
+
+  const myRate = (Number(allTeachers.find(t => t.id === teacherId)?.commissionRate) || 0) / 100;
+  const networkOps = allTeachers
+    .filter(x => x.referredBy === teacherId)
+    .map(c => ({
+      date: new Date().toISOString(),
+      amount: round2((subPaidOf(c.id) + calcCommission(c.id, 1)) * myRate),
+      note: `${c.name} — aşağıdan gələn abunə ödənişindən`
+    }))
+    .filter(x => x.amount > 0.001);
+
   res.json({
     success: true,
     finance: {
@@ -3828,15 +3858,8 @@ app.get('/api/teacher/finance', (req, res) => {
       advanceAmount,
       dueSoonCount,
       studentCount: students.length,
-      networkIncome: round2(sum(commissions)),
-      networkOps: commissions
-        .map(c => ({
-          date: c.createdAt || c.date,
-          amount: Number(c.amount) || 0,
-          note: (c.extra && c.extra.note) || 'Komissiya'
-        }))
-        .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
-        .slice(0, 20),
+      networkIncome: calcCommission(teacherId),
+      networkOps,
       operations: ops
     }
   });
