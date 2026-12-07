@@ -2761,7 +2761,7 @@
 
       if (withdrawBtn) {
         const commission = Number(window.teacherNetworkIncome) || 0;
-        const canWithdraw = commission > 0.01;
+        const canWithdraw = commission > 0.01 && debt <= 0.01;
         withdrawBtn.disabled = !canWithdraw;
         withdrawBtn.className = canWithdraw
           ? 'w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold'
