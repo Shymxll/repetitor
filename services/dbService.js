@@ -710,8 +710,8 @@ module.exports = {
         debtLessons = consumedLessons;
         debtAmount = consumedLessons * perLessonPrice;
       } else {
-        // Qabaqcadan ödəniş: heç ödəniş yoxdursa, aylıq haqq borc kimi görünür
-        remainingLessons = 0;
+        // Qabaqcadan ödəniş: ödəniş olmasa da, keçirilən dərslər paketdən çıxır
+        remainingLessons = Math.max(0, groupLessonsPerCycle - consumedLessons);
         debtLessons = groupLessonsPerCycle;
         debtAmount = groupFeeAmount;
       }
