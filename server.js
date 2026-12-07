@@ -3774,16 +3774,22 @@ app.get('/api/teacher/finance', (req, res) => {
   const expenses = (dbData.expenses || []).filter(e => e.teacherId === teacherId);
   const payouts = (dbData.payouts || []).filter(p => p.teacherId === teacherId);
   const commissions = (dbData.walletLedger || []).filter(l => l.teacherId === teacherId && l.type === 'commission');
+  const ledger = (dbData.walletLedger || []).filter(l => l.teacherId === teacherId);
 
-  const income = sum(payments) + sum(payouts) + sum(commissions);
-  const spent = sum(expenses);
-  const cash = income - spent;
+  // Kassa = balans (kart yükləmələri + komissiyalar − abunə − çıxarışlar)
+  const positives = ledger.filter(l => Number(l.amount) > 0);
+  const negatives = ledger.filter(l => Number(l.amount) < 0);
+  const income = round2(positives.reduce((a, l) => a + (Number(l.amount) || 0), 0));
+  const spent = round2(Math.abs(negatives.reduce((a, l) => a + (Number(l.amount) || 0), 0)));
+  const cash = round2(Number((dbData.teachers || []).find(t => t.id === teacherId)?.walletBalance) || (income - spent));
 
   const month = new Date().toISOString().slice(0, 7);
-  const monthIncome = sum(payments.filter(p => String(p.date || p.createdAt).slice(0, 7) === month))
-    + sum(payouts.filter(p => String(p.createdAt || p.date).slice(0, 7) === month))
-    + sum(commissions.filter(c => String(c.createdAt || c.date).slice(0, 7) === month));
-  const monthExpense = sum(expenses.filter(e => String(e.date || e.createdAt).slice(0, 7) === month));
+  const monthIncome = round2(positives
+    .filter(l => String(l.createdAt || l.date).slice(0, 7) === month)
+    .reduce((a, l) => a + (Number(l.amount) || 0), 0));
+  const monthExpense = round2(Math.abs(negatives
+    .filter(l => String(l.createdAt || l.date).slice(0, 7) === month)
+    .reduce((a, l) => a + (Number(l.amount) || 0), 0)));
 
   const students = (dbData.students || []).filter(s => s.teacherId === teacherId);
   const statuses = students.map(s => db.getStudentPaymentStatus(s.id, s.groupId)).filter(Boolean);
@@ -3799,32 +3805,15 @@ app.get('/api/teacher/finance', (req, res) => {
     return s ? s.name : '';
   };
 
-  const ops = [
-    ...payments.map(p => ({
-      type: 'income',
-      date: p.date || p.createdAt,
-      amount: Number(p.amount) || 0,
-      note: `${p.note || 'Ödəniş'}${studentName(p.studentId) ? ' · ' + studentName(p.studentId) : ''}`
-    })),
-    ...expenses.map(e => ({
-      type: e.type === 'withdrawal' ? 'withdrawal' : 'expense',
-      date: e.date || e.createdAt,
-      amount: Number(e.amount) || 0,
-      note: `${e.category}${e.note ? ': ' + e.note : ''}`
-    })),
-    ...payouts.map(p => ({
-      type: 'income',
-      date: p.createdAt || p.date,
-      amount: Number(p.amount) || 0,
-      note: `Platformadan ödəniş${p.note ? ': ' + p.note : ''}`
-    })),
-    ...commissions.map(c => ({
-      type: 'income',
-      date: c.createdAt || c.date,
-      amount: Number(c.amount) || 0,
-      note: `Komissiya${c.extra && c.extra.note ? ': ' + c.extra.note : ''}`
+  const ops = ledger
+    .map(l => ({
+      type: Number(l.amount) >= 0 ? 'income' : 'expense',
+      date: l.createdAt || l.date,
+      amount: Math.abs(Number(l.amount) || 0),
+      note: (l.extra && l.extra.note) || l.type
     }))
-  ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 20);
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+    .slice(0, 20);
 
   res.json({
     success: true,
@@ -4923,6 +4912,79 @@ app.post('/api/teacher/wallet/pay-debt', (req, res) => {
   });
 });
 
+// Balansı kartla artırmaq üçün sorğu (Epoint hazır olana qədər admin təsdiqi)
+app.post('/api/teacher/wallet/topup', (req, res) => {
+  const { teacherId, amount } = req.body;
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  const value = round2(Number(amount) || 0);
+  if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil.' });
+
+  if (!dbData.paymentRequests) dbData.paymentRequests = [];
+
+  const request = {
+    id: `req_${Date.now()}`,
+    teacherId,
+    teacherName: teacher.name,
+    months: 0,
+    type: 'topup',
+    gross: value,
+    credit: 0,
+    due: value,
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  };
+
+  dbData.paymentRequests.unshift(request);
+  db.saveDb(dbData);
+
+  res.json({
+    success: true,
+    request,
+    message: `${value} AZN balans artırma sorğusu yaradıldı. Admin təsdiqləyəndə balansınıza düşəcək.`
+  });
+});
+
+// Abunə haqqını balansdan ödə
+app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
+  const { teacherId } = req.body;
+  const months = Math.min(12, Math.max(1, Number(req.body.months) || 1));
+
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  const fee = Number(teacher.subscriptionFee) || 25;
+  const gross = round2(fee * months);
+  const balance = round2(Number(teacher.walletBalance) || 0);
+
+  if (balance < gross) {
+    return res.status(400).json({
+      success: false,
+      code: 'INSUFFICIENT_BALANCE',
+      message: `Balansınız kifayət etmir. Lazım: ${gross} AZN, balans: ${balance} AZN. Əvvəlcə balansı artırın.`
+    });
+  }
+
+  const monthKey = new Date().toISOString().slice(0, 7);
+  teacher.walletBalance = round2(balance - gross);
+  teacher.lastChargeMonth = monthKey;
+  addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
+
+  const anchorTs = Math.max(
+    new Date(teacher.subscriptionPaidUntil || 0).getTime(),
+    new Date(teacher.billingStartAt || 0).getTime(),
+    new Date(teacher.trialExpiresAt || 0).getTime(),
+    Date.now()
+  );
+  teacher.subscriptionPaidUntil = new Date(anchorTs + months * 30 * 86400000).toISOString();
+
+  db.saveDb(dbData);
+  res.json({ success: true, walletBalance: teacher.walletBalance, subscriptionPaidUntil: teacher.subscriptionPaidUntil });
+});
+
 // Müəllim balansdan pul çıxarmaq istəyəndə sorğu
 app.post('/api/teacher/wallet/withdraw', (req, res) => {
   const { teacherId } = req.body;
@@ -4984,7 +5046,7 @@ app.get('/api/admin/finance', (req, res) => {
   };
 
   const payments = (dbData.paymentRequests || [])
-    .filter(r => r.status === 'paid' && r.type !== 'withdraw' && inRange(r.paidAt || r.createdAt))
+    .filter(r => r.status === 'paid' && r.type !== 'withdraw' && r.type !== 'topup' && inRange(r.paidAt || r.createdAt))
     .map(r => ({
       id: r.id,
       date: String(r.paidAt || r.createdAt).slice(0, 10),
@@ -5139,7 +5201,10 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
   const teacher = (dbData.teachers || []).find(t => t.id === request.teacherId);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
 
-  if (request.type === 'withdraw') {
+  if (request.type === 'topup') {
+    teacher.walletBalance = round2((teacher.walletBalance || 0) + paid);
+    addLedger(dbData, teacher.id, paid, 'topup', 'Balans artırma');
+  } else if (request.type === 'withdraw') {
     teacher.walletBalance = round2((teacher.walletBalance || 0) - paid);
 
     if (!dbData.payouts) dbData.payouts = [];

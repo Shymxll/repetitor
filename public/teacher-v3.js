@@ -1371,15 +1371,16 @@
                   : (activeTeacher.trialExpiresAt ? 'Sınaq: ' + new Date(activeTeacher.trialExpiresAt).toLocaleDateString('az-AZ') : '—')}
               </span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <select id="tpMonths" onchange="refreshTeacherWallet()" class="px-2 py-2 rounded-xl border border-slate-200 font-bold">
                 <option value="1">1 ay</option>
                 <option value="3">3 ay</option>
                 <option value="6">6 ay</option>
                 <option value="12">12 ay</option>
               </select>
-              <button onclick="payMonthlyFee()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
-              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">Pul tələb et</button>
+              <button onclick="paySubscriptionFromBalance()" class="flex-1 min-w-[120px] py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
+              <button onclick="topUpBalance()" class="flex-1 min-w-[120px] py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">+ Balansı artır</button>
+              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 min-w-[120px] py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold">Pul tələb et</button>
             </div>
             <div id="tpWalletMeta" class="text-[10px] text-slate-500"></div>
             <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
@@ -1894,8 +1895,8 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            ${card('Bu ay ödənilən', f.monthIncome + ' AZN', 'text-emerald-700')}
-            ${card('Bu ay xərc', f.monthExpense + ' AZN', 'text-rose-600')}
+            ${card('Bu ay balansa gələn', f.monthIncome + ' AZN', 'text-emerald-700')}
+            ${card('Bu ay çıxan', f.monthExpense + ' AZN', 'text-rose-600')}
             ${card('Qabaqcadan ödəniş', f.advanceAmount + ' AZN', 'text-indigo-700')}
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}
@@ -2854,6 +2855,60 @@
   }
 
   window.checkTeacherSubscription = checkTeacherSubscription;
+
+  async function paySubscriptionFromBalance() {
+    if (!activeTeacher) return;
+    const months = Number($('tpMonths') ? $('tpMonths').value : 1) || 1;
+
+    try {
+      const res = await fetch('/api/teacher/wallet/pay-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teacherId: activeTeacher.id, months })
+      });
+      const data = await res.json();
+
+      if (!data.success) {
+        if (data.code === 'INSUFFICIENT_BALANCE') {
+          if (confirm(data.message + '\n\nBalansı artırmaq istəyirsiniz?')) topUpBalance();
+          return;
+        }
+        return alert(data.message || 'Ödəniş alınmadı');
+      }
+
+      alert('✅ Abunə ödənişi balansdan çıxıldı.');
+      refreshTeacherWallet();
+    } catch (e) {
+      alert('Xəta: ' + e.message);
+    }
+  }
+
+  async function topUpBalance() {
+    if (!activeTeacher) return;
+    const value = prompt('Balansa əlavə etmək istədiyiniz məbləğ (AZN):');
+    if (value === null) return;
+
+    const amount = Number(value);
+    if (!(amount > 0)) return alert('Məbləği düzgün daxil edin.');
+
+    try {
+      const res = await fetch('/api/teacher/wallet/topup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teacherId: activeTeacher.id, amount })
+      });
+      const data = await res.json();
+      if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
+
+      alert(data.message || 'Balans artırma sorğusu yaradıldı.');
+      refreshTeacherWallet();
+    } catch (e) {
+      alert('Xəta: ' + e.message);
+    }
+  }
+
+  window.paySubscriptionFromBalance = paySubscriptionFromBalance;
+  window.topUpBalance = topUpBalance;
 
   function payMonthlyFee() {
     if (!activeTeacher) return;
