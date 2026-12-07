@@ -2680,7 +2680,10 @@
 
         if (data.daysLeft !== null && data.daysLeft <= (Number(data.warningDays) || 7) && !sessionStorage.getItem('subWarned')) {
           sessionStorage.setItem('subWarned', '1');
-          setTimeout(() => alert(`⚠️ Abunə müddətiniz ${data.daysLeft} gün sonra bitir. Vaxtında ödəyin.`), 800);
+          const msg = data.daysLeft > 0
+            ? `⚠️ Abunə müddətiniz ${data.daysLeft} gün sonra bitir. Vaxtında ödəyin.`
+            : `⚠️ Abunə müddəti bitib. ${Number(data.warningDays) || 7} günlük güzəşt müddətindədir — gecikmədən ödəyin.`;
+          setTimeout(() => alert(msg), 800);
         }
       }
     } catch (e) {

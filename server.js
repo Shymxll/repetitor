@@ -4725,12 +4725,15 @@ app.get('/api/teacher/wallet', (req, res) => {
   const trialTs = teacher.trialExpiresAt ? new Date(teacher.trialExpiresAt).getTime() : 0;
   const paidTs = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil).getTime() : 0;
   const activeUntil = Math.max(trialTs || 0, paidTs || 0);
+  const warningDays = Number((db.getSettings() || {}).subscriptionWarningDays) || 7;
 
   const isFreeTeacher = fee <= 0 || teacher.status === 'free' || teacher.freeAccess === true;
-  const expired = isFreeTeacher ? false : (activeUntil > 0 ? now > activeUntil : false);
+
+  // Müddət bitəndən sonra "xəbərdarlıq günləri" qədər blok olmur
+  const graceEnd = activeUntil > 0 ? activeUntil + warningDays * 86400000 : 0;
+  const expired = isFreeTeacher ? false : (activeUntil > 0 ? now > graceEnd : false);
   const daysLeft = isFreeTeacher || activeUntil <= 0 ? null : Math.ceil((activeUntil - now) / 86400000);
   const debt = isFreeTeacher ? 0 : (balance < 0 ? Math.abs(balance) : due);
-  const warningDays = Number((db.getSettings() || {}).subscriptionWarningDays) || 7;
 
   res.json({
     success: true,
