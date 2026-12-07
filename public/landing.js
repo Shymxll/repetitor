@@ -66,12 +66,13 @@
       }
 
       box.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3';
+      box.innerHTML = '';
 
-      const TILE_COUNT = 10;
+      const TILE_COUNT = Math.min(pool.length, 10);
       const tiles = [];
 
       for (let i = 0; i < TILE_COUNT; i++) {
-        const g = pool[i % pool.length];
+        const g = pool[i];
         const wrap = document.createElement('div');
         wrap.className = 'transition-all duration-500';
         wrap.innerHTML = tileHtml(g);
@@ -81,26 +82,26 @@
         box.appendChild(wrap);
       }
 
-      // Hər 5 saniyədə təsadüfi bir kartı yumşaq şəkildə dəyiş
+      // Yalnız göstərilməyən qruplar qalıbsa, 5 saniyədə birini dəyiş
       let nextIndex = TILE_COUNT;
 
-      setInterval(() => {
-        if (pool.length < 2) return;
+      if (pool.length > TILE_COUNT) {
+        setInterval(() => {
+          const idx = Math.floor(Math.random() * tiles.length);
+          const wrap = tiles[idx];
+          const g = pool[nextIndex++ % pool.length];
 
-        const idx = Math.floor(Math.random() * tiles.length);
-        const wrap = tiles[idx];
-        const g = pool[nextIndex++ % pool.length];
+          wrap.style.opacity = '0';
+          wrap.style.transform = 'scale(0.96)';
 
-        wrap.style.opacity = '0';
-        wrap.style.transform = 'scale(0.96)';
-
-        setTimeout(() => {
-          wrap.innerHTML = tileHtml(g);
-          wrap.onclick = () => window.location.href = `/search?subject=${encodeURIComponent(g.subject || '')}`;
-          wrap.style.opacity = '1';
-          wrap.style.transform = 'scale(1)';
-        }, 500);
-      }, 5000);
+          setTimeout(() => {
+            wrap.innerHTML = tileHtml(g);
+            wrap.onclick = () => window.location.href = `/search?subject=${encodeURIComponent(g.subject || '')}`;
+            wrap.style.opacity = '1';
+            wrap.style.transform = 'scale(1)';
+          }, 500);
+        }, 5000);
+      }
     } catch (e) {
       box.innerHTML = `<p class="text-xs text-slate-400">Qruplar yüklənmədi.</p>`;
     }
