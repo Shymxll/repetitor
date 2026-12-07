@@ -2648,10 +2648,11 @@
 
       if (meta) {
         const reg = data.registeredAt ? new Date(data.registeredAt).toLocaleDateString('az-AZ') : '—';
+        const billStart = data.billingStartAt ? new Date(data.billingStartAt).toLocaleDateString('az-AZ') : null;
         const until = data.subscriptionPaidUntil
           ? 'Ödənilib: ' + new Date(data.subscriptionPaidUntil).toLocaleDateString('az-AZ')
           : (data.trialExpiresAt ? 'Sınaq: ' + new Date(data.trialExpiresAt).toLocaleDateString('az-AZ') : '—');
-        meta.innerHTML = `📅 Qeydiyyat: <b>${reg}</b> · ${until}${data.daysLeft !== null ? ` · Qalıb: <b>${data.daysLeft} gün</b>` : ''}`;
+        meta.innerHTML = `📅 Qeydiyyat: <b>${reg}</b>${billStart ? ` · Abunə başlanğıcı: <b>${billStart}</b>` : ''} · ${until}${data.daysLeft !== null ? ` · Qalıb: <b>${data.daysLeft} gün</b>` : ''}`;
       }
 
       if (withdrawBtn) {
@@ -2676,6 +2677,11 @@
         window.teacherExpired = false;
         const banner = $('teacherExpiredBanner');
         if (banner) banner.remove();
+
+        if (data.daysLeft !== null && data.daysLeft <= 7 && !sessionStorage.getItem('subWarned')) {
+          sessionStorage.setItem('subWarned', '1');
+          setTimeout(() => alert(`⚠️ Abunə müddətiniz ${data.daysLeft} gün sonra bitir. Vaxtında ödəyin.`), 800);
+        }
       }
     } catch (e) {
       line.innerText = 'Balans yüklənmədi.';

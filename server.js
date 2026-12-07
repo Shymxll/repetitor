@@ -1172,6 +1172,19 @@ app.post('/api/students', (req, res) => {
     createdAt: new Date().toISOString()
   };
 
+  // İlk şagird qeydiyyatı — abunə haqqı bu gündən hesablanır
+  try {
+    const all = db.getDb();
+    const teacher = (all.teachers || []).find(t => t.id === teacherId);
+    const hasAnyStudent = (all.students || []).some(s => s.teacherId === teacherId);
+
+    if (teacher && !hasAnyStudent) {
+      teacher.billingStartAt = newStudent.createdAt;
+      teacher.chargeDay = new Date(newStudent.createdAt).getDate();
+      db.saveDb(all);
+    }
+  } catch (e) { /* sus */ }
+
   db.addStudent(newStudent);
   res.json({ success: true, student: newStudent });
 });
@@ -4246,6 +4259,13 @@ app.post('/api/teacher/reset-year', (req, res) => {
   dbData.expenses = (dbData.expenses || []).filter(e => e.teacherId !== teacher.id);
   dbData.leads = (dbData.leads || []).filter(l => l.teacherId !== teacher.id);
 
+  // Yeni tədris ili: abunə dövrü sıfırlanır, ilk şagirdlə yenidən başlayır
+  teacher.billingStartAt = null;
+  teacher.subscriptionPaidUntil = null;
+  teacher.lastChargeMonth = null;
+  teacher.chargeDay = null;
+  teacher.billingPaused = true;
+
   db.saveDb(dbData);
   res.json({ success: true, report });
 });
@@ -4638,7 +4658,8 @@ function chargeMonthlyFees() {
 
     (dbData.teachers || []).forEach(t => {
       const trialEnd = t.trialExpiresAt ? new Date(t.trialExpiresAt) : null;
-      if (!trialEnd || now < trialEnd) return;
+      const billingStart = t.billingStartAt ? new Date(t.billingStartAt) : trialEnd;
+      if (!billingStart || now < billingStart) return;
       if (t.lastChargeMonth === monthKey) return;
 
       // Aktiv qrupu və ya şagirdi olmayan müəllimdən aylıq haqq tutulmur
@@ -4656,7 +4677,7 @@ function chargeMonthlyFees() {
         changed = true;
       }
 
-      const chargeDay = Number(t.chargeDay) || trialEnd.getDate();
+      const chargeDay = Number(t.chargeDay) || billingStart.getDate();
       if (now.getDate() < chargeDay) return;
 
       const fee = Number(t.subscriptionFee) || 25;
@@ -4706,6 +4727,7 @@ app.get('/api/teacher/wallet', (req, res) => {
     monthlyFee: fee,
     months: monthCount,
     registeredAt: teacher.createdAt || null,
+    billingStartAt: teacher.billingStartAt || null,
     trialExpiresAt: teacher.trialExpiresAt || null,
     subscriptionPaidUntil: teacher.subscriptionPaidUntil || null,
     expired,
@@ -4855,10 +4877,14 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
   } else {
     teacher.walletBalance = round2((teacher.walletBalance || 0) + paid);
 
-    // Ödəniş təsdiqlənəndə abunə müddətini uzat
-    const baseTs = Math.max(Date.now(), new Date(teacher.subscriptionPaidUntil || 0).getTime());
+    // Ödəniş təsdiqlənəndə abunə müddətini uzat (gecikmə halında da dövr başlanğıcından)
+    const anchorTs = Math.max(
+      new Date(teacher.subscriptionPaidUntil || 0).getTime(),
+      new Date(teacher.billingStartAt || 0).getTime(),
+      new Date(teacher.trialExpiresAt || 0).getTime()
+    );
     const addMonths = Math.max(1, Number(request.months) || 1);
-    teacher.subscriptionPaidUntil = new Date(baseTs + addMonths * 30 * 86400000).toISOString();
+    teacher.subscriptionPaidUntil = new Date(anchorTs + addMonths * 30 * 86400000).toISOString();
 
     addLedger(dbData, teacher.id, paid, 'payment', `${request.months} aylıq ödəniş`);
     cascadeCommission(dbData, teacher.id, paid);
