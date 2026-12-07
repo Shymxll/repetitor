@@ -4971,6 +4971,14 @@ app.post('/api/admin/platform-expenses', (req, res) => {
   res.json({ success: true, expense });
 });
 
+app.delete('/api/admin/platform-expenses/:id', (req, res) => {
+  const dbData = db.getDb();
+  const before = (dbData.platformExpenses || []).length;
+  dbData.platformExpenses = (dbData.platformExpenses || []).filter(e => e.id !== req.params.id);
+  db.saveDb(dbData);
+  res.json({ success: true, removed: before - dbData.platformExpenses.length });
+});
+
 // Admin: ödəniş sorğuları
 app.get('/api/admin/payment-requests', (req, res) => {
   const dbData = db.getDb();
