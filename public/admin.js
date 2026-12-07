@@ -203,7 +203,11 @@ async function loadAdminData() {
         } else if (billing.state === 'debt') {
           subBadge = `<span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 mt-0.5 w-fit">⚠️ Borc: ${money(billing.debt)} AZN</span>`;
         } else if (billing.state === 'credit') {
-          subBadge = `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Artıq ödəniş: ${money(billing.balance)} AZN</span>`;
+          const until = billing.subscriptionPaidUntil ? new Date(billing.subscriptionPaidUntil).toLocaleDateString('az-AZ') : null;
+          subBadge = `
+            ${until ? `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Ödənilib: ${until}</span>` : ''}
+            <span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>
+          `;
         } else if (billing.state === 'paid') {
           const until = billing.activeUntil ? new Date(billing.activeUntil).toLocaleDateString('az-AZ') : '—';
           subBadge = `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Ödənilib: ${until}</span>`;
