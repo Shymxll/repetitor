@@ -208,7 +208,10 @@ async function loadAdminData() {
             ${billing.balance > 0.01 ? `<span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>` : ''}
           `;
         } else if (billing.state === 'credit') {
-          subBadge = `<span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>`;
+          subBadge = `
+            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Borc yoxdur</span>
+            <span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>
+          `;
         } else if (billing.state === 'paid') {
           subBadge = `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit" title="${billing.activeUntil ? new Date(billing.activeUntil).toLocaleDateString('az-AZ') : ''}">✅ Borc yoxdur</span>`;
         } else if (billing.state === 'trial' && billing.daysLeft > 0) {
