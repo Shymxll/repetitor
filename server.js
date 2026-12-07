@@ -4613,12 +4613,12 @@ app.get('/api/admin/business-card', (req, res) => {
   res.json({
     success: true,
     card: {
-      holder: card.holder || 'RepetitorAI',
-      bank: card.bank || '',
-      number: card.number || '',
-      expiry: card.expiry || '',
+      holder: card.holder || 'RepetitorAI (TEST)',
+      bank: card.bank || 'Virtual Bank',
+      number: card.number || '0000 0000 0000 0000',
+      expiry: card.expiry || '12/30',
       currency: card.currency || 'AZN',
-      note: card.note || ''
+      note: card.note || 'Müvəqqəti test kartı — Epoint bağlananda real biznes kartı ilə əvəz olunacaq.'
     },
     totals: { inflow, outflow, balance, topups: sum(topups), subscriptions: sum(epointSubs), payouts: sum(payouts), expenses: sum(expenses) }
   });
