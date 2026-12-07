@@ -859,7 +859,7 @@ async function loadAdminPaymentRequests() {
     box.innerHTML = requests.map(r => `
       <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
         <div class="min-w-0">
-          <div class="font-bold text-slate-700 truncate">${r.teacherName} — ${r.months} ay</div>
+          <div class="font-bold text-slate-700 truncate">${r.teacherName} — ${r.type === 'withdraw' ? 'Balans çıxarışı' : r.type === 'topup' ? 'Balans artırma' : r.type === 'debt' ? 'Borc ödənişi' : `${r.months} ay abunə`}</div>
           <div class="text-[10px] text-slate-400">${new Date(r.createdAt).toLocaleString('az-AZ')} · ödəniş: ${r.due} AZN</div>
         </div>
         <button onclick="confirmPaymentRequest('${r.id}', ${r.due})" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Təsdiqlə</button>
