@@ -4559,7 +4559,7 @@ app.get('/api/admin/teachers-billing', (req, res) => {
     let debt = 0;
     if (hasStudents) {
       if (balance < 0) debt = Math.abs(balance);
-      else if (!activeNow) debt = round2(Math.max(0, fee - balance));
+      else if (!activeNow) debt = fee;
     }
 
     const paidNow = paidTs > now;
@@ -4882,7 +4882,7 @@ app.get('/api/teacher/wallet', (req, res) => {
   let debt = 0;
   if (hasStudents && !isFreeTeacher) {
     if (balance < 0) debt = Math.abs(balance);
-    else if (!activeNow) debt = round2(Math.max(0, gross - balance));
+    else if (!activeNow) debt = gross;
   }
 
   res.json({

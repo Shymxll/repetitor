@@ -203,7 +203,10 @@ async function loadAdminData() {
         if (billing.state === 'no_students') {
           subBadge = `<span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5 w-fit">⏸ Şagirdsiz — abunə dayanıb</span>`;
         } else if (billing.state === 'debt') {
-          subBadge = `<span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 mt-0.5 w-fit">⚠️ Borcludur (${money(billing.debt)} AZN)</span>`;
+          subBadge = `
+            <span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 mt-0.5 w-fit">⚠️ Borcludur: ${money(billing.debt)} AZN</span>
+            ${billing.balance > 0.01 ? `<span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>` : ''}
+          `;
         } else if (billing.state === 'credit') {
           subBadge = `<span class="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 mt-0.5 w-fit">💰 Kassa: ${money(billing.balance)} AZN</span>`;
         } else if (billing.state === 'paid') {
