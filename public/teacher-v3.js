@@ -1360,8 +1360,10 @@
                 <option value="6">6 ay</option>
                 <option value="12">12 ay</option>
               </select>
-              <button id="tpWalletActionBtn" onclick="handleWalletAction()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">Ödəniş tələb et</button>
+              <button onclick="payMonthlyFee()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">💳 Aylığını ödə</button>
+              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">Pul tələb et</button>
             </div>
+            <div id="tpWalletMeta" class="text-[10px] text-slate-500"></div>
             <div id="tpWalletLine" class="text-[11px] text-slate-600 bg-white/70 rounded-xl px-2 py-1.5">Balans yüklənir...</div>
             <p class="text-[10px] text-slate-400">Aylıq haqq yalnız aktiv qrupu/şagirdi olan müəllimlərdən hesablanır.</p>
             <button onclick="openYearReset()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">🧨 İli sıfırla (kod: 8989)</button>
@@ -2640,45 +2642,97 @@
       if (!data.success) { line.innerText = 'Balans yüklənmədi.'; return; }
 
       const balance = Number(data.balance) || 0;
-      const btn = $('tpWalletActionBtn');
+      const debt = Math.max(0, Number(data.debt) || 0);
+      const meta = $('tpWalletMeta');
+      const withdrawBtn = $('tpWithdrawBtn');
 
-      if (balance < -0.01) {
-        if (btn) {
-          btn.dataset.action = 'pay';
-          btn.innerText = '💳 Ödəniş et';
-          btn.className = 'flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold';
-        }
-        line.innerHTML = `<b class="text-rose-700">Borciniz: ${Math.abs(balance).toFixed(2)} AZN</b> — ödəniş etmək üçün düyməni basın`;
-        return;
+      if (meta) {
+        const reg = data.registeredAt ? new Date(data.registeredAt).toLocaleDateString('az-AZ') : '—';
+        const until = data.subscriptionPaidUntil
+          ? 'Ödənilib: ' + new Date(data.subscriptionPaidUntil).toLocaleDateString('az-AZ')
+          : (data.trialExpiresAt ? 'Sınaq: ' + new Date(data.trialExpiresAt).toLocaleDateString('az-AZ') : '—');
+        meta.innerHTML = `📅 Qeydiyyat: <b>${reg}</b> · ${until}${data.daysLeft !== null ? ` · Qalıb: <b>${data.daysLeft} gün</b>` : ''}`;
       }
 
-      if (btn) {
-        btn.dataset.action = 'request';
-        btn.innerText = 'Ödəniş tələb et';
-        btn.className = 'flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold';
+      if (withdrawBtn) {
+        const canWithdraw = balance > 0.01;
+        withdrawBtn.disabled = !canWithdraw;
+        withdrawBtn.className = canWithdraw
+          ? 'flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold'
+          : 'flex-1 py-2 bg-slate-200 text-slate-400 rounded-xl font-bold cursor-not-allowed';
       }
 
-      if (data.overpay > 0) {
-        line.innerHTML = `<b>${months} ay</b> üçün ödəniş: ${data.gross} AZN · komissiya: ${data.credit} AZN → <b class="text-emerald-700">sistem sizə ${data.overpay} AZN ödəyəcək</b>`;
-      } else if (data.due > 0) {
-        line.innerHTML = `<b>${months} ay</b>: ${data.gross} AZN − komissiya ${data.credit} AZN → <b class="text-indigo-700">ödə: ${data.due} AZN</b>`;
+      if (data.expired || debt > 0.01 || balance < -0.01) {
+        line.innerHTML = `<b class="text-rose-700">${data.expired ? 'Müddət bitib. ' : ''}Borciniz: ${debt.toFixed(2)} AZN</b> — “Aylığını ödə” düyməsi ilə bağlayın`;
+      } else if (balance > 0.01) {
+        line.innerHTML = `Balans: <b class="text-emerald-700">${balance.toFixed(2)} AZN</b> (artıq ödəniş / komissiya)`;
       } else {
-        line.innerHTML = `Ödəniş tələb olunmur. Balans: <b>${data.balance} AZN</b>`;
+        line.innerHTML = `Balans: <b>${balance.toFixed(2)} AZN</b>`;
+      }
+
+      if (data.expired) {
+        showTeacherExpiredBanner(debt);
+      } else {
+        window.teacherExpired = false;
+        const banner = $('teacherExpiredBanner');
+        if (banner) banner.remove();
       }
     } catch (e) {
       line.innerText = 'Balans yüklənmədi.';
     }
   }
 
-  async function requestTeacherPayment() {
+  function showTeacherExpiredBanner(debt) {
+    window.teacherExpired = true;
+
+    if (!$('teacherExpiredBanner')) {
+      const bar = document.createElement('div');
+      bar.id = 'teacherExpiredBanner';
+      bar.className = 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-[60] p-3 rounded-2xl bg-rose-600 text-white shadow-xl text-xs font-bold';
+      bar.innerHTML = `⚠️ Abunə müddətiniz bitib. Borc: ${debt.toFixed(2)} AZN. <button onclick="openTeacherProfile()" class="underline ml-1">Aylığı ödə →</button>`;
+      document.body.appendChild(bar);
+    }
+
+    if (!window.teacherExpiredGuard) {
+      window.teacherExpiredGuard = true;
+
+      document.addEventListener('click', (e) => {
+        if (!window.teacherExpired) return;
+
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.closest('#tv3ProfileModal') || btn.id === 'teacherExpiredBanner') return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        alert('⚠️ Abunə müddətiniz bitib. Davam etmək üçün aylıq ödənişi edin.');
+        openTeacherProfile();
+      }, true);
+    }
+  }
+
+  function payMonthlyFee() {
+    if (!activeTeacher) return;
+    requestTeacherPayment();
+  }
+
+  function withdrawBalance() {
+    if (!activeTeacher) return;
+    requestTeacherPayment(true);
+  }
+
+  window.payMonthlyFee = payMonthlyFee;
+  window.withdrawBalance = withdrawBalance;
+
+  async function requestTeacherPayment(isWithdraw = false) {
     if (!activeTeacher) return;
     const months = Number($('tpMonths') ? $('tpMonths').value : 1) || 1;
 
     try {
-      const res = await fetch('/api/teacher/payment-request', {
+      const res = await fetch(isWithdraw ? '/api/teacher/wallet/withdraw' : '/api/teacher/payment-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teacherId: activeTeacher.id, months })
+        body: JSON.stringify(isWithdraw ? { teacherId: activeTeacher.id } : { teacherId: activeTeacher.id, months })
       });
       const data = await res.json();
       if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
