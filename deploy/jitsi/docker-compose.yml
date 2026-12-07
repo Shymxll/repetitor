@@ -1,4 +1,4 @@
-services:
+﻿services:
     # Frontend
     web:
         image: ${JITSI_IMAGE_REPO:-ghcr.io/jitsi}/web:${JITSI_IMAGE_VERSION:-unstable}
@@ -11,11 +11,11 @@ services:
             - '${HTTP_PORT}:8000'
             - '${HTTPS_PORT}:8443'
         volumes:
-            - ${CONFIG}/web:/config:Z
-            - ${CONFIG}/storage/web:/storage:Z
-            - ${CONFIG}/web/custom-ca:/usr/local/share/ca-certificates:ro,z
-            - ${CONFIG}/storage/transcripts:/usr/share/jitsi-meet/transcripts:ro,z
-            - ${CONFIG}/tmp/web-load-test:/usr/share/jitsi-meet/load-test:Z
+            - jitsi_web_config:/config:Z
+            - jitsi_web_storage:/storage:Z
+            - jitsi_web_ca:/usr/local/share/ca-certificates:ro,z
+            - jitsi_transcripts:/usr/share/jitsi-meet/transcripts:ro,z
+            - jitsi_web_loadtest:/usr/share/jitsi-meet/load-test:Z
         labels:
             service: "jitsi-web"
         environment:
@@ -229,10 +229,10 @@ services:
         labels:
             service: "jitsi-prosody"
         volumes:
-            - ${CONFIG}/prosody/config:/config:Z
-            - ${CONFIG}/prosody/prosody-plugins-custom:/prosody-plugins-custom:Z
-            - ${CONFIG}/storage/prosody:/var/lib/prosody:Z
-            - ${CONFIG}/prosody/custom-ca:/usr/local/share/ca-certificates:ro,z
+            - jitsi_prosody_config:/config:Z
+            - jitsi_prosody_plugins:/prosody-plugins-custom:Z
+            - jitsi_prosody_data:/var/lib/prosody:Z
+            - jitsi_prosody_ca:/usr/local/share/ca-certificates:ro,z
         environment:
             - AUTH_TYPE
             - DISABLE_POLLS
@@ -388,8 +388,8 @@ services:
         ports:
             - '127.0.0.1:${JICOFO_REST_PORT:-8888}:8888'
         volumes:
-            - ${CONFIG}/jicofo:/config:Z
-            - ${CONFIG}/jicofo/custom-ca:/usr/local/share/ca-certificates:ro,z
+            - jitsi_jicofo_config:/config:Z
+            - jitsi_jicofo_ca:/usr/local/share/ca-certificates:ro,z
         labels:
             service: "jitsi-jicofo"
         environment:
@@ -495,8 +495,8 @@ services:
             - '${JVB_PORT:-10000}:${JVB_PORT:-10000}/udp'
             - '127.0.0.1:${JVB_COLIBRI_PORT:-8080}:8080'
         volumes:
-            - ${CONFIG}/jvb:/config:Z
-            - ${CONFIG}/jvb/custom-ca:/usr/local/share/ca-certificates:ro,z
+            - jitsi_jvb_config:/config:Z
+            - jitsi_jvb_ca:/usr/local/share/ca-certificates:ro,z
         labels:
             service: "jitsi-jvb"
         environment:
@@ -557,3 +557,19 @@ services:
 # Custom network so all services can communicate using a FQDN
 networks:
     meet.jitsi:
+
+volumes:
+  jitsi_web_config:
+  jitsi_web_storage:
+  jitsi_web_ca:
+  jitsi_transcripts:
+  jitsi_web_loadtest:
+  jitsi_prosody_config:
+  jitsi_prosody_plugins:
+  jitsi_prosody_data:
+  jitsi_prosody_ca:
+  jitsi_jicofo_config:
+  jitsi_jicofo_ca:
+  jitsi_jvb_config:
+  jitsi_jvb_ca:
+
