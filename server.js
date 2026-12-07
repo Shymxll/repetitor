@@ -3839,7 +3839,7 @@ app.get('/api/teacher/finance', (req, res) => {
       advanceAmount,
       dueSoonCount,
       studentCount: students.length,
-      networkIncome: sum(commissions),
+      networkIncome: round2(sum(commissions)),
       networkOps: commissions
         .map(c => ({
           date: c.createdAt || c.date,

@@ -1846,15 +1846,15 @@
     if (!activeTeacher) return;
 
     ensureModal('tv3FinanceModal', `
-      <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+      <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
           <div>
             <h3 class="text-sm font-bold text-slate-900">📊 Maliyyə</h3>
             <p class="text-[11px] text-slate-500">Kassa, ödənişlər və xərclər</p>
           </div>
           <button onclick="closeTeacherFinance()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Bağla</button>
         </div>
-        <div id="finBody" class="p-4 text-xs text-slate-500">Yüklənir...</div>
+        <div id="finBody" class="p-4 text-xs text-slate-500 overflow-y-auto">Yüklənir...</div>
       </div>
     `);
 
@@ -1880,7 +1880,7 @@
             <div class="text-[10px] text-slate-400">${esc(String(op.date || '').slice(0, 10))}</div>
           </div>
           <span class="text-[11px] font-extrabold ${op.type === 'income' ? 'text-emerald-700' : 'text-rose-600'} whitespace-nowrap">
-            ${op.type === 'income' ? '+' : '−'}${op.amount} AZN
+            ${op.type === 'income' ? '+' : '−'}${Number(op.amount || 0).toFixed(2)} AZN
           </span>
         </div>
       `).join('') || '<p class="text-slate-400">Əməliyyat yoxdur.</p>';
@@ -1900,7 +1900,7 @@
             ${card('Ümumi borc', f.totalDebt + ' AZN', 'text-rose-700')}
             ${card('1 dərs qalan', f.dueSoonCount + ' şagird', 'text-amber-700')}
             ${card('Şagird sayı', f.studentCount, 'text-slate-800')}
-            ${card('Şəbəkədən gəlir', (Number(f.networkIncome) || 0) + ' AZN', 'text-emerald-700')}
+            ${card('Şəbəkədən gəlir', (Number(f.networkIncome) || 0).toFixed(2) + ' AZN', 'text-emerald-700')}
           </div>
 
           <div>
@@ -1913,7 +1913,7 @@
                       <div class="text-[11px] font-semibold text-slate-700 truncate">${esc(op.note)}</div>
                       <div class="text-[10px] text-slate-400">${esc(String(op.date || '').slice(0, 10))}</div>
                     </div>
-                    <span class="text-[11px] font-extrabold text-emerald-700 whitespace-nowrap">+${op.amount} AZN</span>
+                    <span class="text-[11px] font-extrabold text-emerald-700 whitespace-nowrap">+${Number(op.amount || 0).toFixed(2)} AZN</span>
                   </div>`).join('')
                 : '<p class="text-slate-400">Hələ komissiya gəlməyib.</p>'}
             </div>
