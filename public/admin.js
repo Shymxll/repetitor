@@ -96,6 +96,7 @@ function showAdminDashboard() {
       if (tick % 2 === 0) {
         loadAdminNetwork();
         loadAdminFinance();
+      loadBusinessCard();
 
         try {
           const res = await fetch('/api/teachers');
@@ -166,6 +167,7 @@ async function loadAdminData() {
       loadAdminBackups();
       loadSubAdmins();
       loadAdminFinance();
+      loadBusinessCard();
     }
 
     // 2. Müəllimləri gətir
@@ -1224,6 +1226,63 @@ async function loadAdminBackups() {
     `).join('');
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function loadBusinessCard() {
+  try {
+    const res = await fetch('/api/admin/business-card');
+    const data = await res.json();
+    if (!data.success) return;
+
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    set('bcHolder', data.card.holder);
+    set('bcBank', data.card.bank);
+    set('bcNumber', data.card.number);
+    set('bcExpiry', data.card.expiry);
+    set('bcNote', data.card.note);
+
+    const box = document.getElementById('bcTotals');
+    if (box) {
+      const money = (v) => Number(v || 0).toFixed(2);
+      const card = (label, value, cls) => `
+        <div class="p-3 rounded-2xl border ${cls}">
+          <div class="text-[10px] font-bold opacity-70">${label}</div>
+          <div class="text-sm font-extrabold">${money(value)} AZN</div>
+        </div>`;
+      box.innerHTML =
+        card('Daxil olan', data.totals.inflow, 'bg-emerald-50 border-emerald-200 text-emerald-800') +
+        card('Xərc', data.totals.expenses, 'bg-rose-50 border-rose-200 text-rose-800') +
+        card('Kart balansı', data.totals.balance, 'bg-indigo-50 border-indigo-200 text-indigo-800') +
+        card('Top-up', data.totals.topups, 'bg-sky-50 border-sky-200 text-sky-800');
+    }
+  } catch (e) {
+    console.warn('Virtual kart yüklənmədi:', e.message);
+  }
+}
+
+async function saveBusinessCard() {
+  const payload = {
+    holder: document.getElementById('bcHolder')?.value || '',
+    bank: document.getElementById('bcBank')?.value || '',
+    number: document.getElementById('bcNumber')?.value || '',
+    expiry: document.getElementById('bcExpiry')?.value || '',
+    note: document.getElementById('bcNote')?.value || '',
+    currency: 'AZN'
+  };
+
+  try {
+    const res = await fetch('/api/admin/business-card', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanılmadı');
+    alert('Virtual kart məlumatları yadda saxlanıldı.');
+    loadBusinessCard();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
   }
 }
 

@@ -4590,6 +4590,56 @@ app.get('/api/admin/teachers-billing', (req, res) => {
   res.json({ success: true, warningDays, teachers });
 });
 
+// -------------------------------------------------------------
+// VİRTUAL BİZNES KARTI (dövriyyə / kassa)
+// -------------------------------------------------------------
+app.get('/api/admin/business-card', (req, res) => {
+  const dbData = db.getDb();
+  const settings = db.getSettings() || {};
+  const card = settings.businessCard || {};
+
+  const sum = (arr) => round2(arr.reduce((a, x) => a + (Number(x.amount) || 0), 0));
+
+  const topups = (dbData.walletLedger || []).filter(l => l.type === 'topup');
+  const epointSubs = (dbData.subscriptionTransactions || []).filter(t => (t.status === 'paid' || t.paid === true) && t.type !== 'topup');
+  const payouts = dbData.payouts || [];
+  const expenses = dbData.platformExpenses || [];
+
+  const inflow = round2(sum(topups) + sum(epointSubs));
+  // Müəllim ödənişləri platform xərcləri içindədir — iki dəfə çıxmırıq
+  const outflow = round2(sum(expenses));
+  const balance = round2(inflow - outflow);
+
+  res.json({
+    success: true,
+    card: {
+      holder: card.holder || 'RepetitorAI',
+      bank: card.bank || '',
+      number: card.number || '',
+      expiry: card.expiry || '',
+      currency: card.currency || 'AZN',
+      note: card.note || ''
+    },
+    totals: { inflow, outflow, balance, topups: sum(topups), subscriptions: sum(epointSubs), payouts: sum(payouts), expenses: sum(expenses) }
+  });
+});
+
+app.post('/api/admin/business-card', (req, res) => {
+  const patch = {
+    businessCard: {
+      holder: String(req.body.holder || 'RepetitorAI').slice(0, 100),
+      bank: String(req.body.bank || '').slice(0, 100),
+      number: String(req.body.number || '').slice(0, 40),
+      expiry: String(req.body.expiry || '').slice(0, 10),
+      currency: String(req.body.currency || 'AZN').slice(0, 5),
+      note: String(req.body.note || '').slice(0, 300)
+    }
+  };
+
+  db.updateSettings(patch);
+  res.json({ success: true, card: patch.businessCard });
+});
+
 // Admin: müəllim şəbəkəsi
 app.get('/api/admin/network', (req, res) => {
   const dbData = db.getDb();
