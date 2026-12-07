@@ -9,13 +9,23 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .tab-btn { white-space: nowrap; flex: 0 0 auto; }
+    #teacherTabsNav { -webkit-overflow-scrolling: touch; }
+    #teacherTabsNav > div { scrollbar-width: thin; }
+    header .overflow-x-auto > * { flex: 0 0 auto; }
+    @media (max-width: 640px) {
+      #teacherTabsNav { padding-left: 8px; padding-right: 8px; }
+      #teacherTabsNav .tab-btn { padding: 8px 10px; font-size: 11px; }
+    }
+  </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
 
   <!-- YUXARI BAŞLIQ -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between items-center h-16">
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 py-2 sm:h-16">
         
         <!-- Loqo və Ad -->
         <div class="flex items-center space-x-3">
@@ -32,8 +42,8 @@
         </div>
 
         <!-- Sağ Alətlər: Dil, Gecə/Gündüz, Müəllim Adı və Çıxış -->
-        <div class="flex items-center space-x-2 sm:space-x-3">
-          <select id="langSelect" onchange="changeLanguage(this.value)" class="text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
+        <div class="flex items-center space-x-2 sm:space-x-3 overflow-x-auto max-w-full pb-1 sm:pb-0">
+          <select id="langSelect" onchange="changeLanguage(this.value)" class="flex-shrink-0 text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
             <option value="az">🇦🇿 AZ</option>
             <option value="ru">🇷🇺 RU</option>
             <option value="en">🇬🇧 EN</option>
