@@ -4636,8 +4636,8 @@ function cascadeCommission(dbData, fromTeacherId, baseAmount) {
     const upline = (dbData.teachers || []).find(t => t.id === current.referredBy);
     if (!upline) break;
 
-    // Faiz ödəyən (alt) müəllimin faizidir — upline həmin faizi alır
-    const rate = Number(current.commissionRate) || 0;
+    // Faiz yuxarı (upline) müəllimin faizidir — alt müəllimin ödənişindən tutulur
+    const rate = Number(upline.commissionRate) || 0;
     if (rate <= 0) break;
 
     const commission = round2(base * rate / 100);
@@ -4980,6 +4980,20 @@ app.delete('/api/admin/platform-expenses/:id', (req, res) => {
   res.json({ success: true, removed: before - dbData.platformExpenses.length });
 });
 
+app.post('/api/admin/wallet-adjust', (req, res) => {
+  const { teacherId, amount, note, type } = req.body;
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  const value = round2(Number(amount) || 0);
+  teacher.walletBalance = round2((teacher.walletBalance || 0) + value);
+  addLedger(dbData, teacher.id, value, type || 'adjustment', note || 'Admin düzəlişi');
+  db.saveDb(dbData);
+
+  res.json({ success: true, walletBalance: teacher.walletBalance });
+});
+
 // Admin: ödəniş sorğuları
 app.get('/api/admin/payment-requests', (req, res) => {
   const dbData = db.getDb();
@@ -5012,6 +5026,18 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
 
     addLedger(dbData, teacher.id, -paid, 'payout', 'Balansdan çıxarış');
   } else {
+    const months = Math.max(1, Number(request.months) || 1);
+    const fee = Number(teacher.subscriptionFee) || 25;
+    const gross = round2(fee * months);
+    const monthKey = new Date().toISOString().slice(0, 7);
+
+    // Əgər bu ay üçün aylıq haqq hələ balansdan çıxmayıbsa, çıx
+    if (teacher.lastChargeMonth !== monthKey) {
+      teacher.walletBalance = round2((teacher.walletBalance || 0) - gross);
+      teacher.lastChargeMonth = monthKey;
+      addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə haqqı`);
+    }
+
     teacher.walletBalance = round2((teacher.walletBalance || 0) + paid);
 
     // Ödəniş təsdiqlənəndə abunə müddətini uzat (gecikmə halında da dövr başlanğıcından)
@@ -5020,10 +5046,9 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
       new Date(teacher.billingStartAt || 0).getTime(),
       new Date(teacher.trialExpiresAt || 0).getTime()
     );
-    const addMonths = Math.max(1, Number(request.months) || 1);
-    teacher.subscriptionPaidUntil = new Date(anchorTs + addMonths * 30 * 86400000).toISOString();
+    teacher.subscriptionPaidUntil = new Date(anchorTs + months * 30 * 86400000).toISOString();
 
-    addLedger(dbData, teacher.id, paid, 'payment', `${request.months} aylıq ödəniş`);
+    addLedger(dbData, teacher.id, paid, 'payment', `${months} aylıq ödəniş`);
     cascadeCommission(dbData, teacher.id, paid);
   }
 
