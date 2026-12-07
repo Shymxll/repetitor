@@ -9,11 +9,25 @@ let editingQuestionId = null;
 let currentExtractedImage = null;
 let currentChatTarget = { type: 'group', id: null, name: '' };
 
+function getAuthTokenRole() {
+  try {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return null;
+
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+    return payload.role || null;
+  } catch (e) {
+    return null;
+  }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.lucide) lucide.createIcons();
 
   const saved = sessionStorage.getItem('repetitor_teacher');
-  const savedToken = localStorage.getItem('auth_token');
+  const tokenRole = getAuthTokenRole();
+  const savedToken = tokenRole === 'teacher' || tokenRole === 'admin' ? localStorage.getItem('auth_token') : null;
 
   if (saved && savedToken) {
     try {
@@ -887,9 +901,11 @@ async function publishAssignment() {
       switchTab('tab-groups');
     } else {
       alert(data.message || 'Tapşırıq yaradıla bilmədi.');
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('auth_token');
-        alert('Sessiya bitib. Zəhmət olmasa yenidən daxil olun.');
+        sessionStorage.removeItem('repetitor_teacher');
+        alert('Sessiya bitib və ya icazə yoxdur. Zəhmət olmasa yenidən daxil olun.');
+        setTimeout(() => window.location.reload(), 600);
       }
     }
   } catch (e) {
