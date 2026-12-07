@@ -4915,7 +4915,7 @@ app.post('/api/teacher/wallet/pay-debt', (req, res) => {
   });
 });
 
-// Balansı kartla artırmaq üçün sorğu (Epoint hazır olana qədər admin təsdiqi)
+// Balansı kartla artırmaq (pul biznes kartına köçürülür, virtual kassaya dərhal yazılır)
 app.post('/api/teacher/wallet/topup', (req, res) => {
   const { teacherId, amount } = req.body;
   const dbData = db.getDb();
@@ -4925,28 +4925,14 @@ app.post('/api/teacher/wallet/topup', (req, res) => {
   const value = round2(Number(amount) || 0);
   if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil.' });
 
-  if (!dbData.paymentRequests) dbData.paymentRequests = [];
-
-  const request = {
-    id: `req_${Date.now()}`,
-    teacherId,
-    teacherName: teacher.name,
-    months: 0,
-    type: 'topup',
-    gross: value,
-    credit: 0,
-    due: value,
-    status: 'pending',
-    createdAt: new Date().toISOString()
-  };
-
-  dbData.paymentRequests.unshift(request);
+  teacher.walletBalance = round2((teacher.walletBalance || 0) + value);
+  addLedger(dbData, teacher.id, value, 'topup', 'Kartdan balans artırma');
   db.saveDb(dbData);
 
   res.json({
     success: true,
-    request,
-    message: `${value} AZN balans artırma sorğusu yaradıldı. Admin təsdiqləyəndə balansınıza düşəcək.`
+    walletBalance: teacher.walletBalance,
+    message: `${value} AZN virtual kassanıza əlavə olundu.`
   });
 });
 
@@ -4973,29 +4959,25 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
     });
   }
 
-  // Kassadan ödəniş sorğusu (admin təsdiqləyəndə balansdan çıxılır)
-  if (!dbData.paymentRequests) dbData.paymentRequests = [];
+  // Virtual kassadan dərhal çıxılır
+  teacher.walletBalance = round2(balance - gross);
+  teacher.lastChargeMonth = new Date().toISOString().slice(0, 7);
+  addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
 
-  const request = {
-    id: `req_${Date.now()}`,
-    teacherId,
-    teacherName: teacher.name,
-    months,
-    type: 'subscription',
-    gross,
-    credit: 0,
-    due: gross,
-    status: 'pending',
-    createdAt: new Date().toISOString()
-  };
+  const anchorTs = Math.max(
+    new Date(teacher.subscriptionPaidUntil || 0).getTime(),
+    new Date(teacher.billingStartAt || 0).getTime(),
+    new Date(teacher.trialExpiresAt || 0).getTime(),
+    Date.now()
+  );
+  teacher.subscriptionPaidUntil = new Date(anchorTs + months * 30 * 86400000).toISOString();
 
-  dbData.paymentRequests.unshift(request);
   db.saveDb(dbData);
-
   res.json({
     success: true,
-    request,
-    message: `${months} aylıq abunə üçün kassadan ödəniş sorğusu göndərildi. Admin təsdiqləyəndə balansdan çıxılacaq.`
+    walletBalance: teacher.walletBalance,
+    subscriptionPaidUntil: teacher.subscriptionPaidUntil,
+    message: `${months} aylıq abunə kassadan ödənildi.`
   });
 });
 
