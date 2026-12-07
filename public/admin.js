@@ -1,6 +1,18 @@
 let isAdminLoggedIn = false;
 let teachersList = [];
 
+function scrollToAdminSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setAdminBadge(id, count) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerText = count;
+  el.classList.toggle('hidden', !(count > 0));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
 
@@ -523,6 +535,8 @@ async function loadAdminTickets() {
         : "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
     }
 
+    setAdminBadge('adminSupportBadge', openCount);
+
     if (tickets.length === 0) {
       container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Hələ ki müəllimlərdən heç bir sual və ya müraciət daxil olmayıb.</div>`;
       return;
@@ -768,6 +782,7 @@ async function loadAdminPaymentRequests() {
     const res = await fetch('/api/admin/payment-requests');
     const data = await res.json();
     const requests = (data.requests || []).filter(r => r.status === 'pending');
+    setAdminBadge('adminPendingPaymentsBadge', requests.length);
 
     if (requests.length === 0) {
       box.innerHTML = '<p class="text-slate-400">Gözləyən sorğu yoxdur.</p>';

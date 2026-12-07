@@ -99,8 +99,21 @@
         </div>
       </div>
 
+      <!-- Bölmə naviqasiyası -->
+      <div class="sticky top-0 z-30 bg-slate-50/95 backdrop-blur py-2 -mx-1 px-1">
+        <div class="flex gap-2 overflow-x-auto text-[11px] font-bold pb-1">
+          <button onclick="scrollToAdminSection('adminTeachersCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">👨‍🏫 Müəllimlər</button>
+          <button onclick="scrollToAdminSection('adminNetworkCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">🕸️ Şəbəkə & Ödənişlər <span id="adminPendingPaymentsBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white">0</span></button>
+          <button onclick="scrollToAdminSection('adminFinanceCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💰 Mühasibat</button>
+          <button onclick="scrollToAdminSection('adminSupportCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💬 Dəstək <span id="adminSupportBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white">0</span></button>
+          <button onclick="scrollToAdminSection('adminAiCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">⚙️ Tənzimləmələr</button>
+          <button onclick="scrollToAdminSection('adminAdsCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">📣 Reklam</button>
+          <button onclick="scrollToAdminSection('adminBackupCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💾 Backup</button>
+        </div>
+      </div>
+
       <!-- 💬 MÜƏLLİMLƏRDƏN GƏLƏN SUALLAR & DƏSTƏK BLOKU -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div id="adminSupportCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-2">
             <span class="text-xl">💬</span>
@@ -120,7 +133,7 @@
       </div>
 
       <!-- AI Tənzimləmələri (Google Gemini API Key) -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div id="adminAiCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 flex items-center">
             <span class="w-2.5 h-2.5 rounded-full bg-violet-600 mr-2"></span>
@@ -278,7 +291,7 @@
       </div>
 
       <!-- MÜHASİBAT -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div id="adminFinanceCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💰 Mühasibat / Maliyyə</h3>
           <button onclick="loadAdminFinance()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Hesabla</button>
@@ -318,7 +331,7 @@
       </div>
 
       <!-- BACKUP -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div id="adminBackupCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💾 Baza backupları</h3>
           <button onclick="createBackupNow()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Backup al</button>
@@ -328,7 +341,7 @@
       </div>
 
       <!-- REFERAL ŞƏBƏKƏSİ -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div id="adminNetworkCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">🕸️ Müəllim şəbəkəsi</h3>
           <button onclick="loadAdminNetwork()" class="text-[11px] text-indigo-600 hover:underline font-bold">Yenilə</button>
@@ -346,7 +359,7 @@
       </div>
 
       <!-- REKLAM BANNERLƏRİ -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div id="adminAdsCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">📣 Reklam bannerləri</h3>
           <span class="text-[11px] text-slate-400">Məktəbli ləvazimatı, kurs, xidmət...</span>
@@ -381,7 +394,7 @@
       </div>
 
       <!-- Müəllimlərin İdarəsi -->
-      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div id="adminTeachersCard" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div>
             <h3 class="text-sm font-bold text-slate-900">Müəllimlərin İdarəetmə Paneli</h3>
