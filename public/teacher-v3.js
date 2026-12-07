@@ -2881,7 +2881,9 @@
       }
 
       alert(data.message || '✅ Ödəniş sorğusu göndərildi.');
-      refreshTeacherWallet();
+
+      if (typeof openTeacherFinance === 'function') openTeacherFinance();
+      else refreshTeacherWallet();
     } catch (e) {
       alert('Xəta: ' + e.message);
     }
@@ -2906,7 +2908,9 @@
       if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
 
       alert(data.message || 'Balans artırma sorğusu yaradıldı.');
-      refreshTeacherWallet();
+
+      if (typeof openTeacherFinance === 'function') openTeacherFinance();
+      else refreshTeacherWallet();
     } catch (e) {
       alert('Xəta: ' + e.message);
     }
@@ -2942,7 +2946,9 @@
       if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
 
       alert(data.message || 'Müraciətiniz qeydə alındı. 48 saat ərzində əlaqə saxlanacaq.');
-      refreshTeacherWallet();
+
+      if (typeof openTeacherFinance === 'function') openTeacherFinance();
+      else refreshTeacherWallet();
     } catch (e) {
       alert('Xəta: ' + e.message);
     }
@@ -2962,7 +2968,9 @@
       if (!data.success) return alert(data.message || 'Ödəniş sorğusu yaradıla bilmədi');
 
       alert(data.message || 'Ödəniş sorğusu yaradıldı.');
-      refreshTeacherWallet();
+
+      if (typeof openTeacherFinance === 'function') openTeacherFinance();
+      else refreshTeacherWallet();
     } catch (e) {
       alert('Xəta: ' + e.message);
     }
