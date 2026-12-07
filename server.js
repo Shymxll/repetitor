@@ -913,12 +913,14 @@ app.get('/api/public/groups', (req, res) => {
         maxStudents: showSeats ? max : null,
         freeSeats: showSeats ? actualFree : null,
         _freeSeats: actualFree,
+        _publicVisible: !teacher || !teacher.visibility || teacher.visibility.public !== false,
         _haystack: haystack,
         _subjectCanon: subjectCanonical(subject),
         _routesNorm: azNorm(g.routes)
       };
     })
     .filter(g => {
+      if (!g._publicVisible) return false;
       if (subjCanon && g._subjectCanon !== subjCanon) return false;
 
       if (day) {
@@ -3453,6 +3455,9 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
   const dbData = db.getDb();
   const teacher = (dbData.teachers || []).find(t => t.id === req.params.id);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+  if (teacher.visibility && teacher.visibility.public === false) {
+    return res.status(404).json({ success: false, message: 'Bu profil gizlidir.' });
+  }
 
   const vis = teacher.visibility || {};
   const show = (key) => vis[key] !== false;
@@ -3549,6 +3554,7 @@ app.post('/api/teachers/profile', (req, res) => {
 
   const v = req.body.visibility || {};
   teacher.visibility = {
+    public: v.public !== false,
     phone: !!v.phone,
     email: !!v.email,
     address: !!v.address,

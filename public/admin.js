@@ -3,7 +3,10 @@ let teachersList = [];
 
 document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
-  
+
+  const adminToken = localStorage.getItem('admin_token');
+  if (adminToken) localStorage.setItem('auth_token', adminToken);
+
   // Əvvəldən daxil olubsa (token varsa)
   if (sessionStorage.getItem('repetitor_admin_auth') === 'true' && localStorage.getItem('auth_token')) {
     showAdminDashboard();
@@ -27,7 +30,10 @@ async function handleAdminLogin(e) {
     const data = await res.json();
     if (data.success) {
       sessionStorage.setItem('repetitor_admin_auth', 'true');
-      if (data.token) localStorage.setItem('auth_token', data.token);
+      if (data.token) {
+        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem('admin_token', data.token);
+      }
       showAdminDashboard();
     } else {
       alert(data.message || "Giriş uğursuz oldu!");
@@ -48,6 +54,7 @@ function showAdminDashboard() {
 function adminLogout() {
   sessionStorage.removeItem('repetitor_admin_auth');
   localStorage.removeItem('auth_token');
+  localStorage.removeItem('admin_token');
   window.location.reload();
 }
 

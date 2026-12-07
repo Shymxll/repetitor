@@ -16,6 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
   initDrawingCanvas();
 
+  const studentToken = localStorage.getItem('student_token');
+  if (studentToken) localStorage.setItem('auth_token', studentToken);
+
   const saved = sessionStorage.getItem('repetitor_student');
   if (saved && localStorage.getItem('auth_token')) {
     try {
@@ -61,7 +64,10 @@ async function loginWithCredentials(username, password) {
     if (data.success) {
       currentStudentData = data;
       sessionStorage.setItem('repetitor_student', JSON.stringify(currentStudentData));
-      if (data.token) localStorage.setItem('auth_token', data.token);
+      if (data.token) {
+        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem('student_token', data.token);
+      }
       showDashboard();
     } else {
       alert(data.message || "Nikneym və ya parol yanlışdır!");
@@ -1015,6 +1021,7 @@ function logoutStudent() {
   if (timerInterval) clearInterval(timerInterval);
   sessionStorage.removeItem('repetitor_student');
   localStorage.removeItem('auth_token');
+  localStorage.removeItem('student_token');
   window.location.reload();
 }
 

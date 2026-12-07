@@ -25,6 +25,10 @@ function getAuthTokenRole() {
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.lucide) lucide.createIcons();
 
+  // Başqa paneldə giriş olsa da, müəllim tokenini qoruyub saxla
+  const teacherToken = localStorage.getItem('teacher_token');
+  if (teacherToken) localStorage.setItem('auth_token', teacherToken);
+
   const saved = sessionStorage.getItem('repetitor_teacher');
   const tokenRole = getAuthTokenRole();
   const savedToken = tokenRole === 'teacher' || tokenRole === 'admin' ? localStorage.getItem('auth_token') : null;
@@ -60,7 +64,10 @@ async function handleTeacherLogin(e) {
     if (data.success && data.teacher) {
       activeTeacher = data.teacher;
       sessionStorage.setItem('repetitor_teacher', JSON.stringify(activeTeacher));
-      if (data.token) localStorage.setItem('auth_token', data.token);
+      if (data.token) {
+        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem('teacher_token', data.token);
+      }
       showTeacherWorkspace();
     } else {
       alert(data.message || "Giriş məlumatları yanlışdır!");
@@ -85,6 +92,7 @@ function showTeacherWorkspace() {
 function teacherLogout() {
   sessionStorage.removeItem('repetitor_teacher');
   localStorage.removeItem('auth_token');
+  localStorage.removeItem('teacher_token');
   window.location.reload();
 }
 
@@ -2331,6 +2339,14 @@ async function togglePublishResults(assignmentId, publish) {
       if (target) target.resultsPublished = publish;
       renderStudentTasksDetail();
       alert(publish ? "✅ Cavablar aktiv edildi! Şagirdlər artıq öz səhv və düzlərini görə bilərlər (redaktə bağlandı)." : "🔒 Cavablar gizlədildi.");
+    } else {
+      alert(data.message || 'Əməliyyat alınmadı.');
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('teacher_token');
+        sessionStorage.removeItem('repetitor_teacher');
+        setTimeout(() => window.location.reload(), 600);
+      }
     }
   } catch (e) {
     alert("Xəta: " + e.message);

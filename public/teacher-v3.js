@@ -1468,7 +1468,13 @@
 
           <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
             <p class="text-[11px] font-bold text-slate-700">İctimai profildə nə görünsün?</p>
-            <div class="grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-600">
+
+            <label class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 cursor-pointer">
+              <span class="text-[11px] font-extrabold text-slate-800">Məni hamı görsün (axtarışda)</span>
+              <input id="tpVisPublic" type="checkbox" class="rounded" checked onchange="toggleVisibilityOptions()">
+            </label>
+
+            <div id="tpVisOptions" class="grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-600">
               <label class="flex items-center gap-1"><input id="tpVisPhone" type="checkbox" class="rounded"> Telefon</label>
               <label class="flex items-center gap-1"><input id="tpVisEmail" type="checkbox" class="rounded"> E-poçt</label>
               <label class="flex items-center gap-1"><input id="tpVisAddress" type="checkbox" class="rounded" checked> Ünvan</label>
@@ -1547,6 +1553,10 @@
       setVis('tpVisMap', 'map', true);
       setVis('tpVisSeats', 'seats', true);
 
+      const pubEl = $('tpVisPublic');
+      if (pubEl) pubEl.checked = vis.public !== false;
+      toggleVisibilityOptions();
+
       const preview = $('tpPhotoPreview');
       if (preview && t.photoUrl) {
         preview.src = t.photoUrl;
@@ -1556,6 +1566,20 @@
       console.warn('Profil yüklənmədi:', e);
     }
   }
+
+  function toggleVisibilityOptions() {
+    const master = $('tpVisPublic');
+    const box = $('tpVisOptions');
+    if (!master || !box) return;
+
+    box.querySelectorAll('input').forEach(input => {
+      input.disabled = !master.checked;
+    });
+
+    box.style.opacity = master.checked ? '1' : '0.45';
+  }
+
+  window.toggleVisibilityOptions = toggleVisibilityOptions;
 
   function closeTeacherProfile() { closeModal('tv3ProfileModal'); }
 
@@ -1584,6 +1608,7 @@
       phone: val('tpPhone'),
       showPhone: true,
       visibility: {
+        public: $('tpVisPublic') ? $('tpVisPublic').checked : true,
         phone: $('tpVisPhone') ? $('tpVisPhone').checked : false,
         email: $('tpVisEmail') ? $('tpVisEmail').checked : false,
         address: $('tpVisAddress') ? $('tpVisAddress').checked : true,
