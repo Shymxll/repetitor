@@ -87,6 +87,13 @@ function showTeacherWorkspace() {
   document.getElementById('aiSubject').value = activeTeacher.subject;
 
   loadTeacherData();
+
+  // Abunə müddəti bitibsə, dərhal xəbərdarlıq banneri göstər
+  setTimeout(() => {
+    if (typeof window.checkTeacherSubscription === 'function') {
+      window.checkTeacherSubscription();
+    }
+  }, 600);
 }
 
 function teacherLogout() {

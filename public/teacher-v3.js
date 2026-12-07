@@ -2717,6 +2717,22 @@
     }
   }
 
+  async function checkTeacherSubscription() {
+    if (!activeTeacher) return;
+
+    try {
+      const res = await fetch(`/api/teacher/wallet?teacherId=${activeTeacher.id}&months=1`);
+      const data = await res.json();
+      if (!data.success) return;
+
+      if (data.expired) {
+        showTeacherExpiredBanner(Math.max(0, Number(data.debt) || 0));
+      }
+    } catch (e) { /* sus */ }
+  }
+
+  window.checkTeacherSubscription = checkTeacherSubscription;
+
   function payMonthlyFee() {
     if (!activeTeacher) return;
     requestTeacherPayment();
