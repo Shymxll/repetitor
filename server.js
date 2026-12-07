@@ -4540,6 +4540,54 @@ function computeActiveMonths(dbData, teacherId) {
     .reduce((a, t) => a + (Number(t.months) || 1), 0);
 }
 
+// Admin: müəllimlərin abunə/borc icmalı
+app.get('/api/admin/teachers-billing', (req, res) => {
+  const dbData = db.getDb();
+  const warningDays = Number((db.getSettings() || {}).subscriptionWarningDays) || 7;
+  const now = Date.now();
+
+  const teachers = (dbData.teachers || []).map(t => {
+    const fee = Number(t.subscriptionFee) || 25;
+    const balance = round2(Number(t.walletBalance) || 0);
+    const trialTs = t.trialExpiresAt ? new Date(t.trialExpiresAt).getTime() : 0;
+    const paidTs = t.subscriptionPaidUntil ? new Date(t.subscriptionPaidUntil).getTime() : 0;
+    const activeUntil = Math.max(trialTs || 0, paidTs || 0);
+    const hasStudents = (dbData.students || []).some(s => s.teacherId === t.id);
+    const activeNow = activeUntil > now;
+    const daysLeft = activeUntil > 0 ? Math.ceil((activeUntil - now) / 86400000) : null;
+
+    let debt = 0;
+    if (hasStudents) {
+      if (balance < 0) debt = Math.abs(balance);
+      else if (!activeNow) debt = round2(Math.max(0, fee - balance));
+    }
+
+    let state = 'paid';
+    if (!hasStudents) state = 'no_students';
+    else if (debt > 0.01) state = 'debt';
+    else if (balance > 0.01) state = 'credit';
+    else if (activeNow) state = 'paid';
+    else if (daysLeft !== null && daysLeft > 0) state = 'trial';
+    else state = 'expired';
+
+    return {
+      id: t.id,
+      fee,
+      balance,
+      hasStudents,
+      debt,
+      daysLeft,
+      activeUntil: activeUntil ? new Date(activeUntil).toISOString() : null,
+      trialExpiresAt: t.trialExpiresAt || null,
+      subscriptionPaidUntil: t.subscriptionPaidUntil || null,
+      state
+    };
+  });
+
+  res.json({ success: true, warningDays, teachers });
+});
+
+// Admin: müəllim şəbəkəsi
 app.get('/api/admin/network', (req, res) => {
   const dbData = db.getDb();
   const teachers = dbData.teachers || [];

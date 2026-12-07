@@ -173,6 +173,17 @@ async function loadAdminData() {
     const dataT = await resT.json();
     if (dataT.success) {
       teachersList = dataT.teachers;
+
+      try {
+        const resB = await fetch('/api/admin/teachers-billing');
+        const dataB = await resB.json();
+        if (dataB.success) {
+          const map = {};
+          (dataB.teachers || []).forEach(x => { map[x.id] = x; });
+          teachersList = teachersList.map(t => ({ ...t, billing: map[t.id] || null }));
+        }
+      } catch (e) { /* sus */ }
+
       document.getElementById('statTeachersCount').innerText = teachersList.filter(t => t.active !== false && t.status !== 'inactive').length;
       setAdminBadge('adminTeachersBadge', adminNewCount('teachers', teachersList, 'createdAt'));
 
@@ -182,15 +193,24 @@ async function loadAdminData() {
         const fee = t.subscriptionFee !== undefined ? t.subscriptionFee : 25;
         const trialDays = t.trialDays !== undefined ? t.trialDays : 14;
 
-        // Trial müddəti hesabı
-        let trialLabel = '';
-        if (t.status === 'trial') {
-          if (t.trialExpiresAt) {
-            const diffDays = Math.ceil((new Date(t.trialExpiresAt).getTime() - Date.now()) / (1000 * 3600 * 24));
-            trialLabel = diffDays > 0 ? `${diffDays} gün sınaq qalıb` : 'Sınaq müddəti bitib';
-          } else {
-            trialLabel = `${trialDays} gün sınaq`;
-          }
+        // Abunə / borc vəziyyəti
+        const billing = t.billing || {};
+        const money = (v) => Number(v || 0).toFixed(2);
+        let subBadge = '';
+
+        if (billing.state === 'no_students') {
+          subBadge = `<span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5 w-fit">⏸ Şagirdsiz — abunə dayanıb</span>`;
+        } else if (billing.state === 'debt') {
+          subBadge = `<span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 mt-0.5 w-fit">⚠️ Borc: ${money(billing.debt)} AZN</span>`;
+        } else if (billing.state === 'credit') {
+          subBadge = `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Artıq ödəniş: ${money(billing.balance)} AZN</span>`;
+        } else if (billing.state === 'paid') {
+          const until = billing.activeUntil ? new Date(billing.activeUntil).toLocaleDateString('az-AZ') : '—';
+          subBadge = `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5 w-fit">✅ Ödənilib: ${until}</span>`;
+        } else if (billing.state === 'trial' && billing.daysLeft > 0) {
+          subBadge = `<span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 w-fit">📅 Sınaq: ${billing.daysLeft} gün</span>`;
+        } else {
+          subBadge = `<span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 w-fit">📅 Sınaq bitib</span>`;
         }
 
         const wallet = Number(t.walletBalance) || 0;
@@ -206,7 +226,7 @@ async function loadAdminData() {
             : 'Müəllimin bütün hesabat və tələbələrinə bax';
 
         return `
-          <tr class="hover:bg-slate-50 transition border-b border-slate-100 ${isInactive ? 'opacity-60 bg-slate-50/50' : ''}">
+          <tr data-billing="${billing.state || ''}" class="hover:bg-slate-50 transition border-b border-slate-100 ${isInactive ? 'opacity-60 bg-slate-50/50' : ''}">
             <td class="py-3 px-4">
               <div class="flex items-center space-x-2.5">
                 <div class="w-8 h-8 rounded-full ${isInactive ? 'bg-slate-200 text-slate-500' : 'bg-amber-100 text-amber-800'} flex items-center justify-center font-bold text-xs flex-shrink-0">
@@ -232,10 +252,7 @@ async function loadAdminData() {
             <td class="py-3 px-4">
               <div class="flex flex-col">
                 <span class="font-extrabold text-slate-800 text-xs">${fee} AZN <span class="text-[10px] text-slate-400 font-normal">/ ay</span></span>
-                ${t.status === 'trial' 
-                  ? `<span class="text-[10px] font-semibold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 w-fit">📅 ${trialLabel}</span>`
-                  : `<span class="text-[10px] text-emerald-600 font-semibold mt-0.5">Standart Abunə</span>`
-                }
+                ${subBadge}
               </div>
             </td>
 
@@ -885,9 +902,16 @@ function filterAdminTeachers() {
     if (show && status === 'active') show = text.includes('aktiv') && !text.includes('deaktiv');
     if (show && status === 'inactive') show = text.includes('deaktiv');
 
-    if (show && sub === 'trial') show = text.includes('sınaq') && !text.includes('bitib');
-    if (show && sub === 'paid') show = text.includes('ödənilib');
-    if (show && sub === 'expired') show = text.includes('bitib') || text.includes('borc');
+    if (show && sub !== 'all') {
+      const billingState = tr.getAttribute('data-billing') || '';
+      if (sub === 'trial') show = billingState === 'trial';
+      else if (sub === 'paid') show = billingState === 'paid';
+      else if (sub === 'debt') show = billingState === 'debt';
+      else if (sub === 'credit') show = billingState === 'credit';
+      else if (sub === 'expired') show = billingState === 'expired';
+      else if (sub === 'no_students') show = billingState === 'no_students';
+      else show = true;
+    }
 
     tr.classList.toggle('hidden', !show);
   });
