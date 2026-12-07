@@ -4664,10 +4664,28 @@ app.get('/api/admin/network', (req, res) => {
 
   const walletLedger = dbData.walletLedger || [];
 
+  // Abunə ödənişləri (kassa yox) — faiz hesabı üçün baza
+  const subPaidOf = (teacherId) => walletLedger
+    .filter(l => l.teacherId === teacherId && l.type === 'monthly_charge' && Number(l.amount) < 0)
+    .reduce((a, l) => a + Math.abs(Number(l.amount) || 0), 0);
+
+  // Aşağıdan gələn pul + aşağı müəllimin öz komissiyası → yuxarı faiz
+  const calcCommission = (teacherId, depth = 0) => {
+    if (depth > 8) return 0;
+    const t = teachers.find(x => x.id === teacherId);
+    if (!t) return 0;
+
+    const rate = (Number(t.commissionRate) || 0) / 100;
+    if (rate <= 0) return 0;
+
+    const children = teachers.filter(x => x.referredBy === teacherId);
+    const base = children.reduce((a, c) => a + subPaidOf(c.id) + calcCommission(c.id, depth + 1), 0);
+
+    return round2(base * rate);
+  };
+
   const nodes = teachers.map(t => {
-    const accrued = walletLedger
-      .filter(c => c.teacherId === t.id && c.type === 'commission')
-      .reduce((a, c) => a + (Number(c.amount) || 0), 0);
+    const accrued = calcCommission(t.id);
     const paid = payouts.filter(p => p.teacherId === t.id).reduce((a, p) => a + (Number(p.amount) || 0), 0);
     const children = teachers.filter(x => x.referredBy === t.id).map(x => x.id);
 
