@@ -3869,6 +3869,7 @@ app.get('/api/teacher/finance', (req, res) => {
   };
 
   const myRate = (Number(allTeachers.find(t => t.id === teacherId)?.commissionRate) || 0) / 100;
+  const availableCommission = computeTeacherCommission(dbData, teacherId);
   const networkOps = allTeachers
     .filter(x => x.referredBy === teacherId)
     .map(c => ({
@@ -3894,8 +3895,8 @@ app.get('/api/teacher/finance', (req, res) => {
       cashBalance,
       cashIncome,
       cashSpent,
-      networkIncome: computeTeacherCommission(dbData, teacherId),
-      networkOps,
+      networkIncome: availableCommission,
+      networkOps: availableCommission > 0.01 ? networkOps : [],
       operations: ops
     }
   });

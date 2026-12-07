@@ -1920,7 +1920,7 @@
             ${card('Şagird sayı', f.studentCount, 'text-slate-800')}
             ${card('Komandadan gəlir', (Number(f.networkIncome) || 0).toFixed(2) + ' AZN', 'text-emerald-700')}
             <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center">
-              <button id="tpWithdrawBtn" onclick="withdrawBalance()" class="w-full py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">💸 Pul tələb et</button>
+              <button id="tpWithdrawBtn" onclick="withdrawBalance()" ${(Number(f.networkIncome) || 0) > 0.01 ? '' : 'disabled'} class="w-full py-2 rounded-xl text-xs font-bold ${(Number(f.networkIncome) || 0) > 0.01 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">💸 Pul tələb et</button>
             </div>
           </div>
 
