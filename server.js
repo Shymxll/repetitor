@@ -4854,6 +4854,12 @@ app.post('/api/admin/payment-requests/:id/confirm', (req, res) => {
     addLedger(dbData, teacher.id, -paid, 'payout', 'Balansdan çıxarış');
   } else {
     teacher.walletBalance = round2((teacher.walletBalance || 0) + paid);
+
+    // Ödəniş təsdiqlənəndə abunə müddətini uzat
+    const baseTs = Math.max(Date.now(), new Date(teacher.subscriptionPaidUntil || 0).getTime());
+    const addMonths = Math.max(1, Number(request.months) || 1);
+    teacher.subscriptionPaidUntil = new Date(baseTs + addMonths * 30 * 86400000).toISOString();
+
     addLedger(dbData, teacher.id, paid, 'payment', `${request.months} aylıq ödəniş`);
     cascadeCommission(dbData, teacher.id, paid);
   }
