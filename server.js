@@ -5061,6 +5061,19 @@ app.get('/api/admin/finance', (req, res) => {
       amount: Number(t.amount) || 0
     }));
 
+  const kassaPayments = (dbData.walletLedger || [])
+    .filter(l => l.type === 'monthly_charge' && Number(l.amount) < 0 && inRange(l.createdAt || l.date))
+    .map(l => {
+      const teacher = (dbData.teachers || []).find(t => t.id === l.teacherId);
+      return {
+        id: l.id,
+        date: String(l.createdAt || l.date).slice(0, 10),
+        teacherName: teacher ? teacher.name : (l.teacherId || 'Müəllim'),
+        type: 'Kassa abunə ödənişi',
+        amount: Math.abs(Number(l.amount) || 0)
+      };
+    });
+
   const expenses = (dbData.platformExpenses || [])
     .filter(e => inRange(e.date || e.createdAt))
     .map(e => ({
@@ -5080,7 +5093,7 @@ app.get('/api/admin/finance', (req, res) => {
       amount: Number(p.amount) || 0
     }));
 
-  const incomeList = [...payments, ...subscriptions];
+  const incomeList = [...payments, ...subscriptions, ...kassaPayments];
   const totalIncome = round2(incomeList.reduce((a, x) => a + x.amount, 0));
   const totalExpenses = round2(expenses.reduce((a, x) => a + x.amount, 0));
   const totalPayouts = round2(payouts.reduce((a, x) => a + x.amount, 0));
