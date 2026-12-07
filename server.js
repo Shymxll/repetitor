@@ -4551,12 +4551,15 @@ app.get('/api/admin/teachers-billing', (req, res) => {
       else if (!activeNow) debt = round2(Math.max(0, fee - balance));
     }
 
+    const paidNow = paidTs > now;
+    const trialNow = trialTs > now;
+
     let state = 'paid';
     if (!hasStudents) state = 'no_students';
     else if (debt > 0.01) state = 'debt';
     else if (balance > 0.01) state = 'credit';
-    else if (activeNow) state = 'paid';
-    else if (daysLeft !== null && daysLeft > 0) state = 'trial';
+    else if (paidNow) state = 'paid';
+    else if (trialNow || (daysLeft !== null && daysLeft > 0)) state = 'trial';
     else state = 'expired';
 
     return {
