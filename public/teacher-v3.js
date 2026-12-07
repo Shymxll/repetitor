@@ -2913,6 +2913,8 @@
       }
 
       alert(data.message || 'Ödəniş linki alınmadı.');
+
+      if (data.virtual && typeof openTeacherFinance === 'function') openTeacherFinance();
     } catch (e) {
       alert('Xəta: ' + e.message);
     }

@@ -4988,10 +4988,16 @@ app.post('/api/teacher/wallet/topup', async (req, res) => {
 
   const settings = db.getSettings() || {};
   if (!settings.epointEnabled || !settings.epointPublicKey) {
-    return res.status(400).json({
-      success: false,
-      code: 'EPOINT_NOT_CONFIGURED',
-      message: 'Kartla balans artırma hələ aktiv deyil (Epoint konfiqurasiyası gözlənilir).'
+    // Epoint hələ yoxdur — müvəqqəti virtual kart ilə yükləmə
+    teacher.walletBalance = round2((teacher.walletBalance || 0) + value);
+    addLedger(dbData, teacher.id, value, 'topup', 'Virtual kart (test) yükləməsi');
+    db.saveDb(dbData);
+
+    return res.json({
+      success: true,
+      virtual: true,
+      walletBalance: teacher.walletBalance,
+      message: `${value} AZN virtual karta yükləndi və kassaya əlavə olundu (test rejimi).`
     });
   }
 
