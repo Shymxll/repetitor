@@ -3477,6 +3477,9 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
       };
     });
 
+  const vis = teacher.visibility || {};
+  const show = (key) => vis[key] !== false;
+
   res.json({
     success: true,
     teacher: {
@@ -3484,11 +3487,11 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
       name: teacher.name,
       fullName: teacher.fullName || teacher.name,
       subject: teacher.subject,
-      email: teacher.email || '',
-      phone: teacher.showPhone === true ? (teacher.phone || '') : '',
-      showPhone: teacher.showPhone === true,
-      bio: teacher.bio || '',
-      education: teacher.education || '',
+      email: (vis.email === true) ? (teacher.email || '') : '',
+      phone: (teacher.showPhone === true && vis.phone !== false) ? (teacher.phone || '') : '',
+      showPhone: teacher.showPhone === true && vis.phone !== false,
+      bio: show('bio') ? (teacher.bio || '') : '',
+      education: show('education') ? (teacher.education || '') : '',
       workplaces: teacher.workplaces || '',
       certificates: teacher.certificates || '',
       experienceYears: teacher.experienceYears || '',
@@ -3497,13 +3500,13 @@ app.get('/api/teachers/:id/public-profile', (req, res) => {
       youtubeLinks: teacher.youtubeLinks || '',
       methods: teacher.methods || '',
       languages: teacher.languages || '',
-      telegram: teacher.telegram || '',
-      instagram: teacher.instagram || '',
-      website: teacher.website || '',
+      telegram: show('social') ? (teacher.telegram || '') : '',
+      instagram: show('social') ? (teacher.instagram || '') : '',
+      website: show('social') ? (teacher.website || '') : '',
       photoUrl: teacher.photoUrl || '',
-      address: teacher.address || '',
-      lat: teacher.lat !== undefined && teacher.lat !== null ? Number(teacher.lat) : null,
-      lng: teacher.lng !== undefined && teacher.lng !== null ? Number(teacher.lng) : null,
+      address: show('address') ? (teacher.address || '') : '',
+      lat: show('address') && teacher.lat !== undefined && teacher.lat !== null ? Number(teacher.lat) : null,
+      lng: show('address') && teacher.lng !== undefined && teacher.lng !== null ? Number(teacher.lng) : null,
       createdAt: teacher.createdAt || null
     },
     groups
@@ -3539,6 +3542,17 @@ app.post('/api/teachers/profile', (req, res) => {
   teacher.lat = req.body.lat !== undefined && req.body.lat !== '' ? Number(req.body.lat) : null;
   teacher.lng = req.body.lng !== undefined && req.body.lng !== '' ? Number(req.body.lng) : null;
   teacher.profileUpdatedAt = new Date().toISOString();
+
+  const v = req.body.visibility || {};
+  teacher.visibility = {
+    phone: !!v.phone,
+    email: !!v.email,
+    address: !!v.address,
+    bio: v.bio !== false,
+    education: v.education !== false,
+    social: v.social !== false,
+    price: v.price !== false
+  };
 
   db.saveDb(dbData);
 

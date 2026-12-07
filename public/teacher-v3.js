@@ -1470,6 +1470,18 @@
             <p class="text-[10px] text-slate-400 mt-1">Xəritəyə klikləyin — dərs keçdiyiniz məntəqə qeyd olunur.</p>
           </div>
 
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+            <p class="text-[11px] font-bold text-slate-700">İctimai profildə nə görünsün?</p>
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-600">
+              <label class="flex items-center gap-1"><input id="tpVisPhone" type="checkbox" class="rounded"> Telefon</label>
+              <label class="flex items-center gap-1"><input id="tpVisEmail" type="checkbox" class="rounded"> E-poçt</label>
+              <label class="flex items-center gap-1"><input id="tpVisAddress" type="checkbox" class="rounded" checked> Ünvan</label>
+              <label class="flex items-center gap-1"><input id="tpVisBio" type="checkbox" class="rounded" checked> Tanıtım</label>
+              <label class="flex items-center gap-1"><input id="tpVisEducation" type="checkbox" class="rounded" checked> Təhsil</label>
+              <label class="flex items-center gap-1"><input id="tpVisSocial" type="checkbox" class="rounded" checked> Sosial şəbəkə</label>
+            </div>
+          </div>
+
           <p id="tpError" class="hidden text-[11px] text-rose-600"></p>
         </div>
 
@@ -1521,6 +1533,18 @@
       const showPhoneEl = $('tpShowPhone');
       if (showPhoneEl) showPhoneEl.checked = t.showPhone === true;
 
+      const vis = (activeTeacher && activeTeacher.visibility) || {};
+      const setVis = (id, key, def) => {
+        const el = $(id);
+        if (el) el.checked = vis[key] !== undefined ? !!vis[key] : def;
+      };
+      setVis('tpVisPhone', 'phone', false);
+      setVis('tpVisEmail', 'email', false);
+      setVis('tpVisAddress', 'address', true);
+      setVis('tpVisBio', 'bio', true);
+      setVis('tpVisEducation', 'education', true);
+      setVis('tpVisSocial', 'social', true);
+
       const preview = $('tpPhotoPreview');
       if (preview && t.photoUrl) {
         preview.src = t.photoUrl;
@@ -1556,7 +1580,15 @@
       lat: val('tpLat'),
       lng: val('tpLng'),
       phone: val('tpPhone'),
-      showPhone: $('tpShowPhone') ? $('tpShowPhone').checked : true
+      showPhone: $('tpShowPhone') ? $('tpShowPhone').checked : true,
+      visibility: {
+        phone: $('tpVisPhone') ? $('tpVisPhone').checked : false,
+        email: $('tpVisEmail') ? $('tpVisEmail').checked : false,
+        address: $('tpVisAddress') ? $('tpVisAddress').checked : true,
+        bio: $('tpVisBio') ? $('tpVisBio').checked : true,
+        education: $('tpVisEducation') ? $('tpVisEducation').checked : true,
+        social: $('tpVisSocial') ? $('tpVisSocial').checked : true
+      }
     };
 
     try {
@@ -1571,6 +1603,11 @@
         const err = $('tpError');
         if (err) { err.innerText = data.message || 'Yadda saxlanıla bilmədi'; err.classList.remove('hidden'); }
         return;
+      }
+
+      if (data.teacher) {
+        activeTeacher = { ...activeTeacher, ...data.teacher };
+        sessionStorage.setItem('repetitor_teacher', JSON.stringify(activeTeacher));
       }
 
       alert('✅ Profil yadda saxlanıldı. Axtarış saytında ictimai profiliniz yeniləndi.');

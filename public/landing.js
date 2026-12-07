@@ -1,4 +1,4 @@
-/* Açılış səhifəsi: axtarış, qiymət kartları, nümunə qruplar */
+/* Açılış səhifəsi: axtarış və canlı müəllim vitrini */
 (function () {
   'use strict';
 
@@ -28,16 +28,34 @@
     return g.feeType === 'per_lesson' ? `${g.feeAmount} AZN / dərs` : `${g.feeAmount} AZN / ay`;
   }
 
+  function tileHtml(g) {
+    const photo = g.photoUrl
+      ? `background-image:url('${esc(g.photoUrl)}');background-size:cover;background-position:center;`
+      : 'background:linear-gradient(135deg,#4f46e5,#7c3aed);';
+
+    const price = g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə';
+
+    return `
+      <div class="relative h-40 rounded-2xl overflow-hidden border border-slate-200 shadow-sm" style="${photo}">
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/10 to-transparent"></div>
+        <div class="absolute inset-x-0 bottom-0 p-2.5 text-white">
+          <p class="text-[11px] font-extrabold truncate">${esc(g.teacherName || 'Müəllim')}</p>
+          <p class="text-[10px] text-white/80 truncate">${esc(g.subject || '')} • ${esc(g.name || '')}</p>
+          <p class="text-[10px] text-white/70 truncate">${esc(price)}</p>
+        </div>
+      </div>`;
+  }
+
   async function loadShowcase() {
     const box = $('landingGroups');
     if (!box) return;
 
     try {
-      const res = await fetch('/api/public/groups?onlyFree=1');
+      const res = await fetch('/api/public/groups');
       const data = await res.json();
-      const groups = (data.groups || []).slice(0, 3);
+      const pool = data.groups || [];
 
-      if (groups.length === 0) {
+      if (pool.length === 0) {
         box.innerHTML = `
           <div class="sm:col-span-2 lg:col-span-3 p-8 rounded-3xl border border-dashed border-slate-200 text-center space-y-2">
             <p class="text-sm font-bold text-slate-700">Hazırda paylaşılmış qrup yoxdur</p>
@@ -47,31 +65,42 @@
         return;
       }
 
-      box.innerHTML = groups.map(g => {
-        const free = Number(g.freeSeats);
-        const seatsBadge = g.showSeats
-          ? `<span class="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">${free} boş yer</span>`
-          : '';
-        const priceText = g.showPrice ? feeLabel(g) : 'Qiymət: müəllimlə dəqiqləşdirin';
+      box.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3';
 
-        return `
-          <a href="/search?subject=${encodeURIComponent(g.subject)}" class="block p-5 rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-indigo-300 transition space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <span class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100 uppercase">${esc(g.subject)}</span>
-                <h3 class="text-sm font-extrabold text-slate-900 mt-1 truncate">${esc(g.name)}</h3>
-                <p class="text-[11px] text-slate-500">${esc(g.teacherName)}</p>
-              </div>
-              ${seatsBadge}
-            </div>
-            <div class="text-[11px] text-slate-600 space-y-0.5">
-              <div>🗓 ${esc(g.schedule || '—')}</div>
-              ${g.area ? `<div>📍 ${esc(g.area)}</div>` : ''}
-              <div>💰 ${esc(priceText)}</div>
-            </div>
-          </a>
-        `;
-      }).join('');
+      const TILE_COUNT = 10;
+      const tiles = [];
+
+      for (let i = 0; i < TILE_COUNT; i++) {
+        const g = pool[i % pool.length];
+        const wrap = document.createElement('div');
+        wrap.className = 'transition-all duration-500';
+        wrap.innerHTML = tileHtml(g);
+        wrap.style.cursor = 'pointer';
+        wrap.onclick = () => window.location.href = `/search?subject=${encodeURIComponent(g.subject || '')}`;
+        tiles.push(wrap);
+        box.appendChild(wrap);
+      }
+
+      // Hər 5 saniyədə təsadüfi bir kartı yumşaq şəkildə dəyiş
+      let nextIndex = TILE_COUNT;
+
+      setInterval(() => {
+        if (pool.length < 2) return;
+
+        const idx = Math.floor(Math.random() * tiles.length);
+        const wrap = tiles[idx];
+        const g = pool[nextIndex++ % pool.length];
+
+        wrap.style.opacity = '0';
+        wrap.style.transform = 'scale(0.96)';
+
+        setTimeout(() => {
+          wrap.innerHTML = tileHtml(g);
+          wrap.onclick = () => window.location.href = `/search?subject=${encodeURIComponent(g.subject || '')}`;
+          wrap.style.opacity = '1';
+          wrap.style.transform = 'scale(1)';
+        }, 500);
+      }, 5000);
     } catch (e) {
       box.innerHTML = `<p class="text-xs text-slate-400">Qruplar yüklənmədi.</p>`;
     }
