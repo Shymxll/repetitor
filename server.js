@@ -4562,12 +4562,17 @@ app.get('/api/admin/teachers-billing', (req, res) => {
       else if (!activeNow) debt = fee;
     }
 
+    // Abunə üçün ödənilmiş artıq aylar (cari ay çıxılmaqla)
+    const monthsAhead = paidTs > now ? Math.ceil((paidTs - now) / (30 * 86400000)) : 0;
+    const overpaid = hasStudents && debt <= 0.01 ? round2(Math.max(0, (monthsAhead - 1) * fee)) : 0;
+
     const paidNow = paidTs > now;
     const trialNow = trialTs > now;
 
     let state = 'paid';
     if (!hasStudents) state = 'no_students';
     else if (debt > 0.01) state = 'debt';
+    else if (overpaid > 0.01) state = 'prepaid';
     else if (balance > 0.01) state = 'credit';
     else if (paidNow) state = 'paid';
     else if (trialNow || (daysLeft !== null && daysLeft > 0)) state = 'trial';
@@ -4579,6 +4584,7 @@ app.get('/api/admin/teachers-billing', (req, res) => {
       balance,
       hasStudents,
       debt,
+      overpaid,
       daysLeft,
       activeUntil: activeUntil ? new Date(activeUntil).toISOString() : null,
       trialExpiresAt: t.trialExpiresAt || null,
