@@ -2283,47 +2283,79 @@ function renderStudentTasksDetail() {
     return;
   }
 
-  container.innerHTML = asgs.map(a => {
-    const sub = subs.find(s => s.assignment && s.assignment.id === a.id);
-    const isDone = !!sub;
-    const isPublished = !!a.resultsPublished;
+  const dayKey = (d) => {
+    const x = new Date(d);
+    return isNaN(x.getTime()) ? '' : x.toISOString().slice(0, 10);
+  };
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const yesterdayKey = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 
-    return `
-      <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition">
-        <div>
-          <div class="flex items-center space-x-2 flex-wrap gap-1">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-              ${isDone ? '✓ Yerinə yetirildi' : '⏳ Təhvil verilməyib'}
-            </span>
-            <span class="text-[10px] font-bold text-slate-400 uppercase">${a.topic || 'Mövzu'}</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPublished ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'}">
-              ${isPublished ? '👁️ Cavablar Açıqdır' : '🔒 Cavablar Gizlidir'}
-            </span>
-          </div>
-          <h4 class="text-xs font-bold text-slate-900 mt-1">${a.title}</h4>
-          ${isDone ? `
-            <div class="flex items-center space-x-2 text-[11px] text-slate-600 mt-1">
-              <span class="font-bold text-emerald-700">Bal: ${sub.submission.score}/${sub.submission.maxScore} (${sub.submission.percentage}%)</span>
-              <span>•</span>
-              <span>Müddət: ${sub.submission.durationMinutes} dəq</span>
+  const groupLabel = (d) => {
+    const k = dayKey(d);
+    if (!k) return 'Tarix yoxdur';
+    if (k === todayKey) return 'Bu gün';
+    if (k === yesterdayKey) return 'Dünən';
+    return new Date(d).toLocaleDateString('az-AZ');
+  };
+
+  const sorted = [...asgs].sort((a, b) =>
+    new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0)
+  );
+
+  const grouped = {};
+  sorted.forEach(a => {
+    const label = groupLabel(a.createdAt || a.date);
+    if (!grouped[label]) grouped[label] = [];
+    grouped[label].push(a);
+  });
+
+  container.innerHTML = Object.entries(grouped).map(([label, items]) => `
+    <div class="space-y-2">
+      <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide pt-1">${label}</div>
+      ${items.map(a => {
+        const sub = subs.find(s => s.assignment && s.assignment.id === a.id);
+        const isDone = !!sub;
+        const isPublished = !!a.resultsPublished;
+
+        return `
+          <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition">
+            <div>
+              <div class="flex items-center space-x-2 flex-wrap gap-1">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${isDone ? '✓ Yerinə yetirildi' : '⏳ Təhvil verilməyib'}
+                </span>
+                <span class="text-[10px] font-bold text-slate-400 uppercase">${a.topic || 'Mövzu'}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPublished ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'}">
+                  ${isPublished ? '👁️ Cavablar Açıqdır' : '🔒 Cavablar Gizlidir'}
+                </span>
+              </div>
+              <h4 class="text-xs font-bold text-slate-900 mt-1">${a.title}</h4>
+              <div class="text-[10px] text-slate-400 mt-1">📅 ${a.createdAt || a.date ? new Date(a.createdAt || a.date).toLocaleDateString('az-AZ') : '—'}</div>
+              ${isDone ? `
+                <div class="flex items-center space-x-2 text-[11px] text-slate-600 mt-1">
+                  <span class="font-bold text-emerald-700">Bal: ${sub.submission.score}/${sub.submission.maxScore} (${sub.submission.percentage}%)</span>
+                  <span>•</span>
+                  <span>Müddət: ${sub.submission.durationMinutes} dəq</span>
+                </div>
+              ` : ''}
             </div>
-          ` : ''}
-        </div>
-        <div class="flex items-center space-x-2 flex-shrink-0">
-          <button onclick="togglePublishResults('${a.id}', ${!isPublished})" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${isPublished ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200' : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-sm'}" title="${isPublished ? 'Cavabları yenidən gizlə' : 'Şagirdlər düz/səhvlərini görsün'}">
-            ${isPublished ? '🔒 Gizlə' : '👁️ Cavabları Aç'}
-          </button>
-          ${isDone ? `
-            <button onclick="viewFullSubmissionDetail('${sub.submission.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
-              Ətraflı Bax →
-            </button>
-          ` : `
-            <span class="text-[11px] text-slate-400 italic">Həll edilməyib</span>
-          `}
-        </div>
-      </div>
-    `;
-  }).join('');
+            <div class="flex items-center space-x-2 flex-shrink-0">
+              <button onclick="togglePublishResults('${a.id}', ${!isPublished})" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${isPublished ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200' : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-sm'}" title="${isPublished ? 'Cavabları yenidən gizlə' : 'Şagirdlər düz/səhvlərini görsün'}">
+                ${isPublished ? '🔒 Gizlə' : '👁️ Cavabları Aç'}
+              </button>
+              ${isDone ? `
+                <button onclick="viewFullSubmissionDetail('${sub.submission.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                  Ətraflı Bax →
+                </button>
+              ` : `
+                <span class="text-[11px] text-slate-400 italic">Həll edilməyib</span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `).join('');
 }
 
 async function togglePublishResults(assignmentId, publish) {
