@@ -111,7 +111,7 @@ function startStudentRefresh() {
     if (window.currentLiveOnlineEnr) refreshStudentData();
   }, 60000);
 
-  setInterval(refreshStudentData, 5 * 60 * 1000);
+  setInterval(refreshStudentData, 10 * 60 * 1000);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshStudentData();
