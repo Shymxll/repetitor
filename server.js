@@ -1834,8 +1834,17 @@ app.get('/api/reports/whatsapp', (req, res) => {
   const recentSubmission = studentSubs.length > 0 ? studentSubs[0] : null;
   const paymentStatus = db.getStudentPaymentStatus(student.id, student.groupId);
 
-  const encodedMsg = ai.buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus });
-  const rawPhone = (student.parentPhone || "").replace(/[^0-9]/g, '');
+  const encodedMsg = ai.buildParentWhatsAppMessage({
+    teacher, student, group, recentSubmission, paymentStatus,
+    baseUrl: `${req.protocol}://${req.get('host')}`
+  });
+
+  // Telefonu beynəlxalq formatа gətir (Azərbaycan: 994...)
+  let rawPhone = (student.parentPhone || '').replace(/[^0-9]/g, '');
+  if (rawPhone.startsWith('00')) rawPhone = rawPhone.slice(2);
+  if (rawPhone.startsWith('0')) rawPhone = '994' + rawPhone.slice(1);
+  else if (rawPhone.length === 9) rawPhone = '994' + rawPhone;
+
   const waUrl = rawPhone ? `https://wa.me/${rawPhone}?text=${encodedMsg}` : `https://wa.me/?text=${encodedMsg}`;
 
   res.json({ success: true, waUrl, previewText: decodeURIComponent(encodedMsg) });

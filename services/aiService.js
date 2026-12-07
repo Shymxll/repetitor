@@ -1406,9 +1406,10 @@ function generateComprehensiveStudentProfile({ student, submissions = [], assign
   };
 }
 
-function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus }) {
+function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus, baseUrl }) {
   const parentName = student.parentName || "Valideyn";
   const studentName = student.name;
+  const publicBase = String(baseUrl || 'https://repetitor.avasu.org').replace(/\/$/, '');
   const scoreText = recentSubmission ? `${recentSubmission.score}/${recentSubmission.maxScore} (${recentSubmission.percentage}%)` : "İştirak edilib";
   const moodText = recentSubmission?.psychologicalStatus?.moodLabel || "Normal";
 
@@ -1435,7 +1436,7 @@ Mən ${studentName}-in ${teacher.subject} müəllimi ${teacher.name}.
 ${recentSubmission?.detailedAnalytics?.parentExplanation || recentSubmission?.aiFeedback || 'Dərslərdə nizamlı iştirak edir.'}
 
 📊 Övladınızın canlı tərəqqi kartı, ödəniş balansı və həlləri:
-🔗 http://localhost:3000/parent.html?code=${student.studentCode}
+🔗 ${publicBase}/parent.html?code=${student.studentCode}
 
 Uğurlar arzulayıram!`;
 
