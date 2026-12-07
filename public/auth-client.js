@@ -1,10 +1,29 @@
-/* Auth token-ı bütün fetch sorğularına avtomatik əlavə edir */
+/* Auth token-ı səhifəyə uyğun seçib bütün fetch sorğularına əlavə edir.
+   Eyni brauzerdə müəllim/şagird/admin açıq olsa da tokenlər qarışmır. */
 (function () {
   const originalFetch = window.fetch.bind(window);
 
+  function pickToken() {
+    const path = window.location.pathname;
+
+    if (path.indexOf('/teacher') === 0 || path.indexOf('/teacher.') !== -1) {
+      return localStorage.getItem('teacher_token') || localStorage.getItem('auth_token');
+    }
+
+    if (path.indexOf('/student') === 0 || path.indexOf('/student.') !== -1) {
+      return localStorage.getItem('student_token') || localStorage.getItem('auth_token');
+    }
+
+    if (path.indexOf('/yonetim') === 0 || path.indexOf('/admin') === 0) {
+      return localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
+    }
+
+    return localStorage.getItem('auth_token');
+  }
+
   window.fetch = function (input, init) {
     const options = init ? { ...init } : {};
-    const token = localStorage.getItem('auth_token');
+    const token = pickToken();
 
     if (token) {
       const headers = new Headers(options.headers || {});

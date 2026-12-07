@@ -97,7 +97,7 @@ function startStudentRefresh() {
       if (!data.success) return;
 
       currentStudentData = data;
-      if (data.token) localStorage.setItem('auth_token', data.token);
+      if (data.token) localStorage.setItem('student_token', data.token);
       sessionStorage.setItem('repetitor_student', JSON.stringify(currentStudentData));
 
       if (typeof renderAssignmentsList === 'function') renderAssignmentsList();
