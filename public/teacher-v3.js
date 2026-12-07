@@ -2905,12 +2905,14 @@
         body: JSON.stringify({ teacherId: activeTeacher.id, amount })
       });
       const data = await res.json();
-      if (!data.success) return alert(data.message || 'Sorğu yaradıla bilmədi');
+      if (!data.success) return alert(data.message || 'Ödəniş başladıla bilmədi');
 
-      alert(data.message || 'Balans artırma sorğusu yaradıldı.');
+      if (data.payUrl) {
+        window.location.href = data.payUrl;
+        return;
+      }
 
-      if (typeof openTeacherFinance === 'function') openTeacherFinance();
-      else refreshTeacherWallet();
+      alert(data.message || 'Ödəniş linki alınmadı.');
     } catch (e) {
       alert('Xəta: ' + e.message);
     }

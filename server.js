@@ -4173,15 +4173,21 @@ app.post('/api/epoint/callback', (req, res) => {
 
     const teacher = (dbData.teachers || []).find(t => t.id === txn.teacherId);
     if (teacher) {
-      const base = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil) : new Date();
-      base.setMonth(base.getMonth() + (Number(txn.months) || 1));
-      teacher.subscriptionPaidUntil = base.toISOString();
-      teacher.status = 'active';
+      if (txn.type === 'topup') {
+        // Yalnız kassaya balans artırma
+        teacher.walletBalance = round2((teacher.walletBalance || 0) + (Number(txn.amount) || 0));
+        addLedger(dbData, teacher.id, Number(txn.amount) || 0, 'topup', 'Epoint ilə balans artırma');
+      } else {
+        const base = teacher.subscriptionPaidUntil ? new Date(teacher.subscriptionPaidUntil) : new Date();
+        base.setMonth(base.getMonth() + (Number(txn.months) || 1));
+        teacher.subscriptionPaidUntil = base.toISOString();
+        teacher.status = 'active';
 
-      // Ödənişi balansa yaz və yuxarı səviyyələrə komissiya paylaşdır
-      teacher.walletBalance = round2((teacher.walletBalance || 0) + (Number(txn.amount) || 0));
-      addLedger(dbData, teacher.id, Number(txn.amount) || 0, 'payment', `${txn.months} aylıq Epoint ödənişi`);
-      cascadeCommission(dbData, teacher.id, Number(txn.amount) || 0);
+        // Ödənişi balansa yaz və yuxarı səviyyələrə komissiya paylaşdır
+        teacher.walletBalance = round2((teacher.walletBalance || 0) + (Number(txn.amount) || 0));
+        addLedger(dbData, teacher.id, Number(txn.amount) || 0, 'payment', `${txn.months} aylıq Epoint ödənişi`);
+        cascadeCommission(dbData, teacher.id, Number(txn.amount) || 0);
+      }
     }
   } else {
     txn.status = 'failed';
@@ -4920,8 +4926,8 @@ app.post('/api/teacher/wallet/pay-debt', (req, res) => {
   });
 });
 
-// Balansı kartla artırmaq (pul biznes kartına köçürülür, virtual kassaya dərhal yazılır)
-app.post('/api/teacher/wallet/topup', (req, res) => {
+// Balansı yalnız Epoint (kart) ilə artırmaq
+app.post('/api/teacher/wallet/topup', async (req, res) => {
   const { teacherId, amount } = req.body;
   const dbData = db.getDb();
   const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
@@ -4930,15 +4936,51 @@ app.post('/api/teacher/wallet/topup', (req, res) => {
   const value = round2(Number(amount) || 0);
   if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil.' });
 
-  teacher.walletBalance = round2((teacher.walletBalance || 0) + value);
-  addLedger(dbData, teacher.id, value, 'topup', 'Kartdan balans artırma');
+  const settings = db.getSettings() || {};
+  if (!settings.epointEnabled || !settings.epointPublicKey) {
+    return res.status(400).json({
+      success: false,
+      code: 'EPOINT_NOT_CONFIGURED',
+      message: 'Kartla balans artırma hələ aktiv deyil (Epoint konfiqurasiyası gözlənilir).'
+    });
+  }
+
+  const orderId = `topup_${teacher.id}_${Date.now()}`;
+
+  if (!dbData.subscriptionTransactions) dbData.subscriptionTransactions = [];
+  dbData.subscriptionTransactions.unshift({
+    id: orderId,
+    teacherId: teacher.id,
+    teacherName: teacher.name,
+    amount: value,
+    months: 0,
+    type: 'topup',
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  });
   db.saveDb(dbData);
 
-  res.json({
-    success: true,
-    walletBalance: teacher.walletBalance,
-    message: `${value} AZN virtual kassanıza əlavə olundu.`
-  });
+  try {
+    const result = await createEpointPayment(req, {
+      amount: value,
+      orderId,
+      description: `${teacher.name} — balans artırma`
+    });
+
+    const data = result.data || {};
+    const payUrl = data.redirect_url || data.redirectUrl || data.payment_url || data.url;
+
+    if (!result.ok || !payUrl) {
+      return res.status(502).json({
+        success: false,
+        message: data.message || data.error || 'Epoint ödəniş linki alınmadı.'
+      });
+    }
+
+    res.json({ success: true, orderId, payUrl });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Epoint xətası: ' + e.message });
+  }
 });
 
 // Abunə haqqını balansdan ödə
