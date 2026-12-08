@@ -5193,12 +5193,13 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
   const fromWallet = round2(gross - useCommission);
 
   if (useCommission > 0) {
+    addLedger(dbData, teacher.id, useCommission, 'commission', 'Komandadan gələn faiz (abunəyə)');
     addLedger(dbData, teacher.id, -useCommission, 'commission_use', 'Komandadan gələn faiz abunəyə xərcləndi');
   }
 
   teacher.walletBalance = round2(balance - fromWallet);
   teacher.lastChargeMonth = new Date().toISOString().slice(0, 7);
-  addLedger(dbData, teacher.id, -gross, 'monthly_charge', `${months} aylıq abunə ödənişi`);
+  addLedger(dbData, teacher.id, -fromWallet, 'monthly_charge', `${months} aylıq abunə ödənişi`);
 
   const anchorTs = Math.max(
     new Date(teacher.subscriptionPaidUntil || 0).getTime(),
@@ -5426,6 +5427,21 @@ app.post('/api/admin/wallet-adjust', (req, res) => {
   db.saveDb(dbData);
 
   res.json({ success: true, walletBalance: teacher.walletBalance });
+});
+
+// Yalnız ledger düzəlişi (balansa toxunmadan) — uçot uyğunluğu üçün
+app.post('/api/admin/ledger-adjust', (req, res) => {
+  const { teacherId, amount, note } = req.body;
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });
+
+  const value = round2(Number(amount) || 0);
+  if (!value) return res.status(400).json({ success: false, message: 'Məbləğ sıfırdır' });
+
+  addLedger(dbData, teacher.id, value, 'adjustment', note || 'Uçot düzəlişi');
+  db.saveDb(dbData);
+  res.json({ success: true });
 });
 
 // Bütün ödəniş/qaimə tarixçəsini təmizlə (test məlumatları üçün)
