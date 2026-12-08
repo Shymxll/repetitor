@@ -16,10 +16,11 @@
     header .overflow-x-auto > * { flex: 0 0 auto; }
     #teacherNotifDropdown { position: fixed; top: 76px; right: 12px; width: min(20rem, calc(100vw - 24px)); }
     @media (max-width: 640px) {
-      #teacherTabsNav { padding-left: 8px; padding-right: 8px; }
-      #teacherTabsNav .tab-btn { padding: 8px 10px; font-size: 11px; }
-      header .max-w-7xl { position: relative; padding-right: 84px; }
+      #teacherTabsNav { padding-left: 8px; padding-right: 8px; margin-top: 2px; }
+      #teacherTabsNav .tab-btn { padding: 10px 12px; font-size: 11px; }
+      header .max-w-7xl { position: relative; }
       #langSelect { position: absolute; top: 10px; right: 12px; z-index: 40; }
+      header .overflow-x-auto { padding-bottom: 6px; }
     }
   </style>
 </head>
@@ -31,7 +32,7 @@
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 py-2 sm:h-16">
         
         <!-- Loqo və Ad -->
-        <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-3 pr-16 sm:pr-0">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-100 font-bold text-xl">
             R
           </div>
@@ -43,19 +44,16 @@
               Müəllim
             </button>
           </div>
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="ml-1 flex-shrink-0 px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-bold rounded-xl transition">
+            🌙 Gecə
+          </button>
         </div>
-
-        <!-- Sağ Alətlər: Dil, Gecə/Gündüz, Müəllim Adı və Çıxış -->
         <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto max-w-full pb-1 sm:pb-0">
           <select id="langSelect" onchange="changeLanguage(this.value)" class="flex-shrink-0 text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
             <option value="az">🇦🇿 AZ</option>
             <option value="ru">🇷🇺 RU</option>
             <option value="en">🇬🇧 EN</option>
           </select>
-
-          <button id="themeToggleBtn" onclick="toggleTheme()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
-            🌙 Gecə
-          </button>
 
           <!-- Bildiriş Zəngi -->
           <div class="relative">
