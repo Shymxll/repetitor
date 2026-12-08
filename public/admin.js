@@ -1050,7 +1050,12 @@ async function loadAdminNetwork() {
           <div class="min-w-0">
             <span class="font-bold text-slate-800">${n.referredBy ? '↳ ' : '👑 '}${n.name}</span>
             <span class="text-slate-400">· ${n.subject || '—'} · ${n.activeMonths} ay aktiv</span>
-            <div class="text-[10px] text-slate-400">@${n.username || '—'} · kod: ${n.referralCode || '—'} · <b>Komandası: ${team} nəfər</b> · Üstü: ${parent}</div>
+            <div class="flex flex-wrap items-center gap-1 mt-1 text-[10px] text-slate-500">
+              <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">@${n.username || '—'}</span>
+              <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">kod: ${n.referralCode || '—'}</span>
+              <span class="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-full font-bold">👥 Komandası: ${team} nəfər</span>
+              <span class="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded-full">⬆ Üstü: ${parent}</span>
+            </div>
           </div>
           <div class="flex items-center gap-1">
             <input id="rate_${n.id}" type="number" min="0" max="90" value="${n.commissionRate}" class="w-14 px-2 py-1 rounded-lg border border-slate-200 text-center font-bold">
@@ -1059,8 +1064,10 @@ async function loadAdminNetwork() {
           </div>
         </div>
         <div class="flex items-center justify-between mt-1">
-          <span class="text-[10px] text-slate-500">
-            Komandadan gələn pul: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
+          <span class="flex flex-wrap items-center gap-1 text-[10px]">
+            <span class="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-full font-bold">Komandadan: ${n.accrued} AZN</span>
+            <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">Ödənilib: ${n.paid} AZN</span>
+            <span class="px-2 py-0.5 ${n.balance > 0 ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-white border-slate-200 text-slate-600'} border rounded-full font-bold">Qalıq: ${n.balance} AZN</span>
           </span>
           <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
         </div>
