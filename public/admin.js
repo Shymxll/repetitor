@@ -1041,7 +1041,7 @@ async function saveDefaultCommissionRate() {  const value = Number(document.getE
   }
 }
 
-async function printNetworkMap() {
+async function printNetworkMap(teacherId) {
   try {
     const res = await fetch('/api/admin/network');
     const data = await res.json();
@@ -1049,7 +1049,8 @@ async function printNetworkMap() {
     const byId = {};
     nodes.forEach(n => { byId[n.id] = n; });
 
-    const roots = nodes.filter(n => !n.referredBy || !byId[n.referredBy]);
+    const root = teacherId ? byId[teacherId] : null;
+    const roots = root ? [root] : nodes.filter(n => !n.referredBy || !byId[n.referredBy]);
     const render = (node, level) => {
       const kids = nodes.filter(x => x.referredBy === node.id);
       const arrow = level > 0 ? '↳ ' : '';
@@ -1061,10 +1062,9 @@ async function printNetworkMap() {
 
     const html = `<html><head><title>Komanda xəritəsi</title>
       <style>body{font-family:Arial;padding:24px;color:#0f172a}h1{font-size:18px}hr{margin:12px 0}</style>
-      </head><body><h1>RepetitorAI — Komanda xəritəsi</h1><div>${new Date().toLocaleString('az-AZ')}</div><hr>
+      </head><body><h1>RepetitorAI — ${root ? root.name + ' komandasının xəritəsi' : 'Komanda xəritəsi'}</h1><div>${new Date().toLocaleString('az-AZ')}</div><hr>
       ${roots.map(r => render(r, 0)).join('')}
       <script>window.print()<\/script></body></html>`;
-
     const w = window.open('', '_blank');
     if (!w) return alert('Pop-up bloklandı. İcazə verin.');
     w.document.write(html);
@@ -1141,7 +1141,10 @@ async function loadAdminNetwork() {
             <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">Ödənilib: ${n.paid} AZN</span>
             <span class="px-2 py-0.5 ${n.balance > 0 ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-white border-slate-200 text-slate-600'} border rounded-full font-bold">Qalıq: ${n.balance} AZN</span>
           </span>
-          <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
+          <span class="flex items-center gap-1">
+            <button onclick="printNetworkMap('${n.id}')" title="Bu müəllimin xəritəsini çap et" class="px-2 py-1 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-bold">🖨</button>
+            <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
+          </span>
         </div>
       </div>`;
     }).join('');
