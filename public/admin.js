@@ -1380,6 +1380,30 @@ async function addPlatformExpense() {
   }
 }
 
+async function resetFinanceWithCode() {
+  const code = prompt('Maliyyə dövriyyəsini sıfırlamaq üçün kod (8989):');
+  if (code === null) return;
+  if (String(code).trim() !== '8989') return alert('Kod yanlışdır.');
+
+  if (!confirm('Bütün ödənişlər, balanslar, komissiyalar, xərclər və abunə tarixləri silinəcək. Davam edilsin?')) return;
+
+  try {
+    const res = await fetch('/api/admin/clear-payments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Sıfırlanmadı');
+
+    alert('Maliyyə dövriyyəsi sıfırlandı.');
+    loadAdminData();
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 async function quickAddExpense() {
   const amount = Number(prompt('Xərc məbləği (AZN):'));
   if (!(amount > 0)) return alert('Məbləğ düzgün deyil.');
