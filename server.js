@@ -595,7 +595,7 @@ app.post('/api/teachers', (req, res) => {
     trialExpiresAt: new Date(Date.now() + 86400000 * trial).toISOString(),
     referralCode: `ref_${cleanNick}_${Math.floor(1000 + Math.random() * 9000)}`,
     referredBy: referredBy || null,
-    commissionRate: 0,
+    commissionRate: Number((db.getSettings() || {}).defaultCommissionRate) || 0,
     createdAt: new Date().toISOString()
   };
 
@@ -4776,11 +4776,22 @@ app.get('/api/admin/network', (req, res) => {
     };
   });
 
-  res.json({ success: true, teachers: nodes, ledger, payouts });
+  res.json({ success: true, teachers: nodes, ledger, payouts, defaultRate: Number((db.getSettings() || {}).defaultCommissionRate) || 0 });
 });
 
-app.post('/api/admin/commission', (req, res) => {
-  const { teacherId, rate } = req.body;
+// Standart komissiya faizi — yeni müəllimlərə avtomatik tətbiq olunur
+app.get('/api/admin/commission-default', (req, res) => {
+  const settings = db.getSettings() || {};
+  res.json({ success: true, rate: Number(settings.defaultCommissionRate) || 0 });
+});
+
+app.post('/api/admin/commission-default', (req, res) => {
+  const rate = Math.min(90, Math.max(0, Number(req.body.rate) || 0));
+  db.updateSettings({ defaultCommissionRate: rate });
+  res.json({ success: true, rate });
+});
+
+app.post('/api/admin/commission', (req, res) => {  const { teacherId, rate } = req.body;
   const dbData = db.getDb();
   const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
   if (!teacher) return res.status(404).json({ success: false, message: 'Müəllim tapılmadı' });

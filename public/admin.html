@@ -381,6 +381,20 @@
             <option value="debt">Borcu olanlar</option>
             <option value="credit">Qalığı olanlar</option>
           </select>
+          <select id="networkTeamFilter" onchange="filterAdminNetwork()" class="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+            <option value="all">Komanda: hamısı</option>
+            <option value="team">Komandası olanlar</option>
+            <option value="solo">Komandasız</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs bg-indigo-50/60 border border-indigo-100 rounded-2xl p-2.5">
+          <span class="font-bold text-slate-700">Standart faiz:</span>
+          <input id="defaultCommissionRate" type="number" min="0" max="90" class="w-16 px-2 py-1.5 rounded-lg border border-slate-200 text-center font-bold">
+          <span class="text-slate-500">%</span>
+          <button onclick="saveDefaultCommissionRate()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">Yadda saxla</button>
+          <span class="text-[10px] text-slate-500">Yeni müəllimlərə avtomatik tətbiq olunur</span>
+          <button onclick="printNetworkMap()" class="ml-auto px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-bold">🖨 Xəritəni çap et</button>
         </div>
         <div id="adminNetworkList" class="space-y-1.5 text-[11px] text-slate-600">Yüklənir...</div>
 

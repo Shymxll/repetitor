@@ -934,6 +934,7 @@ function filterAdminTeachers() {
 function filterAdminNetwork() {
   const q = (document.getElementById('networkFilter')?.value || '').toLowerCase().trim();
   const debt = document.getElementById('networkDebtFilter')?.value || 'all';
+  const team = document.getElementById('networkTeamFilter')?.value || 'all';
 
   document.querySelectorAll('#adminNetworkList > div').forEach(row => {
     const text = row.innerText.toLowerCase();
@@ -942,8 +943,64 @@ function filterAdminNetwork() {
     if (show && debt === 'debt') show = text.includes('qalıq:') && !text.includes('qalıq: 0');
     if (show && debt === 'credit') show = text.includes('qalıq: 0') === false;
 
+    if (show && team !== 'all') {
+      const count = Number(row.getAttribute('data-team') || 0);
+      if (team === 'team') show = count > 0;
+      else if (team === 'solo') show = count === 0;
+    }
+
     row.classList.toggle('hidden', !show);
   });
+}
+
+async function saveDefaultCommissionRate() {
+  const value = Number(document.getElementById('defaultCommissionRate')?.value) || 0;
+
+  try {
+    const res = await fetch('/api/admin/commission-default', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rate: value })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanılmadı');
+    alert('Standart faiz yadda saxlanıldı: ' + data.rate + '%');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function printNetworkMap() {
+  try {
+    const res = await fetch('/api/admin/network');
+    const data = await res.json();
+    const nodes = data.teachers || [];
+    const byId = {};
+    nodes.forEach(n => { byId[n.id] = n; });
+
+    const roots = nodes.filter(n => !n.referredBy || !byId[n.referredBy]);
+    const render = (node, level) => {
+      const kids = nodes.filter(x => x.referredBy === node.id);
+      const arrow = level > 0 ? '↳ ' : '';
+      const pad = level * 24;
+      return `<div style="margin-left:${pad}px;margin-top:6px;font-size:13px">
+        ${arrow}<b>${node.name}</b> — ${node.commissionRate || 0}% · Komandası: ${kids.length} nəfər · Gəlir: ${node.accrued || 0} AZN
+      </div>` + kids.map(k => render(k, level + 1)).join('');
+    };
+
+    const html = `<html><head><title>Komanda xəritəsi</title>
+      <style>body{font-family:Arial;padding:24px;color:#0f172a}h1{font-size:18px}hr{margin:12px 0}</style>
+      </head><body><h1>RepetitorAI — Komanda xəritəsi</h1><div>${new Date().toLocaleString('az-AZ')}</div><hr>
+      ${roots.map(r => render(r, 0)).join('')}
+      <script>window.print()<\/script></body></html>`;
+
+    const w = window.open('', '_blank');
+    if (!w) return alert('Pop-up bloklandı. İcazə verin.');
+    w.document.write(html);
+    w.document.close();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
 }
 
 async function loadAdminNetwork() {
@@ -954,6 +1011,9 @@ async function loadAdminNetwork() {
     const res = await fetch('/api/admin/network');
     const data = await res.json();
     const nodes = data.teachers || [];
+
+    const defaultRateEl = document.getElementById('defaultCommissionRate');
+    if (defaultRateEl) defaultRateEl.value = Number(data.defaultRate) || 0;
     const byId = {};
     nodes.forEach(n => { byId[n.id] = n; });
 
@@ -971,13 +1031,26 @@ async function loadAdminNetwork() {
 
     const sorted = nodes.slice().sort((a, b) => depthOf(a) - depthOf(b) || String(a.name).localeCompare(String(b.name), 'az'));
 
-    box.innerHTML = sorted.map(n => `
-      <div class="p-2 rounded-xl border border-slate-200 bg-slate-50" style="margin-left:${depthOf(n) * 18}px">
+    const teamCount = (n) => {
+      let count = 0;
+      const walk = (id) => {
+        nodes.filter(x => x.referredBy === id).forEach(x => { count++; walk(x.id); });
+      };
+      walk(n.id);
+      return count;
+    };
+
+    box.innerHTML = sorted.map(n => {
+      const team = teamCount(n);
+      const parent = n.referredBy && byId[n.referredBy] ? byId[n.referredBy].name : '—';
+
+      return `
+      <div data-team="${team}" class="p-2 rounded-xl border border-slate-200 bg-slate-50" style="margin-left:${depthOf(n) * 18}px">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <span class="font-bold text-slate-800">${n.referredBy ? '↳ ' : '👑 '}${n.name}</span>
             <span class="text-slate-400">· ${n.subject || '—'} · ${n.activeMonths} ay aktiv</span>
-            <div class="text-[10px] text-slate-400">@${n.username || '—'} · kod: ${n.referralCode || '—'} · ${n.children.length} alt istifadəçi</div>
+            <div class="text-[10px] text-slate-400">@${n.username || '—'} · kod: ${n.referralCode || '—'} · <b>Komandası: ${team} nəfər</b> · Üstü: ${parent}</div>
           </div>
           <div class="flex items-center gap-1">
             <input id="rate_${n.id}" type="number" min="0" max="90" value="${n.commissionRate}" class="w-14 px-2 py-1 rounded-lg border border-slate-200 text-center font-bold">
@@ -987,12 +1060,14 @@ async function loadAdminNetwork() {
         </div>
         <div class="flex items-center justify-between mt-1">
           <span class="text-[10px] text-slate-500">
-            Altdan komissiya: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
+            Komandadan gələn pul: <b class="text-emerald-700">${n.accrued} AZN</b> · Ödənilib: <b>${n.paid} AZN</b> · Qalıq: <b class="${n.balance > 0 ? 'text-rose-600' : 'text-slate-600'}">${n.balance} AZN</b>
           </span>
           <button onclick="recordPayout('${n.id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold">Nağd ödəniş</button>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
+
+    filterAdminNetwork();
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Şəbəkə yüklənmədi.</p>';
   }
