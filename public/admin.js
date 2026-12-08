@@ -980,9 +980,9 @@ function showNetworkTeam(teacherId) {
   const rows = [];
   const walk = (id, level) => {
     nodes.filter(x => x.referredBy === id).forEach(x => {
-      rows.push(`<div class="p-2 rounded-xl border border-slate-100 bg-slate-50" style="margin-left:${level * 14}px">
+      rows.push(`<button onclick="focusNetworkMember('${x.id}')" class="w-full text-left p-2 rounded-xl border border-slate-100 bg-slate-50 hover:bg-indigo-50" style="margin-left:${level * 14}px">
         <b>${x.name}</b> · ${x.subject || '—'} · ${x.commissionRate || 0}% · gəlir: ${x.accrued || 0} AZN
-      </div>`);
+      </button>`);
       walk(x.id, level + 1);
     });
   };
@@ -1004,13 +1004,25 @@ function showNetworkUpline(teacherId) {
   while (current && current.referredBy && byId[current.referredBy] && !seen.has(current.referredBy)) {
     seen.add(current.referredBy);
     const up = byId[current.referredBy];
-    rows.push(`<div class="p-2 rounded-xl border border-slate-100 bg-slate-50">
+    rows.push(`<button onclick="focusNetworkMember('${up.id}')" class="w-full text-left p-2 rounded-xl border border-slate-100 bg-slate-50 hover:bg-indigo-50">
       ⬆ <b>${up.name}</b> · ${up.subject || '—'} · ${up.commissionRate || 0}%
-    </div>`);
+    </button>`);
     current = up;
   }
 
   networkModal(`⬆ ${byId[teacherId] ? byId[teacherId].name : ''} — üstü`, rows.length ? rows.join('') : '<p class="text-slate-400">Üstü yoxdur (kök müəllimdir).</p>');
+}
+
+function focusNetworkMember(id) {
+  const modal = document.getElementById('networkListModal');
+  if (modal) modal.remove();
+
+  const row = document.getElementById('netrow_' + id);
+  if (!row) return;
+
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('ring-2', 'ring-indigo-400');
+  setTimeout(() => row.classList.remove('ring-2', 'ring-indigo-400'), 2500);
 }
 
 async function saveDefaultCommissionRate() {  const value = Number(document.getElementById('defaultCommissionRate')?.value) || 0;
@@ -1070,6 +1082,7 @@ async function loadAdminNetwork() {
     const res = await fetch('/api/admin/network');
     const data = await res.json();
     const nodes = data.teachers || [];
+    window.adminNetworkNodes = nodes;
 
     const defaultRateEl = document.getElementById('defaultCommissionRate');
     if (defaultRateEl) defaultRateEl.value = Number(data.defaultRate) || 0;
@@ -1104,7 +1117,7 @@ async function loadAdminNetwork() {
       const parent = n.referredBy && byId[n.referredBy] ? byId[n.referredBy].name : '—';
 
       return `
-      <div data-team="${team}" class="p-2 rounded-xl border border-slate-200 bg-slate-50" style="margin-left:${depthOf(n) * 18}px">
+      <div id="netrow_${n.id}" data-team="${team}" class="p-2 rounded-xl border border-slate-200 bg-slate-50" style="margin-left:${depthOf(n) * 18}px">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <span class="font-bold text-slate-800">${n.referredBy ? '↳ ' : '👑 '}${n.name}</span>
