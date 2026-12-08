@@ -1871,9 +1871,9 @@
         <div class="space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white">
-              <div class="text-[10px] font-bold text-indigo-200 uppercase">Platforma kassası</div>
-              <div class="text-2xl font-extrabold">${round2Ui((Number(f.cash) || 0) + (Number(f.networkIncome) || 0))} AZN</div>
-              <div class="text-[10px] text-indigo-200 mt-1">Daxil etdiyiniz ${round2Ui(f.cash)} + komandadan ${round2Ui(f.networkIncome)}</div>
+              <div class="text-[10px] font-bold text-indigo-200 uppercase">Sizin platforma balansınız</div>
+              <div class="text-2xl font-extrabold">${round2Ui(f.cash)} AZN</div>
+              <div class="text-[10px] text-indigo-200 mt-1">Komandadan ayrıca: ${round2Ui(f.networkIncome)} AZN</div>
             </div>
 
             <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">

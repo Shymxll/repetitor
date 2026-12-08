@@ -5214,7 +5214,8 @@ app.post('/api/teacher/wallet/pay-subscription', (req, res) => {
     success: true,
     walletBalance: teacher.walletBalance,
     subscriptionPaidUntil: teacher.subscriptionPaidUntil,
-    message: `${months} aylıq abunə kassadan ödənildi.`
+    breakdown: { gross, commission: useCommission, wallet: fromWallet },
+    message: `${months} aylıq abunə ödənildi: komandadan ${useCommission} AZN, şəxsi balansdan ${fromWallet} AZN.`
   });
 });
 
