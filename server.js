@@ -5319,6 +5319,35 @@ app.get('/api/admin/finance', (req, res) => {
       };
     });
 
+  const commissionUse = (dbData.walletLedger || [])
+    .filter(l => l.type === 'commission_use' && Number(l.amount) < 0 && inRange(l.createdAt || l.date))
+    .map(l => {
+      const teacher = (dbData.teachers || []).find(t => t.id === l.teacherId);
+      return {
+        id: l.id,
+        date: String(l.createdAt || l.date).slice(0, 10),
+        teacherName: teacher ? teacher.name : (l.teacherId || 'Müəllim'),
+        amount: Math.abs(Number(l.amount) || 0)
+      };
+    });
+
+  const commissionIncome = commissionUse.map(c => ({
+    id: 'ci_' + c.id,
+    date: c.date,
+    teacherName: c.teacherName,
+    type: 'Abunə (komissiya ilə)',
+    amount: c.amount
+  }));
+
+  const commissionExpenses = commissionUse.map(c => ({
+    id: 'ce_' + c.id,
+    date: c.date,
+    category: 'Referal komissiyası',
+    note: `${c.teacherName} — abunəyə silindi`,
+    amount: c.amount,
+    virtual: true
+  }));
+
   const expenses = (dbData.platformExpenses || [])
     .filter(e => inRange(e.date || e.createdAt))
     .map(e => ({
@@ -5338,9 +5367,10 @@ app.get('/api/admin/finance', (req, res) => {
       amount: Number(p.amount) || 0
     }));
 
-  const incomeList = [...payments, ...subscriptions, ...kassaPayments];
+  const incomeList = [...payments, ...subscriptions, ...kassaPayments, ...commissionIncome];
+  const allExpenses = [...expenses, ...commissionExpenses];
   const totalIncome = round2(incomeList.reduce((a, x) => a + x.amount, 0));
-  const totalExpenses = round2(expenses.reduce((a, x) => a + x.amount, 0));
+  const totalExpenses = round2(allExpenses.reduce((a, x) => a + x.amount, 0));
   const totalPayouts = round2(payouts.reduce((a, x) => a + x.amount, 0));
   // Müəllim ödənişləri artıq platform xərclərinə də yazılır — iki dəfə çıxmırıq
   const net = round2(totalIncome - totalExpenses);
@@ -5354,7 +5384,7 @@ app.get('/api/admin/finance', (req, res) => {
   };
 
   incomeList.forEach(x => addMonth(x.date, 'income', x.amount));
-  expenses.forEach(x => addMonth(x.date, 'expense', x.amount));
+  allExpenses.forEach(x => addMonth(x.date, 'expense', x.amount));
   payouts.forEach(x => addMonth(x.date, 'payout', x.amount));
 
   res.json({
@@ -5363,7 +5393,7 @@ app.get('/api/admin/finance', (req, res) => {
     to,
     totals: { income: totalIncome, expenses: totalExpenses, payouts: totalPayouts, net },
     income: incomeList.sort((a, b) => b.date.localeCompare(a.date)),
-    expenses,
+    expenses: allExpenses,
     payouts,
     byMonth: Object.values(byMonth).sort((a, b) => b.month.localeCompare(a.month))
   });

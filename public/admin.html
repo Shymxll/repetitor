@@ -296,7 +296,6 @@
           <h3 class="text-sm font-bold text-slate-900">💰 Mühasibat / Maliyyə</h3>
           <div class="flex items-center gap-2">
             <button onclick="quickAddExpense()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">+ Xərc</button>
-            <button onclick="resetFinanceWithCode()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">🧨 Dövriyyəni sıfırla</button>
             <button onclick="loadAdminFinance()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Hesabla</button>
           </div>
         </div>
@@ -365,6 +364,12 @@
         </div>
         <p class="text-xs text-slate-500">Hər 12 saatda avtomatik nüsxə götürülür; son 120 backup saxlanılır.</p>
         <div id="adminBackupsList" class="space-y-1 text-[11px] text-slate-600 max-h-40 overflow-y-auto">Yüklənir...</div>
+
+        <div class="pt-3 border-t border-rose-100">
+          <div class="text-[11px] font-bold text-rose-700 mb-1">Təhlükəli zona</div>
+          <p class="text-[10px] text-slate-500 mb-2">Maliyyə dövriyyəsini tam sıfırlayır. Yalnız 8989 kodu ilə.</p>
+          <button onclick="resetFinanceWithCode()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">🧨 Maliyyə dövriyyəsini sıfırla</button>
+        </div>
       </div>
 
       <!-- REFERAL ŞƏBƏKƏSİ -->

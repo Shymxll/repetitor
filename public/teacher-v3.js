@@ -1484,6 +1484,13 @@
           <p id="tpError" class="hidden text-[11px] text-rose-600"></p>
         </div>
 
+        <div class="px-4 pb-3">
+          <div class="p-3 rounded-2xl border border-rose-100 bg-rose-50/50">
+            <div class="text-[10px] font-bold text-rose-700 mb-1">Təhlükəli zona</div>
+            <button onclick="openYearReset()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">🧨 İli sıfırla (8989)</button>
+          </div>
+        </div>
+
         <div class="p-4 border-t border-slate-100 flex items-center justify-between gap-2">
           <a id="tpPublicLink" href="#" target="_blank" class="text-[11px] font-bold text-indigo-700 hover:underline">İctimai profili aç →</a>
           <div class="flex gap-2">
@@ -1906,7 +1913,6 @@
             <button onclick="openTeacherExpenses()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">💸 Xərclərim / Xərc əlavə et</button>
 
             <div class="flex gap-2">
-              <button onclick="openYearReset()" class="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold">🧨 İli sıfırla (8989)</button>
               <button onclick="openTeacherNetwork()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl font-bold">👥 Komandam</button>
             </div>
           </div>

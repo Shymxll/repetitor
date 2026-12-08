@@ -1514,8 +1514,8 @@ async function loadAdminFinance() {
             <span class="truncate">${x.date} · ${x.category}${x.note ? ' · ' + x.note : ''}</span>
             <span class="flex items-center gap-1 flex-shrink-0">
               <b class="text-rose-700 whitespace-nowrap">-${Number(x.amount).toFixed(2)}</b>
-              <button onclick="editPlatformExpense('${x.id}')" title="Redaktə" class="px-1 text-slate-500 hover:text-indigo-600">✏️</button>
-              <button onclick="deletePlatformExpense('${x.id}')" title="Sil" class="px-1 text-slate-500 hover:text-rose-600">🗑</button>
+              ${x.virtual ? '' : `<button onclick="editPlatformExpense('${x.id}')" title="Redaktə" class="px-1 text-slate-500 hover:text-indigo-600">✏️</button>
+              <button onclick="deletePlatformExpense('${x.id}')" title="Sil" class="px-1 text-slate-500 hover:text-rose-600">🗑</button>`}
             </span>
           </div>`).join('')
         : 'Xərc yoxdur.';
