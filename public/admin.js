@@ -921,6 +921,7 @@ function filterAdminTeachers() {
       else if (sub === 'paid') show = billingState === 'paid';
       else if (sub === 'debt') show = billingState === 'debt';
       else if (sub === 'credit') show = billingState === 'credit';
+      else if (sub === 'prepaid') show = billingState === 'prepaid';
       else if (sub === 'expired') show = billingState === 'expired';
       else if (sub === 'no_students') show = billingState === 'no_students';
       else show = true;
