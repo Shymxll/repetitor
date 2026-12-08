@@ -1061,8 +1061,21 @@ async function printNetworkMap(teacherId) {
     };
 
     const html = `<html><head><title>Komanda xəritəsi</title>
-      <style>body{font-family:Arial;padding:24px;color:#0f172a}h1{font-size:18px}hr{margin:12px 0}</style>
+      <style>body{font-family:Arial;padding:24px;color:#0f172a}h1{font-size:18px}hr{margin:12px 0}.up{color:#64748b;font-size:12px;margin-left:0}</style>
       </head><body><h1>RepetitorAI — ${root ? root.name + ' komandasının xəritəsi' : 'Komanda xəritəsi'}</h1><div>${new Date().toLocaleString('az-AZ')}</div><hr>
+      ${root ? (() => {
+        const up = [];
+        let cur = root;
+        const seen = new Set();
+        while (cur && cur.referredBy && byId[cur.referredBy] && !seen.has(cur.referredBy)) {
+          seen.add(cur.referredBy);
+          cur = byId[cur.referredBy];
+          up.unshift(cur);
+        }
+        return up.length
+          ? up.map((u, i) => `<div class="up" style="margin-left:${i * 20}px">⬆ ${u.name} — ${u.commissionRate || 0}%</div>`).join('') + '<div style="margin:6px 0;font-size:12px;color:#64748b">↓</div>'
+          : '<div class="up">Kök müəllimdir (üstü yoxdur).</div>';
+      })() : ''}
       ${roots.map(r => render(r, 0)).join('')}
       <script>window.print()<\/script></body></html>`;
     const w = window.open('', '_blank');
