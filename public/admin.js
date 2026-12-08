@@ -953,8 +953,67 @@ function filterAdminNetwork() {
   });
 }
 
-async function saveDefaultCommissionRate() {
-  const value = Number(document.getElementById('defaultCommissionRate')?.value) || 0;
+function networkModal(title, bodyHtml) {
+  const old = document.getElementById('networkListModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'networkListModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/40 flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 p-4 max-h-[80vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-bold text-slate-900">${title}</h3>
+        <button onclick="document.getElementById('networkListModal')?.remove()" class="px-2 py-1 bg-slate-100 rounded-lg text-xs font-bold">Bağla</button>
+      </div>
+      <div class="space-y-1 text-xs text-slate-700">${bodyHtml || '<p class="text-slate-400">Boşdur.</p>'}</div>
+    </div>`;
+  document.body.appendChild(wrap);
+}
+
+function showNetworkTeam(teacherId) {
+  const nodes = window.adminNetworkNodes || [];
+  const byId = {};
+  nodes.forEach(n => { byId[n.id] = n; });
+
+  const rows = [];
+  const walk = (id, level) => {
+    nodes.filter(x => x.referredBy === id).forEach(x => {
+      rows.push(`<div class="p-2 rounded-xl border border-slate-100 bg-slate-50" style="margin-left:${level * 14}px">
+        <b>${x.name}</b> · ${x.subject || '—'} · ${x.commissionRate || 0}% · gəlir: ${x.accrued || 0} AZN
+      </div>`);
+      walk(x.id, level + 1);
+    });
+  };
+  walk(teacherId, 0);
+
+  const me = byId[teacherId];
+  networkModal(`👥 ${me ? me.name : ''} — komandası (${rows.length} nəfər)`, rows.join(''));
+}
+
+function showNetworkUpline(teacherId) {
+  const nodes = window.adminNetworkNodes || [];
+  const byId = {};
+  nodes.forEach(n => { byId[n.id] = n; });
+
+  const rows = [];
+  let current = byId[teacherId];
+  const seen = new Set();
+
+  while (current && current.referredBy && byId[current.referredBy] && !seen.has(current.referredBy)) {
+    seen.add(current.referredBy);
+    const up = byId[current.referredBy];
+    rows.push(`<div class="p-2 rounded-xl border border-slate-100 bg-slate-50">
+      ⬆ <b>${up.name}</b> · ${up.subject || '—'} · ${up.commissionRate || 0}%
+    </div>`);
+    current = up;
+  }
+
+  networkModal(`⬆ ${byId[teacherId] ? byId[teacherId].name : ''} — üstü`, rows.length ? rows.join('') : '<p class="text-slate-400">Üstü yoxdur (kök müəllimdir).</p>');
+}
+
+async function saveDefaultCommissionRate() {  const value = Number(document.getElementById('defaultCommissionRate')?.value) || 0;
 
   try {
     const res = await fetch('/api/admin/commission-default', {
@@ -1053,8 +1112,8 @@ async function loadAdminNetwork() {
             <div class="flex flex-wrap items-center gap-1 mt-1 text-[10px] text-slate-500">
               <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">@${n.username || '—'}</span>
               <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-full">kod: ${n.referralCode || '—'}</span>
-              <span class="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-full font-bold">👥 Komandası: ${team} nəfər</span>
-              <span class="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded-full">⬆ Üstü: ${parent}</span>
+              <button onclick="showNetworkTeam('${n.id}')" class="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-full font-bold hover:bg-indigo-100">👥 Komandası: ${team} nəfər</button>
+              <button onclick="showNetworkUpline('${n.id}')" class="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded-full hover:bg-slate-200">⬆ Üstü: ${parent}</button>
             </div>
           </div>
           <div class="flex items-center gap-1">
