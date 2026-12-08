@@ -40,7 +40,7 @@
             <div class="flex items-center space-x-2">
               <span class="font-extrabold text-xl tracking-tight text-slate-900">Repetitor<span class="text-indigo-600">AI</span></span>
             </div>
-            <button id="currentTeacherNameBadge" onclick="openTeacherProfile()" class="hidden mt-0.5 text-sm sm:text-base font-extrabold text-indigo-700 hover:underline text-left">
+            <button id="currentTeacherNameBadge" onclick="openTeacherProfile()" class="hidden mt-0.5 text-base sm:text-lg font-extrabold text-indigo-700 hover:underline text-left">
               Müəllim
             </button>
           </div>
@@ -102,6 +102,7 @@
             <button onclick="teacherLogout()" class="px-2.5 py-1 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 rounded-lg text-xs font-bold transition" data-i18n="logout">
               Çıxış
             </button>
+            <span class="sm:hidden sticky right-0 self-center px-1 text-slate-400 font-bold text-lg pointer-events-none">›</span>
           </div>
         </div>
 
@@ -135,6 +136,7 @@
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span data-i18n="tab_reports">📲 Valideynə WhatsApp Hesabatı</span>
         </button>
+        <span class="sm:hidden sticky right-0 self-center px-1 text-slate-400 font-bold text-lg pointer-events-none">›</span>
       </div>
     </div>
   </header>
