@@ -83,7 +83,9 @@ function showTeacherWorkspace() {
   document.getElementById('teacherProfileBar').classList.remove('hidden');
   document.getElementById('teacherTabsNav').classList.remove('hidden');
 
-  document.getElementById('currentTeacherNameBadge').innerText = `${activeTeacher.name} (${activeTeacher.subject})`;
+  const nameEl = document.getElementById('currentTeacherNameBadge');
+  nameEl.innerText = `${activeTeacher.name} müəllim (Kabinətiniz)`;
+  nameEl.classList.remove('hidden');
   document.getElementById('aiSubject').value = activeTeacher.subject;
 
   loadTeacherData();

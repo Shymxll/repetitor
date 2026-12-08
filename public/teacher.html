@@ -14,9 +14,12 @@
     #teacherTabsNav { -webkit-overflow-scrolling: touch; }
     #teacherTabsNav > div { scrollbar-width: thin; }
     header .overflow-x-auto > * { flex: 0 0 auto; }
+    #teacherNotifDropdown { position: fixed; top: 76px; right: 12px; width: min(20rem, calc(100vw - 24px)); }
     @media (max-width: 640px) {
       #teacherTabsNav { padding-left: 8px; padding-right: 8px; }
       #teacherTabsNav .tab-btn { padding: 8px 10px; font-size: 11px; }
+      header .max-w-7xl { position: relative; padding-right: 84px; }
+      #langSelect { position: absolute; top: 10px; right: 12px; z-index: 40; }
     }
   </style>
 </head>
@@ -35,14 +38,15 @@
           <div>
             <div class="flex items-center space-x-2">
               <span class="font-extrabold text-xl tracking-tight text-slate-900">Repetitor<span class="text-indigo-600">AI</span></span>
-              <span class="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium border border-indigo-100" data-i18n="teacher_title">Müəllim Kabineti</span>
             </div>
-            <p class="text-[11px] text-slate-500" data-i18n="app_subtitle">Fərdi və Qrup Hazırlığı İdarəetməsi</p>
+            <button id="currentTeacherNameBadge" onclick="openTeacherProfile()" class="hidden mt-0.5 text-sm sm:text-base font-extrabold text-indigo-700 hover:underline text-left">
+              Müəllim
+            </button>
           </div>
         </div>
 
         <!-- Sağ Alətlər: Dil, Gecə/Gündüz, Müəllim Adı və Çıxış -->
-        <div class="flex items-center space-x-2 sm:space-x-3 overflow-x-auto max-w-full pb-1 sm:pb-0">
+        <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto max-w-full pb-1 sm:pb-0">
           <select id="langSelect" onchange="changeLanguage(this.value)" class="flex-shrink-0 text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
             <option value="az">🇦🇿 AZ</option>
             <option value="ru">🇷🇺 RU</option>
@@ -85,14 +89,7 @@
             <span class="hidden sm:inline">Adminə Sual</span>
           </button>
 
-          <div id="teacherProfileBar" class="hidden flex items-center space-x-2 pl-2 border-l border-slate-200">
-            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100" id="currentTeacherNameBadge">
-              Müəllim
-            </span>
-            <button onclick="openTeacherProfile()" title="Profilim" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition flex items-center space-x-1">
-              <span>🪪</span>
-              <span class="hidden sm:inline">Profilim</span>
-            </button>
+          <div id="teacherProfileBar" class="hidden flex items-center space-x-3">
             <button onclick="openTeacherFinance()" title="Maliyyə" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold rounded-xl transition flex items-center space-x-1">
               <span>📊</span>
               <span class="hidden lg:inline">Maliyyə</span>
