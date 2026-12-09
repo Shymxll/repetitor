@@ -1528,8 +1528,9 @@ async function generateReportPreview() {
     const res = await fetch(`/api/reports/whatsapp?teacherId=${activeTeacher.id}&studentId=${studentId}`);
     const data = await res.json();
     if (data.success) {
-      document.getElementById('reportPreviewBox').innerText = data.previewText;
-      document.getElementById('btnSendWhatsApp').href = data.waUrl;
+      const box = document.getElementById('reportPreviewBox');
+      if (box) box.value = data.previewText;
+      window.currentReportWaUrl = data.waUrl;
 
       const student = currentStudents.find(s => s.id === studentId);
       if (student) {
@@ -1539,6 +1540,64 @@ async function generateReportPreview() {
   } catch (e) {
     console.error("WhatsApp xətası:", e);
   }
+}
+
+function sendEditedWhatsApp() {
+  const box = document.getElementById('reportPreviewBox');
+  const text = box ? box.value : '';
+  const match = String(window.currentReportWaUrl || '').match(/wa\.me\/(\d+)/);
+  if (!match) return alert('Valideyn telefonu tapılmadı.');
+
+  window.open(`https://wa.me/${match[1]}?text=${encodeURIComponent(text)}`, '_blank');
+}
+
+async function sendGroupReports() {
+  const studentSelect = document.getElementById('reportStudentSelect');
+  if (!studentSelect || !studentSelect.value) return alert('Əvvəlcə şagird seçin.');
+
+  const selected = currentStudents.find(s => s.id === studentSelect.value);
+  if (!selected) return alert('Şagird tapılmadı.');
+
+  const groupId = selected.groupId;
+  const groupStudents = currentStudents.filter(s => s.groupId === groupId);
+  if (!groupStudents.length) return alert('Bu qrupda şagird yoxdur.');
+
+  const rows = [];
+  for (const s of groupStudents) {
+    try {
+      const res = await fetch(`/api/reports/whatsapp?teacherId=${activeTeacher.id}&studentId=${s.id}`);
+      const data = await res.json();
+      if (data.success && data.waUrl) {
+        rows.push({ name: s.name, waUrl: data.waUrl });
+      }
+    } catch (e) { /* keç */ }
+  }
+
+  if (!rows.length) return alert('Hesabat hazırlana bilmədi.');
+
+  const old = document.getElementById('groupReportModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'groupReportModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/40 flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 p-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-bold text-slate-900">👥 Qrupun valideynlərinə göndər</h3>
+        <button onclick="document.getElementById('groupReportModal')?.remove()" class="px-2 py-1 bg-slate-100 rounded-lg text-xs font-bold">Bağla</button>
+      </div>
+      <p class="text-[11px] text-slate-500 mb-3">${rows.length} valideyn üçün standart hesabat hazırdır. Hər biri üçün “Göndər”ə bas.</p>
+      <div class="space-y-1.5">
+        ${rows.map(r => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-700">${r.name}</span>
+            <a href="${r.waUrl}" target="_blank" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-[11px] font-bold">Göndər</a>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
 }
 
 function copyParentLink() {
