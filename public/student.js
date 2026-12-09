@@ -1394,7 +1394,7 @@ function openStudentMail() {
   }, 500);
 }
 
-setInterval(() => { if (currentStudentData) loadStudentMail(); }, 15000);
+setInterval(() => { if (currentStudentData && !document.hidden) loadStudentMail(); }, 15000);
 
 async function toggleStudentVoice() {
   const btn = document.getElementById('studentMicBtn');

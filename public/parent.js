@@ -1157,5 +1157,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initChildren().then(() => loadParentMail()).catch(err => console.error("Çoxuşaq init xətası:", err));
   }, 250);
 
-  setInterval(() => { loadParentMail(); }, 12000);
+  setInterval(() => { if (!document.hidden) loadParentMail(); }, 12000);
 });

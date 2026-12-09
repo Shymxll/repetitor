@@ -139,6 +139,54 @@ function passwordPolicyMessage() {
 // -------------------------------------------------------------
 // 1. GİRİŞ VƏ AUTENTİKASİYA
 // -------------------------------------------------------------
+// Server-Sent Events — mesaj/müraciət anında push (polling yükünü azaldır)
+const sseClients = new Map();
+
+function sseKey(role, id) {
+  return `${role}:${id}`;
+}
+
+function sseBroadcast(role, id, event, payload) {
+  const set = sseClients.get(sseKey(role, id));
+  if (!set) return;
+  const data = `event: ${event}\ndata: ${JSON.stringify(payload || {})}\n\n`;
+  set.forEach(res => {
+    try { res.write(data); } catch (e) { /* bağlanıb */ }
+  });
+}
+
+app.get('/api/events', (req, res) => {
+  const role = String(req.query.role || 'teacher');
+  const id = String(req.query.teacherId || req.query.studentId || req.query.code || '');
+  if (!id) return res.status(400).end();
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  res.write(`event: ready\ndata: {}\n\n`);
+
+  const key = sseKey(role, id);
+  if (!sseClients.has(key)) sseClients.set(key, new Set());
+  sseClients.get(key).add(res);
+
+  req.on('close', () => {
+    const set = sseClients.get(key);
+    if (set) {
+      set.delete(res);
+      if (!set.size) sseClients.delete(key);
+    }
+  });
+});
+
+setInterval(() => {
+  sseClients.forEach(set => {
+    set.forEach(res => { try { res.write(': ping\n\n'); } catch (e) { /* sus */ } });
+  });
+}, 25000).unref?.();
+
 function authSecret() {
   return process.env.AUTH_SECRET || process.env.ATTEND_SECRET || 'repetitorai_auth_2026_change_me';
 }
@@ -1020,6 +1068,8 @@ app.post('/api/public/inquiry', (req, res) => {
   };
   dbData.leads.unshift(lead);
   db.saveDb(dbData);
+
+  sseBroadcast('teacher', group.teacherId, 'lead', { id: lead.id });
 
   res.json({ success: true, lead });
 });
@@ -1933,6 +1983,10 @@ app.post('/api/messages', (req, res) => {
     type: type || 'text',
     mediaUrl: mediaUrl || null
   });
+
+  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail', { studentId });
+  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail', { teacherId });
+
   res.json({ success: true, message: msg });
 });
 

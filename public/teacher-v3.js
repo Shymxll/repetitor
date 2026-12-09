@@ -2927,9 +2927,16 @@
 
       if (!window.teacherMailPollTimer) {
         window.teacherMailPollTimer = setInterval(() => {
+          if (document.hidden) return;
           loadTeacherMail();
           refreshLeadsBadge();
-        }, 30000);
+        }, 60000);
+      }
+
+      if (!window.teacherEventSource && window.EventSource && activeTeacher) {
+        window.teacherEventSource = new EventSource(`/api/events?role=teacher&teacherId=${encodeURIComponent(activeTeacher.id)}`);
+        window.teacherEventSource.addEventListener('mail', () => loadTeacherMail());
+        window.teacherEventSource.addEventListener('lead', () => refreshLeadsBadge());
       }
     } catch (e) { /* sus */ }
   }
