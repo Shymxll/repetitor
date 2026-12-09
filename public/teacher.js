@@ -1571,10 +1571,11 @@ async function sendGroupReports() {
   if (!studentSelect || !studentSelect.value) return alert('Əvvəlcə şagird seçin.');
 
   const selectedValue = studentSelect.value;
+  const groupValue = document.getElementById('reportGroupSelect') ? document.getElementById('reportGroupSelect').value : 'all';
   let groupStudents;
 
   if (selectedValue === '__all__') {
-    groupStudents = currentStudents.slice();
+    groupStudents = groupValue === 'all' ? currentStudents.slice() : currentStudents.filter(s => s.groupId === groupValue);
   } else {
     const selected = currentStudents.find(s => s.id === selectedValue);
     if (!selected) return alert('Şagird tapılmadı.');

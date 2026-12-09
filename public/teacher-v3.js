@@ -197,12 +197,41 @@
 
     const reportSelect = $('reportStudentSelect');
     if (reportSelect) {
-      reportSelect.innerHTML = `<option value="__all__">Hamısı (bütün valideynlər)</option>` +
-        all.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.parentName || 'Valideyn')})</option>`).join('');
+      fillReportGroupOptions();
+      fillReportStudentOptions(all);
     }
 
     if (window.lucide) lucide.createIcons();
   }
+
+  function fillReportGroupOptions() {
+    const sel = $('reportGroupSelect');
+    if (!sel) return;
+
+    const current = sel.value || 'all';
+    sel.innerHTML = `<option value="all">Bütün qruplar</option>` +
+      (currentGroups || []).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    sel.value = currentGroups && currentGroups.some(g => g.id === current) ? current : 'all';
+  }
+
+  function fillReportStudentOptions(list) {
+    const sel = $('reportStudentSelect');
+    if (!sel) return;
+
+    const source = list || currentStudents || [];
+    const groupVal = $('reportGroupSelect') ? $('reportGroupSelect').value : 'all';
+    const filtered = groupVal === 'all' ? source : source.filter(s => s.groupId === groupVal);
+
+    sel.innerHTML = `<option value="__all__">Hamısı (${groupVal === 'all' ? 'bütün valideynlər' : 'qrupdakı valideynlər'})</option>` +
+      filtered.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.parentName || 'Valideyn')})</option>`).join('');
+  }
+
+  function onReportGroupChange() {
+    fillReportStudentOptions();
+    generateReportPreview();
+  }
+
+  window.onReportGroupChange = onReportGroupChange;
 
   function fillGroupFilter() {
     const sel = $('groupFilterSelect');
