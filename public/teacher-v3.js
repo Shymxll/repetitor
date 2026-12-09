@@ -1485,6 +1485,17 @@
         </div>
 
         <div class="px-4 pb-3">
+          <div class="p-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 space-y-2">
+            <div class="text-[10px] font-bold text-indigo-700">📱 Mobil sürətli giriş</div>
+            <div class="flex gap-2">
+              <button onclick="setMobilePin()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">4 rəqəmli PIN təyin et</button>
+              <button onclick="setupBiometric()" class="flex-1 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold">👆 Biometriya qoş</button>
+            </div>
+            <p class="text-[10px] text-slate-500">PIN/biometriya yalnız bu cihazda işləyir.</p>
+          </div>
+        </div>
+
+        <div class="px-4 pb-3">
           <div class="p-3 rounded-2xl border border-rose-100 bg-rose-50/50">
             <div class="text-[10px] font-bold text-rose-700 mb-1">Təhlükəli zona</div>
             <button onclick="openYearReset()" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">🧨 İli sıfırla (8989)</button>
@@ -3062,7 +3073,153 @@
   window.sendGroupMessage = sendGroupMessage;
   window.refreshClassroomV3 = loadClassroomPanelV3;
 
+  // -------------------------------------------------------------
+  // MOBİL SÜRƏTLİ GİRİŞ — 4 rəqəmli PIN + biometriya (cihazda)
+  // -------------------------------------------------------------
+  async function mobilePinHash(pin) {
+    const data = new TextEncoder().encode('repetitor_pin_' + String(pin));
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function mobileLockEls() {
+    return {
+      screen: $('mobileLockScreen'),
+      input: $('mobilePinInput'),
+      msg: $('mobileLockMsg'),
+      bio: $('mobileBioBtn')
+    };
+  }
+
+  function refreshMobileLockUI() {
+    const { screen, bio } = mobileLockEls();
+    if (!screen) return;
+
+    const hasPin = !!localStorage.getItem('teacher_pin_hash');
+    const hasBio = !!localStorage.getItem('teacher_bio_id');
+    const hasToken = !!localStorage.getItem('teacher_token');
+
+    if (hasPin && hasToken) {
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+    } else {
+      screen.classList.add('hidden');
+      screen.classList.remove('flex');
+    }
+
+    if (bio) bio.classList.toggle('hidden', !hasBio);
+  }
+
+  async function setMobilePin() {
+    const pin = prompt('4 rəqəmli PIN daxil edin:');
+    if (pin === null) return;
+    if (!/^\d{4}$/.test(String(pin).trim())) return alert('PIN yalnız 4 rəqəm olmalıdır.');
+
+    const again = prompt('PIN-i təkrar daxil edin:');
+    if (String(again || '').trim() !== String(pin).trim()) return alert('PIN-lər uyğun gəlmir.');
+
+    localStorage.setItem('teacher_pin_hash', await mobilePinHash(String(pin).trim()));
+    alert('PIN təyin edildi. Növbəti açılışda soruşulacaq.');
+    refreshMobileLockUI();
+  }
+
+  async function unlockWithPin() {
+    const { input, msg } = mobileLockEls();
+    if (!input) return;
+
+    const pin = String(input.value || '').trim();
+    if (!/^\d{4}$/.test(pin)) { if (msg) msg.innerText = '4 rəqəm daxil edin.'; return; }
+
+    const hash = await mobilePinHash(pin);
+    if (hash !== localStorage.getItem('teacher_pin_hash')) {
+      if (msg) msg.innerText = 'PIN yanlışdır.';
+      input.value = '';
+      return;
+    }
+
+    const { screen } = mobileLockEls();
+    if (screen) { screen.classList.add('hidden'); screen.classList.remove('flex'); }
+    if (msg) msg.innerText = '';
+  }
+
+  function clearMobileLock() {
+    if (!confirm('PIN və biometriya bu cihazdan silinsin?')) return;
+    localStorage.removeItem('teacher_pin_hash');
+    localStorage.removeItem('teacher_bio_id');
+    refreshMobileLockUI();
+  }
+
+  async function setupBiometric() {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      return alert('Bu cihaz biometriyanı dəstəkləmir.');
+    }
+
+    try {
+      const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (!available) return alert('Bu cihazda barmaq izi/üz tanıma aktiv deyil.');
+    } catch (e) { /* davam */ }
+
+    try {
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const userId = crypto.getRandomValues(new Uint8Array(16));
+
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: 'RepetitorAI', id: location.hostname },
+          user: { id: userId, name: activeTeacher ? activeTeacher.username || activeTeacher.id : 'teacher', displayName: activeTeacher ? activeTeacher.name : 'Müəllim' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+          timeout: 60000
+        }
+      });
+
+      if (!cred) return;
+      const id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+      localStorage.setItem('teacher_bio_id', id);
+      alert('Biometriya qoşuldu.');
+      refreshMobileLockUI();
+    } catch (e) {
+      alert('Biometriya qoşulmadı: ' + e.message);
+    }
+  }
+
+  async function unlockWithBiometric() {
+    const { msg } = mobileLockEls();
+    const id = localStorage.getItem('teacher_bio_id');
+    if (!id) return;
+
+    try {
+      const raw = Uint8Array.from(atob(id), c => c.charCodeAt(0));
+
+      await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rpId: location.hostname,
+          allowCredentials: [{ id: raw, type: 'public-key' }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+
+      const { screen } = mobileLockEls();
+      if (screen) { screen.classList.add('hidden'); screen.classList.remove('flex'); }
+      if (msg) msg.innerText = '';
+    } catch (e) {
+      if (msg) msg.innerText = 'Biometriya təsdiqlənmədi.';
+    }
+  }
+
+  window.setMobilePin = setMobilePin;
+  window.unlockWithPin = unlockWithPin;
+  window.clearMobileLock = clearMobileLock;
+  window.setupBiometric = setupBiometric;
+  window.unlockWithBiometric = unlockWithBiometric;
+
   document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(refreshMobileLockUI, 1500);
+    setTimeout(refreshMobileLockUI, 4000);
+
     setTimeout(() => {
       if (typeof setStudentFilter === 'function') setStudentFilter('all');
     }, 600);

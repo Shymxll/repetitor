@@ -127,6 +127,15 @@ app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'adm
 app.get('/teacher', (req, res) => res.sendFile(path.join(__dirname, 'public', 'teacher.html')));
 app.get('/student', (req, res) => res.sendFile(path.join(__dirname, 'public', 'student.html')));
 
+function isStrongPassword(value) {
+  const s = String(value || '');
+  return s.length >= 6 && s.length <= 20 && /[A-Za-z]/.test(s) && /\d/.test(s);
+}
+
+function passwordPolicyMessage() {
+  return 'Şifrə 6–20 simvol olmalı, ən azı bir hərf və bir rəqəm içerməlidir.';
+}
+
 // -------------------------------------------------------------
 // 1. GİRİŞ VƏ AUTENTİKASİYA
 // -------------------------------------------------------------
@@ -409,7 +418,12 @@ app.post('/api/admin/account', (req, res) => {
 
   const patch = {};
   if (newUsername) patch.superAdminUsername = newUsername;
-  if (newPassword) patch.superAdminPassword = newPassword;
+  if (newPassword) {
+    if (!isStrongPassword(newPassword)) {
+      return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+    }
+    patch.superAdminPassword = newPassword;
+  }
 
   db.updateSettings(patch);
   res.json({ success: true, message: 'Admin hesabı yeniləndi.' });
@@ -575,7 +589,11 @@ app.post('/api/teachers', (req, res) => {
   }
 
   const cleanNick = (username || name.toLowerCase().replace(/[^a-z0-9]/g, '')).toLowerCase();
-  const assignedPassword = (password || "123").toString();
+  const assignedPassword = (password || "").toString();
+
+  if (!isStrongPassword(assignedPassword)) {
+    return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+  }
   const fee = Number(subscriptionFee) >= 0 ? Number(subscriptionFee) : 25;
   const trial = Number(trialDays) >= 0 ? Number(trialDays) : 14;
 
@@ -625,6 +643,9 @@ app.get('/api/admin/teachers/:id/report', (req, res) => {
 
 app.post('/api/teachers/change-password', (req, res) => {
   const { teacherId, newPassword } = req.body;
+  if (!isStrongPassword(newPassword)) {
+    return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+  }
   const ok = db.updateTeacherPassword(teacherId, newPassword);
   res.json({ success: ok });
 });
@@ -3972,7 +3993,12 @@ app.post('/api/admin/teachers/:id/update', (req, res) => {
   if (phone !== undefined) teacher.phone = String(phone).trim();
   if (email !== undefined) teacher.email = String(email).trim();
   if (username !== undefined && String(username).trim()) teacher.username = String(username).trim().toLowerCase();
-  if (password !== undefined && String(password).trim()) teacher.password = String(password).trim();
+  if (password !== undefined && String(password).trim()) {
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+    }
+    teacher.password = String(password).trim();
+  }
   if (subscriptionFee !== undefined) teacher.subscriptionFee = Number(subscriptionFee) || 0;
   if (status !== undefined) {
     teacher.status = status;
