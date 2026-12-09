@@ -166,7 +166,7 @@ function setupImageUploadEvents() {
 }
 
 // Şəkli yükləmədən əvvəl ölçüsünü optimallaşdırır (sürətli AI skanı üçün)
-function compressImageForUpload(file, maxDim = 1400) {
+function compressImageForUpload(file, maxDim = 1100) {
   return new Promise((resolve) => {
     if (!file || !file.type.startsWith('image/')) {
       resolve(file);
@@ -199,7 +199,7 @@ function compressImageForUpload(file, maxDim = 1400) {
         } else {
           resolve(file);
         }
-      }, 'image/jpeg', 0.85);
+      }, 'image/jpeg', 0.72);
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -305,65 +305,64 @@ async function createQuestionsFromUploads() {
     let allQuestions = [];
     let firstImage = '';
 
-    // 1) Mövzu / mətn şəkilləri
-    for (const file of topicUploadFiles) {
+    // 1) Mövzu / mətn şəkilləri — paralel
+    const topicResults = await Promise.all(topicUploadFiles.map(async (file) => {
       const fd = new FormData();
       const optimized = await compressImageForUpload(file);
       fd.append('bookImage', optimized);
       fd.append('subject', (document.getElementById('aiSubject')?.value || 'Ümumi').trim());
 
-      const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
-      const data = await res.json();
-
-      if (data.success) {
-        (data.passages || []).forEach(p => {
-          const text = String(p.text || '').trim();
-          if (text.length > 20) {
-            allPassages.push({ title: p.title || `Mətn ${allPassages.length + 1}`, text });
-          }
-        });
-
-        if (!firstImage && data.imageUrl) firstImage = data.imageUrl;
+      try {
+        const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
+        return await res.json();
+      } catch (e) {
+        return { success: false };
       }
-    }
+    }));
 
-    // 2) Sual şəkilləri
-    let demoFailures = 0;
-
-    for (const file of questionUploadFiles) {
-      const data = await extractFromImageFile(file, 'Bütün sualları tək-tək çıxar');
-
-      if (data.success && data.data && Array.isArray(data.data.questions)) {
-        if (data.data.isDemoMode) {
-          demoFailures++;
-          continue;
+    topicResults.forEach(data => {
+      if (!data || !data.success) return;
+      (data.passages || []).forEach(p => {
+        const text = String(p.text || '').trim();
+        if (text.length > 20) {
+          allPassages.push({ title: p.title || `Mətn ${allPassages.length + 1}`, text });
         }
+      });
+      if (!firstImage && data.imageUrl) firstImage = data.imageUrl;
+    });
 
+    // 2) Sual şəkilləri — paralel
+    const questionResults = await Promise.all(questionUploadFiles.map(file =>
+      extractFromImageFile(file, 'Bütün sualları tək-tək çıxar').catch(() => ({ success: false }))
+    ));
+
+    questionResults.forEach(data => {
+      if (data && data.success && data.data && Array.isArray(data.data.questions)) {
+        if (data.data.isDemoMode) return;
         data.data.questions.forEach(q => allQuestions.push(q));
         if (!firstImage && data.imageUrl) firstImage = data.imageUrl;
-      } else {
-        demoFailures++;
       }
-    }
+    });
+
+    const demoFailures = questionResults.filter(d => !d || !d.success || (d.data && d.data.isDemoMode)).length;
 
     // 3) Cavab kartı varsa — cavabları oradan götür
     let keyApplied = 0;
 
     if (answerKeyFiles.length > 0 && allQuestions.length > 0) {
-      const entries = [];
-
-      for (const file of answerKeyFiles) {
+      const keyResults = await Promise.all(answerKeyFiles.map(async (file) => {
         try {
           const fd = new FormData();
           fd.append('bookImage', await compressImageForUpload(file));
           const res = await fetch('/api/ai/extract-answer-key', { method: 'POST', body: fd });
           const data = await res.json();
-          if (data.success) entries.push(...(data.answers || []));
+          return data.success ? (data.answers || []) : [];
         } catch (e) {
-          console.warn('Cavab kartı oxunmadı:', e.message);
+          return [];
         }
-      }
+      }));
 
+      const entries = keyResults.flat();
       if (entries.length > 0) keyApplied = applyAnswerKeyToQuestions(allQuestions, entries);
     }
 
