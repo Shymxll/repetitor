@@ -1158,7 +1158,7 @@ async function loadStudents() {
       }).join('');
 
       if (reportSelect) {
-        reportSelect.innerHTML = currentStudents.map(s => 
+        reportSelect.innerHTML = `<option value="__all__">Hamısı (bütün valideynlər)</option>` + currentStudents.map(s => 
           `<option value="${s.id}">${s.name} (${s.parentName || 'Valideyn'})</option>`
         ).join('');
       }
@@ -1523,6 +1523,13 @@ async function generateReportPreview() {
   const studentSelect = document.getElementById('reportStudentSelect');
   if (!studentSelect || !studentSelect.value || !activeTeacher) return;
 
+  if (studentSelect.value === '__all__') {
+    const box = document.getElementById('reportPreviewBox');
+    if (box) box.value = 'Hamısı seçilib.\n\n“Göndər”ə basanda bütün valideynlərə hər şagird üçün fərdi standart hesabat hazırlanacaq və göndərmək üçün siyahı açılacaq.';
+    window.currentReportWaUrl = null;
+    return;
+  }
+
   const studentId = studentSelect.value;
   try {
     const res = await fetch(`/api/reports/whatsapp?teacherId=${activeTeacher.id}&studentId=${studentId}`);
@@ -1542,6 +1549,14 @@ async function generateReportPreview() {
   }
 }
 
+function sendReport() {
+  const studentSelect = document.getElementById('reportStudentSelect');
+  if (!studentSelect || !studentSelect.value) return alert('Əvvəlcə şagird seçin.');
+
+  if (studentSelect.value === '__all__') return sendGroupReports();
+  sendEditedWhatsApp();
+}
+
 function sendEditedWhatsApp() {
   const box = document.getElementById('reportPreviewBox');
   const text = box ? box.value : '';
@@ -1555,12 +1570,18 @@ async function sendGroupReports() {
   const studentSelect = document.getElementById('reportStudentSelect');
   if (!studentSelect || !studentSelect.value) return alert('Əvvəlcə şagird seçin.');
 
-  const selected = currentStudents.find(s => s.id === studentSelect.value);
-  if (!selected) return alert('Şagird tapılmadı.');
+  const selectedValue = studentSelect.value;
+  let groupStudents;
 
-  const groupId = selected.groupId;
-  const groupStudents = currentStudents.filter(s => s.groupId === groupId);
-  if (!groupStudents.length) return alert('Bu qrupda şagird yoxdur.');
+  if (selectedValue === '__all__') {
+    groupStudents = currentStudents.slice();
+  } else {
+    const selected = currentStudents.find(s => s.id === selectedValue);
+    if (!selected) return alert('Şagird tapılmadı.');
+    groupStudents = currentStudents.filter(s => s.groupId === selected.groupId);
+  }
+
+  if (!groupStudents.length) return alert('Şagird yoxdur.');
 
   const rows = [];
   for (const s of groupStudents) {
