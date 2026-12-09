@@ -1566,7 +1566,7 @@ function renderFunQuestion() {
         <span class="text-[11px] font-bold text-indigo-700">🎯 Asudə vaxt</span>
         <button onclick="closeFunQuiz()" class="text-slate-400 text-lg">✕</button>
       </div>
-      <div class="text-[10px] font-bold text-slate-400 uppercase">${escAttr(q.subject || '')} ${q.topic ? '· ' + escAttr(q.topic) : ''}</div>
+      <div class="text-[10px] font-bold text-slate-400 uppercase">${escAttr(q.header || q.subject || '')} ${q.topic ? '· ' + escAttr(q.topic) : ''}</div>
       <p class="text-sm font-semibold text-slate-800 whitespace-pre-line">${escAttr(q.text)}</p>
       ${options || `<input id="funTextAnswer" placeholder="Cavabınız" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
         <button onclick="answerFun('${escAttr(q.assignmentId)}','${escAttr(q.questionId)}', document.getElementById('funTextAnswer').value)" class="w-full py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Cavabla</button>`}

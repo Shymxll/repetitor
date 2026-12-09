@@ -1873,6 +1873,42 @@ app.get('/api/student/fun-quiz', async (req, res) => {
   }
 
   const solvedIds = (seed.funStats && Array.isArray(seed.funStats.solvedIds)) ? seed.funStats.solvedIds : [];
+
+  // Əvvəlcə şagirdin tapşırıqlarda səhv etdiyi suallar
+  const missed = [];
+  (dbData.submissions || [])
+    .filter(sub => sub.studentId === seed.id)
+    .forEach(sub => {
+      const asg = (dbData.assignments || []).find(a => a.id === sub.assignmentId);
+      if (!asg) return;
+      (asg.questions || []).forEach(q => {
+        const ans = sub.answers ? sub.answers[q.id] : null;
+        if (!ans) return;
+        const isCorrect = String(ans).trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
+        const key = `asg:${asg.id}:${q.id}`;
+        if (!isCorrect && !solvedIds.includes(key)) {
+          missed.push({ asg, q, key });
+        }
+      });
+    });
+
+  if (missed.length) {
+    const pick = missed[Math.floor(Math.random() * missed.length)];
+    return res.json({
+      success: true,
+      source: 'missed',
+      questions: [{
+        assignmentId: pick.asg.id,
+        questionId: pick.q.id,
+        text: pick.q.text,
+        header: `Səhv etdiyin sual · ${pick.asg.subject || ''}`,
+        options: pick.q.options || [],
+        subject: pick.asg.subject || '',
+        topic: pick.asg.topic || pick.asg.title || ''
+      }]
+    });
+  }
+
   const available = pool.filter(q => !solvedIds.includes(q.id));
 
   if (!available.length) {
@@ -1937,7 +1973,8 @@ app.post('/api/student/fun-answer', (req, res) => {
   s.funStats.solved = (s.funStats.solved || 0) + 1;
   if (isCorrect) {
     s.funStats.correct = (s.funStats.correct || 0) + 1;
-    if (!s.funStats.solvedIds.includes(questionId)) s.funStats.solvedIds.push(questionId);
+    const solvedKey = assignmentId === '__fun__' ? questionId : `asg:${assignmentId}:${questionId}`;
+    if (!s.funStats.solvedIds.includes(solvedKey)) s.funStats.solvedIds.push(solvedKey);
   }
 
   db.saveDb(dbData);
