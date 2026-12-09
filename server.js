@@ -1856,13 +1856,53 @@ app.post('/api/student/fun-answer', (req, res) => {
   res.json({ success: true, correct: isCorrect, correctAnswer: q.correctAnswer, solved: s.funStats.solved, totalCorrect: s.funStats.correct });
 });
 
-app.post('/api/ai/fun-fact', async (req, res) => {
-  try {
-    const text = await ai.generateFunFact(req.body || {});
-    res.json({ success: !!text, text: text || '' });
-  } catch (e) {
-    res.json({ success: false, text: '' });
-  }
+const FUN_FACTS = [
+  'Bal arıları rəqs edərək bir-birinə çiçəyin yerini bildirir.',
+  'Oktopusların üç ürəyi və mavi qanı var.',
+  'Dünyanın ən uzun çayı Nil deyil — Amazon daha uzundur (bəzi ölçmələrə görə).',
+  'İnsan beyni oyanıq halda təxminən 20 vat enerji sərf edir.',
+  'Ayda atmosfer olmadığı üçün səs yayılmır.',
+  'Bir damcı dəniz suyunda minlərlə canlı orqanizm ola bilər.',
+  'Yer kürəsinin ən dərin nöqtəsi Mariana çökəkliyindədir — təxminən 11 km.',
+  'Şimşək günəş səthindən 5 dəfə isti ola bilər.',
+  'Pinqvinlər dəniz suyunu içmir — duzu xüsusi vəziyyətlə ayırırlar.',
+  'İnsan bədənindəki atomların çoxu ulduz tozundan yaranıb.',
+  'Bir gün gələcəkdə Venusda bir gün ilindən uzun olacaq.',
+  'Kolibrilər geriyə uça bilən yeganə quşlardır.',
+  'Dünyada 7000-dən çox dil var, amma hər iki həftədə biri yox olur.',
+  'Bambuk gündə 90 sm-ə qədər böyüyə bilər.',
+  'Nəhəng ağaclar suyu köklərindən 100 metr yuxarı qaldırır.',
+  'İnsan gözü təxminən 10 milyon rəng çalarını ayırd edə bilir.',
+  'Dəniz atları erkəkləri balalarını daşıyır.',
+  'Bir qaşıq torpaqda Yer üzündəki insan sayından çox mikroorqanizm var.',
+  'Kosmik stansiya gündə 16 dəfə Günəşin doğuşunu görür.',
+  'Almaniyada 1500-dən çox pivə növü istehsal olunur.',
+  'Dünyanın ən qədim universiteti Bolonyadadır (1088).',
+  'Pi ədədi sonsuzdur — heç vaxt təkrarlanmır.',
+  'Səhrada gündüz 50°C, gecə 0°C ola bilər.',
+  'İnsan ürəyi gündə təxminən 100 min dəfə döyünür.',
+  'Eynəksiz gözlə insan Yerdən təxminən 5000 ulduz görə bilir.',
+  'Böyük Çin səddi təxminən 21 min km uzunluğundadır.',
+  'Dünyanın ən kiçik quşu arı-kolibridir — 2 qramdan az.',
+  'Su 4°C-də ən sıx olur, ona görə göllər altdan donmur.',
+  'İnsan DNT-sinin 60%-i bananla eynidir (təxmini).',
+  'Neptunda bir il 165 Yer ili çəkir.',
+  'İldırım dəydikdə hava 30 min °C-yə qədər qızdıra bilər.',
+  'Dünyada ən böyük səhra Antarktikadır (soyuq səhra).',
+  'Arılar insan üzünü tanıya bilir.',
+  'Bir litr dəniz suyunda təxminən 35 qram duz var.',
+  'Yer kürəsi Günəş ətrafında saatda 107 min km sürətlə hərəkət edir.',
+  'İnsanın kiçik bağırsağı 6-7 metr uzunluğundadır.',
+  'Kaktuslar suyu gövdəsində saxlayır və illərlə susuz qala bilər.',
+  'Ən sürətli quru heyvanı geparddır — 100 km/saatdan çox.',
+  'Kitabları oxuyarkən göz sətirləri təxminən dəqiqədə 200 dəfə sıçrayır.',
+  'Dünyada ən çox danışılan dil — Çin dilidir.',
+  'Roma imperiyası dövründə beton artıq istifadə olunurdu.'
+];
+
+app.post('/api/ai/fun-fact', (req, res) => {
+  const fact = FUN_FACTS[Math.floor(Math.random() * FUN_FACTS.length)];
+  res.json({ success: true, text: fact });
 });
 
 app.get('/api/teacher/submissions', (req, res) => {
