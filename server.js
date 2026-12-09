@@ -1349,6 +1349,30 @@ app.get('/api/notifications', (req, res) => {
         }
       }
     }
+    // 3. Yeni tapşırıqlar / imtahanlar
+    if (stRecord) {
+      const submittedIds = new Set((dbData.submissions || [])
+        .filter(x => x.studentId === stRecord.id)
+        .map(x => x.assignmentId));
+
+      const recentLimit = Date.now() - 14 * 86400000;
+      const fresh = (dbData.assignments || [])
+        .filter(a => a.teacherId === stRecord.teacherId &&
+          (!a.groupId || a.groupId === stRecord.groupId) &&
+          !submittedIds.has(a.id) &&
+          (!a.createdAt || new Date(a.createdAt).getTime() > recentLimit))
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .slice(0, 5);
+
+      fresh.forEach(a => {
+        notifications.push({
+          id: 'notif_asg_' + a.id,
+          type: 'assignment',
+          title: `📝 Yeni tapşırıq: ${a.title || 'Tapşırıq'}`,
+          text: `${a.subject || ''}${a.topic ? ' · ' + a.topic : ''} — hələ təhvil verməmisiniz.`
+        });
+      });
+    }
   } else if (role === 'parent' && id) {
     // Valideyn üçün (studentCode və ya studentId)
     const stRecord = (dbData.students || []).find(s => s.id === id || s.studentCode === id || s.username === id);
