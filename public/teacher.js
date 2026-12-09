@@ -2402,16 +2402,25 @@ function renderStudentTasksDetail() {
     <div class="space-y-2">
       <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide pt-1">${label}</div>
       ${items.map(a => {
-        const sub = subs.find(s => s.assignment && s.assignment.id === a.id);
-        const isDone = !!sub;
+        const assignmentSubs = teacherResults.filter(r => r.assignment && r.assignment.id === a.id && r.submission);
+        const uniqueSubs = [];
+        const seenStudents = new Set();
+        assignmentSubs.forEach(r => {
+          const sid = r.student && (r.student.id || r.student.name);
+          if (sid && !seenStudents.has(sid)) { seenStudents.add(sid); uniqueSubs.push(r); }
+        });
+
+        const totalStudents = currentStudents.filter(s => s.groupId === a.groupId).length;
+        const doneCount = uniqueSubs.length;
         const isPublished = !!a.resultsPublished;
+        const firstName = uniqueSubs[0] ? uniqueSubs[0].student.name : '';
 
         return `
           <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition">
             <div>
               <div class="flex items-center space-x-2 flex-wrap gap-1">
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                  ${isDone ? '✓ Yerinə yetirildi' : '⏳ Təhvil verilməyib'}
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${doneCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${doneCount > 0 ? `✓ ${doneCount}/${totalStudents} təhvil verib` : '⏳ Hələ təhvil verilməyib'}
                 </span>
                 <span class="text-[10px] font-bold text-slate-400 uppercase">${a.topic || 'Mövzu'}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPublished ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'}">
@@ -2420,25 +2429,15 @@ function renderStudentTasksDetail() {
               </div>
               <h4 class="text-xs font-bold text-slate-900 mt-1">${a.title}</h4>
               <div class="text-[10px] text-slate-400 mt-1">📅 ${a.createdAt || a.date ? new Date(a.createdAt || a.date).toLocaleDateString('az-AZ') : '—'}</div>
-              ${isDone ? `
-                <div class="flex items-center space-x-2 text-[11px] text-slate-600 mt-1">
-                  <span class="font-bold text-emerald-700">Bal: ${sub.submission.score}/${sub.submission.maxScore} (${sub.submission.percentage}%)</span>
-                  <span>•</span>
-                  <span>Müddət: ${sub.submission.durationMinutes} dəq</span>
-                </div>
-              ` : ''}
+              ${doneCount > 0 ? `<div class="text-[11px] text-slate-600 mt-1">İlk təhvil verən: <b>${firstName}</b></div>` : ''}
             </div>
             <div class="flex items-center space-x-2 flex-shrink-0">
               <button onclick="togglePublishResults('${a.id}', ${!isPublished})" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${isPublished ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200' : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-sm'}" title="${isPublished ? 'Cavabları yenidən gizlə' : 'Şagirdlər düz/səhvlərini görsün'}">
                 ${isPublished ? '🔒 Gizlə' : '👁️ Cavabları Aç'}
               </button>
-              ${isDone ? `
-                <button onclick="viewFullSubmissionDetail('${sub.submission.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                  Ətraflı Bax →
-                </button>
-              ` : `
-                <span class="text-[11px] text-slate-400 italic">Həll edilməyib</span>
-              `}
+              <button onclick="openAssignmentSubmissions('${a.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                👁️ Bax (${doneCount}/${totalStudents})
+              </button>
             </div>
           </div>
         `;
@@ -2566,6 +2565,78 @@ async function toggleOnlineClass() {
   } catch (e) {
     alert("Xəta: " + e.message);
   }
+}
+
+function openAssignmentSubmissions(assignmentId) {
+  const asg = (teacherAssignments || []).find(a => a.id === assignmentId);
+  if (!asg) return;
+
+  const qs = asg.questions || [];
+  const items = teacherResults
+    .filter(r => r.assignment && r.assignment.id === assignmentId && r.submission)
+    .sort((a, b) => new Date(a.submission.submittedAt || a.submission.createdAt || 0) - new Date(b.submission.submittedAt || b.submission.createdAt || 0));
+
+  const rows = items.map((r, idx) => {
+    const sub = r.submission;
+    const ans = sub.answers || {};
+    let correct = 0, wrong = 0;
+
+    qs.forEach(q => {
+      const a = ans[q.id];
+      if (!a) return;
+      if (String(a).trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase()) correct++;
+      else wrong++;
+    });
+    const unanswered = Math.max(0, qs.length - correct - wrong);
+    const start = sub.startedAt || sub.startTime || sub.createdAt;
+    const startTime = start ? new Date(start).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) : '—';
+
+    return `
+      <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-800">${idx + 1}. ${r.student ? r.student.name : 'Şagird'}</div>
+          <button onclick="closeAssignmentSubmissions(); viewFullSubmissionDetail('${sub.id}')" class="px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Bax →</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px] text-slate-600">
+          <span>🕒 Başlama: <b>${startTime}</b></span>
+          <span>⏱ Müddət: <b>${sub.durationMinutes || 0} dəq</b></span>
+          <span>✓ Düzgün: <b class="text-emerald-700">${correct}</b></span>
+          <span>✗ Səhv: <b class="text-rose-700">${wrong}</b></span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-500">
+          <span>◻ Cavabsız: <b>${unanswered}</b></span>
+          <span class="font-bold text-indigo-700">Bal: ${sub.score}/${sub.maxScore} (${sub.percentage}%)</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  const totalStudents = currentStudents.filter(s => s.groupId === asg.groupId).length;
+
+  const old = document.getElementById('assignmentSubsModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'assignmentSubsModal';
+  wrap.className = 'fixed inset-0 z-[998] bg-slate-900/40 flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 p-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">${asg.title}</h3>
+          <p class="text-[11px] text-slate-500">${items.length}/${totalStudents} şagird təhvil verib · ilk təhvil verən yuxarıda</p>
+        </div>
+        <button onclick="closeAssignmentSubmissions()" class="px-2 py-1 bg-slate-100 rounded-lg text-xs font-bold">Bağla</button>
+      </div>
+      <div class="space-y-2">${rows || '<p class="text-xs text-slate-400 text-center py-4">Hələ heç kim təhvil verməyib.</p>'}</div>
+    </div>`;
+
+  document.body.appendChild(wrap);
+}
+
+function closeAssignmentSubmissions() {
+  const el = document.getElementById('assignmentSubsModal');
+  if (el) el.remove();
 }
 
 function viewFullSubmissionDetail(subId) {
