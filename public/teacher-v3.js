@@ -171,6 +171,14 @@
           <td class="py-3 px-4">
             <div class="space-y-1">
               <div>${paymentBadge(pay)}</div>
+              ${(() => {
+                const total = Number(pay.monthTotalLessons) || Number(pay.lessonsPerCycle) || 8;
+                const done = pay.monthTotalLessons !== undefined && pay.monthTotalLessons !== null
+                  ? Number(pay.monthHeldLessons) || 0
+                  : Math.max(0, total - (Number(pay.remainingLessons) || 0));
+                const left = Math.max(0, total - done);
+                return `<div class="text-[10px] font-semibold text-indigo-700">📅 Bu ay: ${done}/${total} bitib${pay.inLesson ? ' · 🎥 gedir' : ''} · ${left} qalıb</div>`;
+              })()}
               <div class="text-[10px] text-slate-500 font-medium">${grp && grp.feeType === 'per_lesson'
                 ? `Dərs sayı ilə: ${pay.perLessonPrice || 10} AZN/dərs`
                 : `Aylıq: ${pay.feeAmount || 80} AZN (${pay.lessonsPerCycle || 8} dərs)`}</div>
