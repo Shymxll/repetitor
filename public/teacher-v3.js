@@ -3268,6 +3268,15 @@
       }, 15000);
     }
 
+    // Dərs Paneli məlumatlarını hər 1 dəqiqədə yenilə
+    if (!window.classroomDataTimer) {
+      window.classroomDataTimer = setInterval(() => {
+        const tab = $('tab-classroom');
+        if (!tab || tab.classList.contains('hidden') || !activeTeacher) return;
+        loadClassroomPanelV3();
+      }, 60000);
+    }
+
     setInterval(checkAutoStart, 30000);
     setTimeout(checkAutoStart, 5000);
 
