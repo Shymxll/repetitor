@@ -2588,7 +2588,9 @@ function openAssignmentSubmissions(assignmentId) {
       else wrong++;
     });
     const unanswered = Math.max(0, qs.length - correct - wrong);
-    const start = sub.startedAt || sub.startTime || sub.createdAt;
+    const start = sub.startedAt || sub.startTime || (sub.submittedAt
+      ? new Date(new Date(sub.submittedAt).getTime() - (Number(sub.durationMinutes) || 0) * 60000)
+      : sub.createdAt);
     const startTime = start ? new Date(start).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) : '—';
 
     return `
@@ -2691,11 +2693,65 @@ function viewFullSubmissionDetail(subId) {
           `;
         }).join('')}
       </div>
+
+      <div class="pt-3">
+        <button onclick="analyzeSubmissionBehavior('${sub.id}')" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold">🤖 AI davranış və məsuliyyət analizi</button>
+        <div id="behaviorAnalysisBox" class="hidden mt-2 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-slate-700 whitespace-pre-wrap"></div>
+      </div>
     `;
   }
 
   if (modal) modal.classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
+}
+
+async function analyzeSubmissionBehavior(subId) {
+  const item = teacherResults.find(r => r.submission && r.submission.id === subId);
+  const box = document.getElementById('behaviorAnalysisBox');
+  if (!item || !box) return;
+
+  const sub = item.submission;
+  const asg = item.assignment;
+  const qs = asg.questions || [];
+  const ans = sub.answers || {};
+
+  let correct = 0, wrong = 0;
+  qs.forEach(q => {
+    const a = ans[q.id];
+    if (!a) return;
+    if (String(a).trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase()) correct++;
+    else wrong++;
+  });
+  const unanswered = Math.max(0, qs.length - correct - wrong);
+
+  const start = sub.startedAt || sub.startTime || (sub.submittedAt
+    ? new Date(new Date(sub.submittedAt).getTime() - (Number(sub.durationMinutes) || 0) * 60000)
+    : null);
+
+  box.classList.remove('hidden');
+  box.innerText = '⏳ AI təhlil edir...';
+
+  try {
+    const res = await fetch('/api/ai/behavior', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentName: item.student ? item.student.name : 'Şagird',
+        startTime: start ? new Date(start).toLocaleString('az-AZ') : '',
+        durationMinutes: sub.durationMinutes || 0,
+        total: qs.length,
+        correct,
+        wrong,
+        unanswered,
+        score: sub.score,
+        maxScore: sub.maxScore
+      })
+    });
+    const data = await res.json();
+    box.innerText = data.success ? data.text : (data.message || 'AI təhlili alınmadı.');
+  } catch (e) {
+    box.innerText = 'Xəta: ' + e.message;
+  }
 }
 
 let classroomChatChannel = 'student';

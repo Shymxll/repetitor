@@ -1419,6 +1419,17 @@ app.post('/api/ai/extract-answer-key', upload.single('bookImage'), async (req, r
   }
 });
 
+// Şagirdin imtahan davranışı üzrə AI təhlili
+app.post('/api/ai/behavior', async (req, res) => {
+  try {
+    const text = await ai.analyzeBehaviorWithAI(req.body || {});
+    if (!text) return res.status(502).json({ success: false, message: 'AI cavab vermədi.' });
+    res.json({ success: true, text });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'AI xətası: ' + e.message });
+  }
+});
+
 // Sualların cavablarını AI ilə ikinci mərhələdə yoxla
 app.post('/api/ai/verify', async (req, res) => {
   try {

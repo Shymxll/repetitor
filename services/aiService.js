@@ -360,6 +360,46 @@ Yalnız JSON qaytar:
 }`;
 }
 
+async function analyzeBehaviorWithAI({ studentName = 'Şagird', startTime = '', durationMinutes = 0, total = 0, correct = 0, wrong = 0, unanswered = 0, score = 0, maxScore = 0 }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+
+  const prompt = `Sən təcrübəli repetitorsan. Şagirdin imtahan davranışını qısa Azərbaycan dilində təhlil et.
+Şagird: ${studentName}
+Başlama vaxtı: ${startTime || 'bilinmir'}
+Müddət: ${durationMinutes} dəqiqə
+Suallar: ${total}, düzgün: ${correct}, səhv: ${wrong}, cavabsız: ${unanswered}
+Bal: ${score}/${maxScore}
+
+Aşağıdakılar üzrə 3-5 qısa bənd yaz:
+- məsuliyyət və vaxta yanaşma (başlama vaxtı, sürət),
+- diqqət/tələskənlik əlamətləri,
+- hansı mövzularda çətinlik ehtimalı,
+- müəllim üçün konkret tövsiyə.
+Yalnız mətn qaytar, JSON yox.`;
+
+  if (apiKey) {
+    for (const model of await resolveGeminiModels(apiKey)) {
+      try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3 } })
+        }, 30000);
+
+        if (!response.ok) continue;
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text.trim()) return text.trim();
+      } catch (e) {
+        console.warn('AI davranış təhlili xətası:', model, e.message);
+      }
+    }
+  }
+
+  return null;
+}
+
 async function analyzeSubmissionWithAI({ assignment, studentAnswers = {}, evaluation }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
@@ -1668,6 +1708,7 @@ module.exports = {
   digitizeBoardImage,
   redrawBoardImage,
   analyzeSubmissionWithAI,
+  analyzeBehaviorWithAI,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,
