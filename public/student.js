@@ -164,8 +164,17 @@ function showDashboard() {
   const teacherCardsGrid = document.getElementById('studentTeacherCardsGrid');
   if (teacherCardsGrid) {
     teacherCardsGrid.innerHTML = enrollments.map(e => {
-      const asgCount = (e.assignments || []).length;
+      const submittedIds = new Set((currentStudentData.submissions || [])
+        .filter(s => s.studentId === e.studentId || !s.studentId)
+        .map(s => s.assignmentId));
+
+      const activeCount = (e.assignments || []).filter(a => !submittedIds.has(a.id) && !a.resultsPublished).length;
+      const doneCount = (e.assignments || []).length - activeCount;
       const isSelected = selectedEnrollmentId === e.studentId;
+
+      const asgLabel = activeCount > 0
+        ? `📋 ${activeCount} aktiv tapşırıq mövcuddur`
+        : (doneCount > 0 ? `✅ Bitmiş tapşırıqlar: ${doneCount}` : '📋 Tapşırıq yoxdur');
 
       return `
         <div class="p-4 bg-white rounded-2xl border-2 ${isSelected ? 'border-indigo-600 bg-indigo-50/20 shadow-md' : 'border-slate-200 shadow-sm'} transition hover:border-indigo-300 flex flex-col justify-between space-y-3">
@@ -184,7 +193,7 @@ function showDashboard() {
               </span>
               ${e.teacher.name}
             </h3>
-            <p class="text-[11px] text-slate-500 mt-1">📋 ${asgCount} aktiv tapşırıq mövcuddur</p>
+            <p class="text-[11px] text-slate-500 mt-1">${asgLabel}</p>
           </div>
 
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
