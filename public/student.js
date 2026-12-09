@@ -769,7 +769,7 @@ function showPublishedReview(asg, sub) {
     const studentAns = answers[q.id] || '—';
     const correct = q.correctAnswer || '—';
     const isCorrect = String(studentAns).toUpperCase() === String(correct).toUpperCase();
-    const teacherExpl = sub.explanations ? sub.explanations[q.id] : null;
+    const teacherExpl = (asg.explanations && asg.explanations[q.id]) || (sub.explanations ? sub.explanations[q.id] : null);
 
     const optionsHtml = (q.options || []).map(o => {
       const isStudent = o.key === studentAns;

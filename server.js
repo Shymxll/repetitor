@@ -1810,6 +1810,13 @@ app.post('/api/teacher/submissions/:id/explain', (req, res) => {
   if (!sub.explanations) sub.explanations = {};
   sub.explanations[questionId] = String(text || '').slice(0, 1000);
 
+  // İzah tapşırığa bağlanır — həmin sualı səhv edən bütün şagirdlər görür
+  const asg = (dbData.assignments || []).find(a => a.id === sub.assignmentId);
+  if (asg) {
+    if (!asg.explanations) asg.explanations = {};
+    asg.explanations[questionId] = String(text || '').slice(0, 1000);
+  }
+
   db.saveDb(dbData);
   res.json({ success: true });
 });

@@ -2679,6 +2679,10 @@ async function addQuestionExplanation(subId, questionId) {
 
     if (!item.submission.explanations) item.submission.explanations = {};
     item.submission.explanations[questionId] = text;
+    if (item.assignment) {
+      if (!item.assignment.explanations) item.assignment.explanations = {};
+      item.assignment.explanations[questionId] = text;
+    }
     viewFullSubmissionDetail(subId);
   } catch (e) {
     alert('Xəta: ' + e.message);
@@ -2713,7 +2717,7 @@ function viewFullSubmissionDetail(subId) {
           const ans = sub.answers ? sub.answers[q.id] : null;
           const isCorrect = ans && (ans.toString().trim().toUpperCase() === (q.correctAnswer || '').toString().trim().toUpperCase());
           const hwImg = sub.handwritingImages ? sub.handwritingImages[q.id] : null;
-          const expl = sub.explanations ? sub.explanations[q.id] : null;
+          const expl = (asg.explanations && asg.explanations[q.id]) || (sub.explanations ? sub.explanations[q.id] : null);
 
           return `
             <div class="p-3 bg-slate-50 rounded-xl border ${isCorrect ? 'border-emerald-200' : 'border-rose-200'} text-xs space-y-1.5">
