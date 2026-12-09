@@ -157,6 +157,30 @@ function showDashboard() {
 
   loadFunStats();
 
+  const monthCard = document.getElementById('studentMonthCard');
+  const monthList = document.getElementById('studentMonthList');
+  if (monthCard && monthList) {
+    const rows = enrollments.map(e => {
+      const pay = e.paymentStatus || {};
+      const total = Number(pay.monthTotalLessons) || Number(pay.lessonsPerCycle) || 8;
+      const done = pay.monthTotalLessons !== undefined && pay.monthTotalLessons !== null
+        ? Number(pay.monthHeldLessons) || 0
+        : Math.max(0, total - (Number(pay.remainingLessons) || 0));
+      const left = Math.max(0, total - done);
+      return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-indigo-50/60 border border-indigo-100">
+        <span class="font-bold text-indigo-900">${e.teacher.subject}</span>
+        <span class="text-[11px] text-slate-600">${done}/${total} bitib${pay.inLesson ? ' · 🎥 gedir' : ''} · <b>${left}</b> qalıb</span>
+      </div>`;
+    }).join('');
+
+    if (rows) {
+      monthList.innerHTML = rows;
+      monthCard.classList.remove('hidden');
+    } else {
+      monthCard.classList.add('hidden');
+    }
+  }
+
   const countBadge = document.getElementById('enrollmentCountBadge');
   if (countBadge) countBadge.innerText = `${enrollments.length} fənn / müəllim`;
 

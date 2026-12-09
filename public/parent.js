@@ -593,6 +593,9 @@ function renderChildrenChips() {
         </span>
         <span class="block text-[10px] text-slate-400 truncate">${ch.teachersLabel || ch.teacherName || ''}</span>
         ${ch.currentLesson ? `<span class="block text-[10px] font-bold text-indigo-700 truncate">📚 Hazırda ${ch.currentLesson.subject} dərsindədir</span>` : ''}
+        ${ch.paymentStatus && ch.paymentStatus.monthTotalLessons
+          ? `<span class="block text-[10px] font-semibold text-slate-600">📅 Bu ay: ${ch.paymentStatus.monthHeldLessons || 0}/${ch.paymentStatus.monthTotalLessons} bitib${ch.paymentStatus.inLesson ? ' · 🎥 gedir' : ''} · ${Math.max(0, ch.paymentStatus.monthTotalLessons - (ch.paymentStatus.monthHeldLessons || 0))} qalıb</span>`
+          : ''}
         <span class="block mt-1 space-y-0.5">${detailRows}</span>
       </button>
     `;

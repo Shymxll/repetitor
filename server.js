@@ -314,6 +314,7 @@ app.post('/api/student/login', (req, res) => {
       groupId: rec.groupId,
       teacher: teacher || { id: rec.teacherId, name: "Müəllim", subject: "Fənn" },
       group: group || { id: rec.groupId, name: "Qrup" },
+      paymentStatus: db.getStudentPaymentStatus(rec.id, rec.groupId),
       assignments: asgs || [],
       submissions: subs
     };
@@ -709,7 +710,7 @@ app.get('/api/groups', (req, res) => {
   const enriched = groups.map(g => {
     const count = students.filter(s => s.groupId === g.id).length;
     const max = Number(g.maxStudents) || 8;
-    return { ...g, maxStudents: max, studentCount: count, freeSeats: Math.max(0, max - count) };
+    return { ...g, ...computeGroupMonthStats(g), maxStudents: max, studentCount: count, freeSeats: Math.max(0, max - count) };
   });
 
   res.json({ success: true, groups: enriched });
@@ -1493,6 +1494,32 @@ app.post('/api/ai/extract-answer-key', upload.single('bookImage'), async (req, r
     res.status(500).json({ success: false, message: 'Cavab kartı xətası: ' + e.message });
   }
 });
+
+function computeGroupMonthStats(group, nowDate = new Date()) {
+  if (!group) return { monthTotalLessons: 0, monthHeldLessons: 0, inLesson: false };
+
+  const dayMap = { 'B.e': 1, 'Ç.a': 2, 'Ç': 3, 'C.a': 4, 'C': 5, 'Ş': 6, 'B': 0 };
+  const monthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
+  const monthEnd = new Date(nowDate.getFullYear(), nowDate.getMonth() + 1, 0, 23, 59, 59);
+  const fromTs = Math.max(monthStart.getTime(), group.createdAt ? new Date(group.createdAt).getTime() : 0);
+
+  let total = 0;
+  if (Array.isArray(group.days) && group.days.length) {
+    for (let d = new Date(fromTs); d <= monthEnd; d.setDate(d.getDate() + 1)) {
+      if (d.getTime() < monthStart.getTime()) continue;
+      const code = Object.keys(dayMap).find(k => dayMap[k] === d.getDay());
+      if (group.days.includes(code)) total++;
+    }
+  }
+
+  const held = (Array.isArray(group.lessonSessions) ? group.lessonSessions : [])
+    .filter(s => s && s.startedAt && new Date(s.startedAt).getTime() >= fromTs && new Date(s.startedAt).getTime() <= monthEnd.getTime())
+    .length;
+
+  const inLesson = !!(group.onlineClassActive || group.lessonStartedAt);
+
+  return { monthTotalLessons: total, monthHeldLessons: held, inLesson };
+}
 
 function computeStudentRank(dbData, studentId) {
   const student = (dbData.students || []).find(s => s.id === studentId);
@@ -2720,6 +2747,11 @@ app.get('/api/parent/children', (req, res) => {
           remainingLessons: pay ? pay.remainingLessons : null,
           debtAmount: pay ? pay.debtAmount || 0 : 0,
           status: pay ? pay.status : 'paid',
+          monthTotalLessons: pay ? (pay.monthTotalLessons || pay.lessonsPerCycle || 0) : 0,
+          monthHeldLessons: pay ? (pay.monthTotalLessons !== null && pay.monthTotalLessons !== undefined
+            ? (pay.monthHeldLessons || 0)
+            : Math.max(0, (pay.lessonsPerCycle || 0) - (pay.remainingLessons || 0))) : 0,
+          inLesson: pay ? !!pay.inLesson : false,
           studentRecordId: rec.id
         });
 
@@ -2758,7 +2790,10 @@ app.get('/api/parent/children', (req, res) => {
           status: worst,
           statusLabel,
           remainingLessons: totalRemaining,
-          debtAmount: totalDebt
+          debtAmount: totalDebt,
+          monthTotalLessons: subjectDetails.reduce((a, s) => a + (s.monthTotalLessons || 0), 0),
+          monthHeldLessons: subjectDetails.reduce((a, s) => a + (s.monthHeldLessons || 0), 0),
+          inLesson: subjectDetails.some(s => s.inLesson)
         }
       });
     });

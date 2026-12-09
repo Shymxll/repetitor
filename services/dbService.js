@@ -816,6 +816,7 @@ module.exports = {
       lessonsPerCycle: groupLessonsPerCycle,
       monthTotalLessons,
       monthHeldLessons,
+      inLesson: !!(group && (group.onlineClassActive || group.lessonStartedAt)),
       perLessonPrice,
       attendedLessons,
       heldLessons,

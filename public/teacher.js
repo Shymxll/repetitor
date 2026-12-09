@@ -1002,6 +1002,12 @@ async function loadGroups() {
                         : ''}
                     </div>
                   </div>
+
+                  <div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 font-semibold">
+                    📅 Bu ay: <b>${g.monthHeldLessons || 0}/${g.monthTotalLessons || 0}</b> dərs bitib
+                    ${g.inLesson ? ' · 🎥 <b>dərs gedir</b>' : ''}
+                    · <b>${Math.max(0, (g.monthTotalLessons || 0) - (g.monthHeldLessons || 0))}</b> dərs qalıb
+                  </div>
                 </div>
 
                 <div class="pt-2 border-t border-slate-100 space-y-1.5">
@@ -1099,7 +1105,13 @@ async function loadStudents() {
           }
         }
 
-        const feeTypeSub = (grp && grp.feeType === 'per_lesson') 
+        const monthTotal = Number(pay.monthTotalLessons) || Number(pay.lessonsPerCycle) || 8;
+        const monthDone = pay.monthTotalLessons !== null && pay.monthTotalLessons !== undefined
+          ? Number(pay.monthHeldLessons) || 0
+          : Math.max(0, monthTotal - (Number(pay.remainingLessons) || 0));
+        const monthLeft = Math.max(0, monthTotal - monthDone);
+
+        const feeTypeSub = (grp && grp.feeType === 'per_lesson')
           ? `Dərs sayı ilə: ${pay.perLessonPrice || 10} AZN/dərs` 
           : `Aylıq: ${pay.feeAmount || 80} AZN (${pay.lessonsPerCycle || 8} dərs)`;
 
@@ -1127,6 +1139,7 @@ async function loadStudents() {
             <td class="py-3 px-4">
               <div class="space-y-1">
                 <div>${payBadge}</div>
+                <div class="text-[10px] font-semibold text-indigo-700 mt-1">📅 Bu ay: ${monthDone}/${monthTotal} bitib${pay.inLesson ? ' · 🎥 dərs gedir' : ''} · ${monthLeft} qalıb</div>
                 <div class="text-[10px] text-slate-500 font-medium">${feeTypeSub}</div>
                 <div class="text-[10px] text-slate-400">Ödənilib: <span class="font-bold text-slate-700">${pay.totalAmountPaid || 0} AZN</span> (${pay.totalPaidLessons || 0} dərs)</div>
                 <button onclick="openPaymentModal('${s.id}')" class="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[10px] inline-flex items-center gap-1 border border-indigo-200 transition">
@@ -2319,6 +2332,17 @@ async function selectClassroomStudent(studentId) {
   document.getElementById('detailStudentAvatar').innerText = currentSelectedStudent.name.charAt(0);
   document.getElementById('detailStudentName').innerText = `${currentSelectedStudent.name} (@${currentSelectedStudent.username || currentSelectedStudent.studentCode})`;
   document.getElementById('detailOnlineStatus').innerHTML = `<span class="text-emerald-600 font-bold">● Aktiv</span>`;
+
+  const monthEl = document.getElementById('detailMonthStats');
+  if (monthEl) {
+    const pay = currentSelectedStudent.paymentStatus || {};
+    const total = Number(pay.monthTotalLessons) || Number(pay.lessonsPerCycle) || 8;
+    const done = pay.monthTotalLessons !== undefined && pay.monthTotalLessons !== null
+      ? Number(pay.monthHeldLessons) || 0
+      : Math.max(0, total - (Number(pay.remainingLessons) || 0));
+    const left = Math.max(0, total - done);
+    monthEl.innerHTML = `📅 Bu ay: ${done}/${total} bitib${pay.inLesson ? ' · 🎥 dərs gedir' : ''} · ${left} qalıb`;
+  }
 
   const isPresent = !!currentClassroomAttendance[currentSelectedStudent.id];
   updateDetailAttendanceBadge(isPresent);
