@@ -197,7 +197,8 @@
 
     const reportSelect = $('reportStudentSelect');
     if (reportSelect) {
-      reportSelect.innerHTML = all.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.parentName || 'Valideyn')})</option>`).join('');
+      reportSelect.innerHTML = `<option value="__all__">Hamısı (bütün valideynlər)</option>` +
+        all.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.parentName || 'Valideyn')})</option>`).join('');
     }
 
     if (window.lucide) lucide.createIcons();
