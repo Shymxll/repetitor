@@ -769,6 +769,7 @@ function showPublishedReview(asg, sub) {
     const studentAns = answers[q.id] || '—';
     const correct = q.correctAnswer || '—';
     const isCorrect = String(studentAns).toUpperCase() === String(correct).toUpperCase();
+    const teacherExpl = sub.explanations ? sub.explanations[q.id] : null;
 
     const optionsHtml = (q.options || []).map(o => {
       const isStudent = o.key === studentAns;
@@ -792,6 +793,7 @@ function showPublishedReview(asg, sub) {
           <span>Düzgün cavab: <b class="text-emerald-700">${esc(correct)}</b></span>
         </div>
         ${q.explanation ? `<div class="text-[11px] text-slate-600 bg-amber-50/60 border border-amber-100 rounded-lg p-2">💡 ${esc(q.explanation)}</div>` : ''}
+        ${!isCorrect && teacherExpl ? `<div class="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-lg p-2">👨‍🏫 Müəllimin izahı: ${esc(teacherExpl)}</div>` : ''}
       </div>
     `;
   }).join('');

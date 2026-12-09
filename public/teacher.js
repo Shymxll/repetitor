@@ -2660,6 +2660,31 @@ function closeAssignmentSubmissions() {
   if (el) el.remove();
 }
 
+async function addQuestionExplanation(subId, questionId) {
+  const item = teacherResults.find(r => r.submission && r.submission.id === subId);
+  if (!item) return;
+
+  const existing = item.submission.explanations ? item.submission.explanations[questionId] : '';
+  const text = prompt('Səhv cavab üçün izah (yalnız bu şagird görəcək):', existing || '');
+  if (text === null) return;
+
+  try {
+    const res = await fetch(`/api/teacher/submissions/${subId}/explain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId, text })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'İzah yazılmadı');
+
+    if (!item.submission.explanations) item.submission.explanations = {};
+    item.submission.explanations[questionId] = text;
+    viewFullSubmissionDetail(subId);
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 function viewFullSubmissionDetail(subId) {
   const item = teacherResults.find(r => r.submission && r.submission.id === subId);
   if (!item) return;
@@ -2688,6 +2713,7 @@ function viewFullSubmissionDetail(subId) {
           const ans = sub.answers ? sub.answers[q.id] : null;
           const isCorrect = ans && (ans.toString().trim().toUpperCase() === (q.correctAnswer || '').toString().trim().toUpperCase());
           const hwImg = sub.handwritingImages ? sub.handwritingImages[q.id] : null;
+          const expl = sub.explanations ? sub.explanations[q.id] : null;
 
           return `
             <div class="p-3 bg-slate-50 rounded-xl border ${isCorrect ? 'border-emerald-200' : 'border-rose-200'} text-xs space-y-1.5">
@@ -2706,6 +2732,12 @@ function viewFullSubmissionDetail(subId) {
                 <div class="pt-2">
                   <span class="font-bold text-[10px] text-slate-500 block mb-1">Şagirdin əlyazması / qaralaması:</span>
                   <img src="${hwImg}" alt="Əlyazma" class="max-h-40 rounded-lg border border-slate-200 shadow-sm mx-auto">
+                </div>
+              ` : ''}
+              ${!isCorrect ? `
+                <div class="pt-1 space-y-1">
+                  <button onclick="addQuestionExplanation('${sub.id}', '${q.id}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold">✍️ Bu səhvə izah yaz</button>
+                  ${expl ? `<div class="text-[11px] text-slate-700 bg-amber-50 border border-amber-100 rounded-lg p-2">💡 ${expl}</div>` : ''}
                 </div>
               ` : ''}
             </div>

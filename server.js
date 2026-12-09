@@ -1748,6 +1748,22 @@ app.get('/api/teacher/submissions', (req, res) => {
   res.json({ success: true, submissions });
 });
 
+// Müəllim səhv cavaba izah yazır — yalnız həmin şagird görür
+app.post('/api/teacher/submissions/:id/explain', (req, res) => {
+  const { questionId, text } = req.body;
+  if (!questionId) return res.status(400).json({ success: false, message: 'Sual ID tələb olunur' });
+
+  const dbData = db.getDb();
+  const sub = (dbData.submissions || []).find(s => s.id === req.params.id);
+  if (!sub) return res.status(404).json({ success: false, message: 'Cavab tapılmadı' });
+
+  if (!sub.explanations) sub.explanations = {};
+  sub.explanations[questionId] = String(text || '').slice(0, 1000);
+
+  db.saveDb(dbData);
+  res.json({ success: true });
+});
+
 app.post('/api/groups/:id/online-class', (req, res) => {
   const { active, meetingUrl } = req.body;
   const dbData = db.getDb();
