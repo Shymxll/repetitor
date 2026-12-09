@@ -1848,11 +1848,18 @@ app.get('/api/student/fun-quiz', async (req, res) => {
     pool = Array.isArray(settings.funQuestions) ? settings.funQuestions : [];
   }
 
-  const unused = pool.filter(q => !q.usedCount);
-  const chosen = (unused.length ? unused : pool)
+  const solvedIds = (seed.funStats && Array.isArray(seed.funStats.solvedIds)) ? seed.funStats.solvedIds : [];
+  const available = pool.filter(q => !solvedIds.includes(q.id));
+
+  if (!available.length) {
+    return res.json({ success: true, questions: [], allSolved: true, solved: solvedIds.length });
+  }
+
+  const unused = available.filter(q => !q.usedCount);
+  const chosen = (unused.length ? unused : available)
     .slice()
     .sort(() => Math.random() - 0.5)
-    .slice(0, 5);
+    .slice(0, 1);
 
   chosen.forEach(q => { q.usedCount = (q.usedCount || 0) + 1; });
   if (chosen.length) db.updateSettings({ funQuestions: pool.slice(-400) });
@@ -1879,7 +1886,8 @@ app.get('/api/student/fun-stats', (req, res) => {
   const s = (dbData.students || []).find(x => x.id === req.query.studentId || x.username === req.query.studentId);
   if (!s) return res.json({ success: true, solved: 0, correct: 0 });
   const stats = s.funStats || { solved: 0, correct: 0 };
-  res.json({ success: true, solved: stats.solved || 0, correct: stats.correct || 0 });
+  const solvedIds = Array.isArray(stats.solvedIds) ? stats.solvedIds : [];
+  res.json({ success: true, solved: solvedIds.length || stats.solved || 0, correct: stats.correct || 0 });
 });
 
 app.post('/api/student/fun-answer', (req, res) => {
@@ -1900,12 +1908,23 @@ app.post('/api/student/fun-answer', (req, res) => {
 
   const isCorrect = String(answer || '').trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
 
-  if (!s.funStats) s.funStats = { solved: 0, correct: 0 };
+  if (!s.funStats) s.funStats = { solved: 0, correct: 0, solvedIds: [] };
+  if (!Array.isArray(s.funStats.solvedIds)) s.funStats.solvedIds = [];
   s.funStats.solved = (s.funStats.solved || 0) + 1;
-  if (isCorrect) s.funStats.correct = (s.funStats.correct || 0) + 1;
+  if (isCorrect) {
+    s.funStats.correct = (s.funStats.correct || 0) + 1;
+    if (!s.funStats.solvedIds.includes(questionId)) s.funStats.solvedIds.push(questionId);
+  }
 
   db.saveDb(dbData);
-  res.json({ success: true, correct: isCorrect, correctAnswer: q.correctAnswer, solved: s.funStats.solved, totalCorrect: s.funStats.correct });
+  res.json({
+    success: true,
+    correct: isCorrect,
+    correctAnswer: q.correctAnswer,
+    solved: s.funStats.solved,
+    solvedUnique: s.funStats.solvedIds.length,
+    totalCorrect: s.funStats.correct
+  });
 });
 
 const FUN_FACTS = [

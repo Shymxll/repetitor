@@ -1464,7 +1464,26 @@ async function sendStudentVoice(blob) {
 // -------------------------------------------------------------
 // ASUDƏ VAXT — random suallar və AI maraqlı fakt
 // -------------------------------------------------------------
-let funState = { questions: [], index: 0, correct: 0 };
+let funState = { questions: [], index: 0, correct: 0, allSolved: false };
+
+async function fetchFunQuestion() {
+  if (!currentStudentData) return false;
+
+  const id = currentStudentData.student.id;
+  const res = await fetch(`/api/student/fun-quiz?studentId=${encodeURIComponent(id)}`);
+  const data = await res.json();
+
+  funState.allSolved = !!data.allSolved;
+
+  if (!data.success || !(data.questions || []).length) {
+    funState.questions = [];
+    return false;
+  }
+
+  funState.questions = data.questions;
+  funState.index = 0;
+  return true;
+}
 
 async function loadFunStats() {
   const el = document.getElementById('funSolvedCount');
@@ -1482,15 +1501,7 @@ async function openFunQuiz() {
   if (!currentStudentData) return;
 
   try {
-    const id = currentStudentData.student.id;
-    const res = await fetch(`/api/student/fun-quiz?studentId=${encodeURIComponent(id)}`);
-    const data = await res.json();
-
-    if (!data.success || !(data.questions || []).length) {
-      return alert('Hazırda random sual tapılmadı.');
-    }
-
-    funState = { questions: data.questions, index: 0, correct: 0 };
+    const ok = await fetchFunQuestion();
 
     let modal = document.getElementById('funQuizModal');
     if (!modal) {
@@ -1500,10 +1511,30 @@ async function openFunQuiz() {
       document.body.appendChild(modal);
     }
     modal.classList.remove('hidden');
+
+    if (!ok) {
+      renderFunFinish();
+      return;
+    }
+
     renderFunQuestion();
   } catch (e) {
     alert('Xəta: ' + e.message);
   }
+}
+
+function renderFunFinish() {
+  const modal = document.getElementById('funQuizModal');
+  if (!modal) return;
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 text-center space-y-3">
+      <div class="text-2xl">🎉</div>
+      <h3 class="text-base font-extrabold text-slate-900">Bütün sualları həll etdin!</h3>
+      <p class="text-xs text-slate-600">Yeni suallar hazırlanır — bir azdan yenidən yoxla.</p>
+      <button onclick="closeFunQuiz()" class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">Bağla</button>
+    </div>`;
+  loadFunStats();
 }
 
 function renderFunQuestion() {
@@ -1531,7 +1562,7 @@ function renderFunQuestion() {
   modal.innerHTML = `
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3">
       <div class="flex items-center justify-between">
-        <span class="text-[11px] font-bold text-indigo-700">🎯 Asudə vaxt · ${funState.index + 1}/${funState.questions.length}</span>
+        <span class="text-[11px] font-bold text-indigo-700">🎯 Asudə vaxt</span>
         <button onclick="closeFunQuiz()" class="text-slate-400 text-lg">✕</button>
       </div>
       <div class="text-[10px] font-bold text-slate-400 uppercase">${escAttr(q.subject || '')} ${q.topic ? '· ' + escAttr(q.topic) : ''}</div>
@@ -1563,7 +1594,8 @@ async function answerFun(assignmentId, questionId, answer) {
     box.innerHTML = `
       <div class="font-bold">${data.correct ? '✅ Düzgün!' : `❌ Səhv — düzgün cavab: ${escAttr(data.correctAnswer || '')}`}</div>
       <div id="funFactText" class="mt-1 text-slate-600">${data.correct ? '⏳ Maraqlı fakt hazırlanır...' : ''}</div>
-      <button onclick="nextFunQuestion()" class="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Növbəti →</button>`;
+      <button onclick="nextFunQuestion()" class="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Növbəti →</button>
+      <button onclick="closeFunQuiz()" class="mt-2 ml-1 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg font-bold">Bağla</button>`;
 
     if (data.correct) {
       const q = funState.questions[funState.index] || {};
@@ -1584,9 +1616,14 @@ async function answerFun(assignmentId, questionId, answer) {
   }
 }
 
-function nextFunQuestion() {
-  funState.index++;
-  renderFunQuestion();
+async function nextFunQuestion() {
+  try {
+    const ok = await fetchFunQuestion();
+    if (!ok) return renderFunFinish();
+    renderFunQuestion();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
 }
 
 function closeFunQuiz() {
