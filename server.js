@@ -1440,10 +1440,61 @@ function computeStudentRank(dbData, studentId) {
   return { rank, groupSize: scored.length };
 }
 
+function buildStudentTimingContext(dbData, studentId, assignmentId) {
+  const student = (dbData.students || []).find(s => s.id === studentId);
+  if (!student) return '';
+
+  const lines = [];
+  const records = (dbData.students || []).filter(s =>
+    s.id === student.id ||
+    (student.username && s.username && s.username.toLowerCase() === student.username.toLowerCase()) ||
+    (student.studentCode && s.studentCode && s.studentCode === student.studentCode)
+  );
+
+  records.forEach(rec => {
+    const group = (dbData.groups || []).find(g => g.id === rec.groupId);
+    const teacher = (dbData.teachers || []).find(t => t.id === rec.teacherId);
+    if (!group) return;
+    lines.push(`${teacher ? teacher.subject : 'Fənn'} — qrup: ${group.name || '—'}, cədvəl: ${group.schedule || group.time || '—'}`);
+  });
+
+  const asg = (dbData.assignments || []).find(a => a.id === assignmentId);
+  if (asg) {
+    const created = asg.createdAt ? new Date(asg.createdAt).toLocaleString('az-AZ') : '—';
+    lines.push(`Tapşırıq verilib: ${created}`);
+  }
+
+  const subs = (dbData.submissions || [])
+    .filter(s => s.studentId === student.id)
+    .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0))
+    .slice(0, 8);
+
+  if (subs.length) {
+    lines.push('Son təhvillər:');
+    subs.forEach(s => {
+      const at = s.submittedAt ? new Date(s.submittedAt) : null;
+      const day = at ? at.toLocaleDateString('az-AZ', { weekday: 'long' }) : '—';
+      const time = at ? at.toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) : '—';
+      lines.push(`- ${day} ${time}, müddət ${s.durationMinutes || 0} dəq, nəticə ${s.percentage || 0}%`);
+    });
+  }
+
+  return lines.join('\n');
+}
+
 // Şagirdin imtahan davranışı üzrə AI təhlili
 app.post('/api/ai/behavior', async (req, res) => {
   try {
-    const text = await ai.analyzeBehaviorWithAI(req.body || {});
+    const body = req.body || {};
+    let timingContext = '';
+
+    if (body.submissionId) {
+      const dbData = db.getDb();
+      const sub = (dbData.submissions || []).find(s => s.id === body.submissionId);
+      if (sub) timingContext = buildStudentTimingContext(dbData, sub.studentId, sub.assignmentId);
+    }
+
+    const text = await ai.analyzeBehaviorWithAI({ ...body, timingContext });
     if (!text) return res.status(502).json({ success: false, message: 'AI cavab vermədi.' });
     res.json({ success: true, text });
   } catch (e) {

@@ -360,23 +360,25 @@ Yalnız JSON qaytar:
 }`;
 }
 
-async function analyzeBehaviorWithAI({ studentName = 'Şagird', startTime = '', durationMinutes = 0, total = 0, correct = 0, wrong = 0, unanswered = 0, score = 0, maxScore = 0 }) {
+async function analyzeBehaviorWithAI({ studentName = 'Şagird', startTime = '', durationMinutes = 0, total = 0, correct = 0, wrong = 0, unanswered = 0, score = 0, maxScore = 0, timingContext = '' }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
 
-  const prompt = `Sən təcrübəli repetitorsan. Şagirdin imtahan davranışını qısa Azərbaycan dilində təhlil et.
+  const prompt = `Sən təcrübəli repetitorsan. Şagirdin imtahan davranışını və gündəlik rejimini qısa Azərbaycan dilində təhlil et.
 Şagird: ${studentName}
 Başlama vaxtı: ${startTime || 'bilinmir'}
 Müddət: ${durationMinutes} dəqiqə
 Suallar: ${total}, düzgün: ${correct}, səhv: ${wrong}, cavabsız: ${unanswered}
 Bal: ${score}/${maxScore}
+${timingContext ? `\nƏlavə kontekst (dərs cədvəli, digər fənlər, son təhvillərin vaxtı):\n${timingContext}\n` : ''}
 
-Aşağıdakılar üzrə 3-5 qısa bənd yaz:
-- məsuliyyət və vaxta yanaşma (başlama vaxtı, sürət),
-- diqqət/tələskənlik əlamətləri,
-- hansı mövzularda çətinlik ehtimalı,
-- müəllim üçün konkret tövsiyə.
-Yalnız mətn qaytar, JSON yox.`;
+Aşağıdakılar üzrə 3-6 qısa bənd yaz:
+- dərsi bitəndən nə qədər sonra tapşırığı edib (dərhal, axşam, gecə, səhər, növbəti dərsə yaxın),
+- digər müəllimlərin dərsləri ilə üst-üstə düşmə / fasilə olub-olmadığı,
+- yatma-istirahət və yemək rejiminə dair ehtimal (gecə yarısı vs səhər),
+- məsuliyyət və vaxta yanaşma səviyyəsi,
+- müəllim və valideyn üçün konkret tövsiyə.
+Fərziyyə olduğunu açıq yaz (“ehtimal”). Yalnız mətn qaytar, JSON yox.`;
 
   if (apiKey) {
     for (const model of await resolveGeminiModels(apiKey)) {

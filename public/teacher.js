@@ -2755,6 +2755,7 @@ async function analyzeSubmissionBehavior(subId) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        submissionId: sub.id,
         studentName: item.student ? item.student.name : 'Şagird',
         startTime: start ? new Date(start).toLocaleString('az-AZ') : '',
         durationMinutes: sub.durationMinutes || 0,
