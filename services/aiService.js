@@ -360,6 +360,45 @@ Yalnız JSON qaytar:
 }`;
 }
 
+async function generateFunQuestions({ count = 20 } = {}) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+
+  const prompt = `Sən Azərbaycan dilində təhsil sualları hazırlayan müəllimsən.
+${count} ədəd çoxseçimli sual hazırla. Fənlər qarışıq olsun: riyaziyyat, fizika, kimya, biologiya, coğrafiya, tarix, ədəbiyyat, ingilis dili, məntiq.
+Hər sual üçün 3-4 variant (A,B,C,D) və düzgün cavabın hərfi olsun.
+Yalnız JSON massiv qaytar, başqa mətn yox:
+[{"subject":"Riyaziyyat","text":"...","options":[{"key":"A","text":"..."},{"key":"B","text":"..."},{"key":"C","text":"..."}],"correctAnswer":"A"}]
+Səviyyə: məktəb proqramına uyğun, aydın və qısa olsun.`;
+
+  if (apiKey) {
+    for (const model of await resolveGeminiModels(apiKey)) {
+      try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.8, response_mime_type: 'application/json' }
+          })
+        }, 45000);
+
+        if (!response.ok) continue;
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = parseJsonLoose(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.questions) ? parsed.questions : null);
+        if (list && list.length) return list;
+      } catch (e) {
+        console.warn('Fun sual generasiyası xətası:', model, e.message);
+      }
+    }
+  }
+
+  return [];
+}
+
+
 async function generateFunFact({ topic = '', question = '' }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
@@ -1742,6 +1781,7 @@ module.exports = {
   analyzeSubmissionWithAI,
   analyzeBehaviorWithAI,
   generateFunFact,
+  generateFunQuestions,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,

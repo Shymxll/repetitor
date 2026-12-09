@@ -1792,40 +1792,86 @@ app.post('/api/assignments/:id/publish-results', (req, res) => {
 });
 
 // Asudə vaxt — random suallar
-app.get('/api/student/fun-quiz', (req, res) => {
+let funPoolRefilling = false;
+
+async function refillFunPool() {
+  if (funPoolRefilling) return;
+  funPoolRefilling = true;
+
+  try {
+    const list = await ai.generateFunQuestions({ count: 20 });
+    if (!Array.isArray(list) || !list.length) return;
+
+    const settings = db.getSettings() || {};
+    const existing = Array.isArray(settings.funQuestions) ? settings.funQuestions : [];
+    const added = [];
+
+    list.forEach((q, i) => {
+      const text = String(q.text || '').trim();
+      const options = Array.isArray(q.options) ? q.options.filter(o => o && o.key && o.text) : [];
+      if (!text || options.length < 2) return;
+      if (!q.correctAnswer) return;
+
+      added.push({
+        id: `fun_${Date.now()}_${i}_${Math.floor(Math.random() * 1000)}`,
+        text,
+        options,
+        correctAnswer: String(q.correctAnswer).trim().toUpperCase(),
+        subject: String(q.subject || 'Ümumi'),
+        usedCount: 0,
+        createdAt: new Date().toISOString()
+      });
+    });
+
+    if (added.length) {
+      db.updateSettings({ funQuestions: [...existing, ...added].slice(-400) });
+    }
+  } catch (e) {
+    console.warn('Fun pool yenilənmədi:', e.message);
+  } finally {
+    funPoolRefilling = false;
+  }
+}
+
+app.get('/api/student/fun-quiz', async (req, res) => {
   const studentId = req.query.studentId;
   const dbData = db.getDb();
   const seed = (dbData.students || []).find(s => s.id === studentId || s.username === studentId);
   if (!seed) return res.json({ success: true, questions: [] });
 
-  const records = (dbData.students || []).filter(s =>
-    s.id === seed.id ||
-    (seed.username && s.username && s.username.toLowerCase() === seed.username.toLowerCase())
-  );
+  let settings = db.getSettings() || {};
+  let pool = Array.isArray(settings.funQuestions) ? settings.funQuestions : [];
 
-  const pool = [];
-  records.forEach(rec => {
-    (dbData.assignments || [])
-      .filter(a => a.teacherId === rec.teacherId && (!a.groupId || a.groupId === rec.groupId))
-      .forEach(a => {
-        (a.questions || []).forEach(q => {
-          if (q && q.text && q.correctAnswer) {
-            pool.push({
-              assignmentId: a.id,
-              questionId: q.id,
-              text: q.text,
-              header: q.header || '',
-              options: q.options || [],
-              subject: a.subject || '',
-              topic: a.topic || a.title || ''
-            });
-          }
-        });
-      });
-  });
+  if (!pool.length) {
+    await refillFunPool();
+    settings = db.getSettings() || {};
+    pool = Array.isArray(settings.funQuestions) ? settings.funQuestions : [];
+  }
 
-  const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 5);
-  res.json({ success: true, questions: shuffled });
+  const unused = pool.filter(q => !q.usedCount);
+  const chosen = (unused.length ? unused : pool)
+    .slice()
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 5);
+
+  chosen.forEach(q => { q.usedCount = (q.usedCount || 0) + 1; });
+  if (chosen.length) db.updateSettings({ funQuestions: pool.slice(-400) });
+
+  const questions = chosen.map(q => ({
+    assignmentId: '__fun__',
+    questionId: q.id,
+    text: q.text,
+    header: q.subject || '',
+    options: q.options,
+    subject: q.subject || '',
+    topic: q.subject || ''
+  }));
+
+  if (unused.length < 5) {
+    setTimeout(() => { refillFunPool(); }, 50);
+  }
+
+  res.json({ success: true, questions });
 });
 
 app.get('/api/student/fun-stats', (req, res) => {
@@ -1842,8 +1888,14 @@ app.post('/api/student/fun-answer', (req, res) => {
   const s = (dbData.students || []).find(x => x.id === studentId || x.username === studentId);
   if (!s) return res.status(404).json({ success: false });
 
-  const asg = (dbData.assignments || []).find(a => a.id === assignmentId);
-  const q = asg && (asg.questions || []).find(x => x.id === questionId);
+  let q = null;
+  if (assignmentId === '__fun__') {
+    const settings = db.getSettings() || {};
+    q = (Array.isArray(settings.funQuestions) ? settings.funQuestions : []).find(x => x.id === questionId);
+  } else {
+    const asg = (dbData.assignments || []).find(a => a.id === assignmentId);
+    q = asg && (asg.questions || []).find(x => x.id === questionId);
+  }
   if (!q) return res.status(404).json({ success: false, message: 'Sual tapılmadı' });
 
   const isCorrect = String(answer || '').trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
