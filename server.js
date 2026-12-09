@@ -4842,18 +4842,32 @@ app.post('/api/admin/payout', (req, res) => {
 app.get('/api/teacher/network', (req, res) => {
   const { teacherId } = req.query;
   const dbData = db.getDb();
+  const all = dbData.teachers || [];
 
-  const children = (dbData.teachers || [])
-    .filter(t => t.referredBy === teacherId)
-    .map(t => ({
-      id: t.id,
-      name: t.name,
-      subject: t.subject || '',
-      activeMonths: computeActiveMonths(dbData, t.id),
-      joinedAt: t.createdAt || null
-    }));
+  const children = [];
+  const walk = (id, level) => {
+    all.filter(t => t.referredBy === id).forEach(t => {
+      children.push({
+        id: t.id,
+        name: t.name,
+        subject: t.subject || '',
+        level,
+        activeMonths: computeActiveMonths(dbData, t.id),
+        joinedAt: t.createdAt || null
+      });
+      walk(t.id, level + 1);
+    });
+  };
+  walk(teacherId, 1);
 
-  res.json({ success: true, children });
+  const me = all.find(t => t.id === teacherId);
+  const upline = me && me.referredBy ? all.find(t => t.id === me.referredBy) : null;
+
+  res.json({
+    success: true,
+    children,
+    upline: upline ? { id: upline.id, name: upline.name, subject: upline.subject || '' } : null
+  });
 });
 
 // -------------------------------------------------------------

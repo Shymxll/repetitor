@@ -2686,12 +2686,13 @@
       const res = await fetch(`/api/teacher/network?teacherId=${activeTeacher.id}`);
       const data = await res.json();
       const children = data.children || [];
+      const upline = data.upline || null;
 
       const rows = children.length
         ? children.map(t => `
-          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0" style="margin-left:${(t.level - 1) * 14}px">
             <div class="min-w-0">
-              <div class="font-bold text-slate-800">${esc(t.name)}</div>
+              <div class="font-bold text-slate-800">${t.level > 1 ? '↳ ' : ''}${esc(t.name)}</div>
               <div class="text-[10px] text-slate-400">${esc(t.subject || '')}</div>
             </div>
             <span class="text-[11px] font-bold text-indigo-700">${t.activeMonths} ay aktiv</span>
@@ -2707,6 +2708,7 @@
           </div>
           <div class="p-4 text-xs space-y-1 max-h-72 overflow-y-auto">
             <p class="text-[10px] text-slate-400 mb-1">Referal kodunuz: <b>${esc(activeTeacher.referralCode || ('ref_' + (activeTeacher.username || activeTeacher.id)))}</b></p>
+            ${upline ? `<p class="text-[11px] text-slate-600 mb-2">⬆ Üstünüz: <b>${esc(upline.name)}</b></p>` : '<p class="text-[11px] text-slate-400 mb-2">Üstünüz yoxdur.</p>'}
             <button onclick="copyReferralLink()" class="w-full mb-2 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold">🔗 Dəvət linkini kopyala</button>
             ${rows}
           </div>
