@@ -2560,7 +2560,7 @@ app.get('/api/attend', (req, res) => {
 
 // Mesajları oxunmuş kimi işarələ
 app.post('/api/messages/mark-read', (req, res) => {
-  const { teacherId, studentId, groupId, channel } = req.body;
+  const { teacherId, studentId, groupId, channel, onlyIncoming } = req.body;
   const dbData = db.getDb();
   const now = new Date().toISOString();
 
@@ -2569,6 +2569,7 @@ app.post('/api/messages/mark-read', (req, res) => {
     if (studentId && m.studentId !== studentId) return;
     if (groupId && m.groupId !== groupId) return;
     if (channel && (m.channel || 'student') !== channel) return;
+    if (onlyIncoming && m.sender === 'teacher') return;
     m.readAt = now;
   });
 

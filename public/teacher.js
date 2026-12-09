@@ -2862,7 +2862,8 @@ async function loadClassroomChatMessages() {
         body: JSON.stringify({
           teacherId: activeTeacher.id,
           studentId: currentSelectedStudent.id,
-          channel: classroomChatChannel
+          channel: classroomChatChannel,
+          onlyIncoming: true
         })
       }).then(() => { if (typeof loadTeacherMail === 'function') loadTeacherMail(); }).catch(() => {});
     } else {

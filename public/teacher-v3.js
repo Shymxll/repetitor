@@ -702,7 +702,7 @@
       fetch('/api/messages/mark-read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teacherId: activeTeacher.id, studentId })
+        body: JSON.stringify({ teacherId: activeTeacher.id, studentId, onlyIncoming: true })
       }).then(() => loadTeacherMail()).catch(() => {});
     }
   }
@@ -2328,7 +2328,8 @@
         body: JSON.stringify({
           teacherId: activeTeacher.id,
           studentId: m.studentId,
-          channel: m.channel || 'student'
+          channel: m.channel || 'student',
+          onlyIncoming: true
         })
       }).catch(() => {}))).then(() => {
         setTimeout(loadTeacherMail, 400);
@@ -2358,7 +2359,7 @@
       await fetch('/api/messages/mark-read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teacherId: activeTeacher.id, studentId, channel: channel || 'student' })
+        body: JSON.stringify({ teacherId: activeTeacher.id, studentId, channel: channel || 'student', onlyIncoming: true })
       });
       loadTeacherMail();
     } catch (e) { /* səssiz */ }
