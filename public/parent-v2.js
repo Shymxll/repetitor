@@ -85,6 +85,13 @@
     $('statTargetScore').innerText = data.student.targetScore || 600;
     $('statCompletedTests').innerText = (data.subjects || []).reduce((a, s) => a + s.stats.tests, 0);
     $('statAttendance').innerText = o.attendanceRate === null ? '—' : `${o.attendanceRate}%`;
+
+    const rankInfo = data.rankInfo || {};
+    const rankEl = $('statRank');
+    if (rankEl) {
+      rankEl.innerText = rankInfo.rank ? `${rankInfo.rank}/${rankInfo.groupSize}` : '—';
+      rankEl.title = rankInfo.rank ? `Övladınız qrupda ${rankInfo.groupSize} şagird arasında ${rankInfo.rank}-cü yerdədir` : 'Hələ nəticə yoxdur';
+    }
   }
 
   // -------------------------------------------------------------
@@ -234,7 +241,8 @@
 
     const color = o.avgAll >= 70 ? 'emerald' : o.avgAll >= 50 ? 'amber' : 'rose';
 
-    badge.innerText = `Ümumi: ${o.label} (${o.avgAll}%)`;
+    const rankInfo = data.rankInfo || {};
+    badge.innerText = `Ümumi: ${o.label} (${o.avgAll}%)${rankInfo.rank ? ` · 🏆 ${rankInfo.rank}/${rankInfo.groupSize}` : ''}`;
     badge.className = `text-xs px-3 py-1 rounded-full font-bold border ${
       color === 'emerald' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
         : color === 'amber' ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'

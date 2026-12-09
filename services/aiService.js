@@ -1655,12 +1655,13 @@ function generateComprehensiveStudentProfile({ student, submissions = [], assign
   };
 }
 
-function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus, baseUrl }) {
+function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus, baseUrl, rankInfo }) {
   const parentName = student.parentName || "Valideyn";
   const studentName = student.name;
   const publicBase = String(baseUrl || 'https://repetitor.avasu.org').replace(/\/$/, '');
   const scoreText = recentSubmission ? `${recentSubmission.score}/${recentSubmission.maxScore} (${recentSubmission.percentage}%)` : "İştirak edilib";
   const moodText = recentSubmission?.psychologicalStatus?.moodLabel || "Normal";
+  const rankText = rankInfo && rankInfo.rank ? `\n🏆 Qrupda yeri: ${rankInfo.rank}/${rankInfo.groupSize}` : '';
 
   let paymentText = "";
   if (paymentStatus) {
@@ -1688,7 +1689,7 @@ Mən ${studentName}-in ${teacher.subject} müəllimi ${teacher.name}.
 
 Övladınızın son göstəriciləri:
 📚 Qrup: ${group ? group.name : 'Hazırlıq qrupu'}
-🎯 Son nəticə: ${scoreText}
+🎯 Son nəticə: ${scoreText}${rankText}
 ⏱️ Əhval və yanaşma: ${moodText}${timingText}${paymentText}
 
 💡 Valideyn üçün AI və Müəllim İzahı:

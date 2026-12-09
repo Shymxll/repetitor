@@ -2415,12 +2415,31 @@ function renderStudentTasksDetail() {
         const isPublished = !!a.resultsPublished;
         const firstName = uniqueSubs[0] ? uniqueSubs[0].student.name : '';
 
+        const avgPct = doneCount
+          ? Math.round(uniqueSubs.reduce((acc, r) => acc + (Number(r.submission.percentage) || 0), 0) / doneCount)
+          : null;
+
+        let classLabel = '—';
+        let classCls = 'bg-slate-200 text-slate-600';
+        if (avgPct !== null) {
+          if (avgPct < 15) { classLabel = 'Berbad'; classCls = 'bg-rose-200 text-rose-900'; }
+          else if (avgPct < 25) { classLabel = 'Pis'; classCls = 'bg-rose-100 text-rose-800'; }
+          else if (avgPct < 40) { classLabel = 'Aşağı'; classCls = 'bg-orange-100 text-orange-800'; }
+          else if (avgPct < 60) { classLabel = 'Orta'; classCls = 'bg-amber-100 text-amber-800'; }
+          else if (avgPct < 80) { classLabel = 'Yaxşı'; classCls = 'bg-emerald-100 text-emerald-800'; }
+          else if (avgPct < 95) { classLabel = 'Əla'; classCls = 'bg-emerald-200 text-emerald-900'; }
+          else { classLabel = 'Yüksək səviyyədə'; classCls = 'bg-emerald-300 text-emerald-950'; }
+        }
+
         return `
           <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition">
             <div>
               <div class="flex items-center space-x-2 flex-wrap gap-1">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${doneCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
                   ${doneCount > 0 ? `✓ ${doneCount}/${totalStudents} təhvil verib` : '⏳ Hələ təhvil verilməyib'}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${classCls}">
+                  ${avgPct === null ? 'Nəticə yoxdur' : `${classLabel} (${avgPct}%)`}
                 </span>
                 <span class="text-[10px] font-bold text-slate-400 uppercase">${a.topic || 'Mövzu'}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPublished ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'}">

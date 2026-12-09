@@ -1419,6 +1419,27 @@ app.post('/api/ai/extract-answer-key', upload.single('bookImage'), async (req, r
   }
 });
 
+function computeStudentRank(dbData, studentId) {
+  const student = (dbData.students || []).find(s => s.id === studentId);
+  if (!student || !student.groupId) return { rank: null, groupSize: 0 };
+
+  const peers = (dbData.students || []).filter(s => s.groupId === student.groupId);
+  const subs = dbData.submissions || [];
+
+  const avgOf = (id) => {
+    const list = subs.filter(x => x.studentId === id && Number(x.percentage) >= 0);
+    if (!list.length) return null;
+    return list.reduce((a, x) => a + (Number(x.percentage) || 0), 0) / list.length;
+  };
+
+  const scored = peers.map(p => ({ id: p.id, avg: avgOf(p.id) })).filter(x => x.avg !== null);
+  const mine = scored.find(x => x.id === studentId);
+  if (!mine) return { rank: null, groupSize: scored.length };
+
+  const rank = 1 + scored.filter(x => x.avg > mine.avg).length;
+  return { rank, groupSize: scored.length };
+}
+
 // Şagirdin imtahan davranışı üzrə AI təhlili
 app.post('/api/ai/behavior', async (req, res) => {
   try {
@@ -1936,8 +1957,11 @@ app.get('/api/reports/whatsapp', (req, res) => {
   const recentSubmission = studentSubs.length > 0 ? studentSubs[0] : null;
   const paymentStatus = db.getStudentPaymentStatus(student.id, student.groupId);
 
+  const rankInfo = computeStudentRank(db.getDb(), student.id);
+
   const encodedMsg = ai.buildParentWhatsAppMessage({
     teacher, student, group, recentSubmission, paymentStatus,
+    rankInfo,
     baseUrl: `${req.protocol}://${req.get('host')}`
   });
 
@@ -3513,6 +3537,7 @@ app.get('/api/parent/portal/:code', (req, res) => {
 
   res.json({
     success: true,
+    rankInfo: computeStudentRank(dbData, primary.id),
     student: {
       id: primary.id,
       name: primary.name,
