@@ -4686,6 +4686,11 @@ app.get('/api/admin/business-card', (req, res) => {
   const outflow = round2(sum(expenses));
   const balance = round2(inflow - outflow);
 
+  // Müəllimlərin hesabında görünən pul (bizim ona borcumuz)
+  const teacherFunds = round2((dbData.teachers || [])
+    .reduce((a, t) => a + Math.max(0, Number(t.walletBalance) || 0), 0));
+  const personal = round2(balance - teacherFunds);
+
   res.json({
     success: true,
     card: {
@@ -4696,7 +4701,7 @@ app.get('/api/admin/business-card', (req, res) => {
       currency: card.currency || 'AZN',
       note: card.note || 'Müvəqqəti test kartı — Epoint bağlananda real biznes kartı ilə əvəz olunacaq.'
     },
-    totals: { inflow, outflow, balance, topups: sum(topups), subscriptions: sum(epointSubs), payouts: sum(payouts), expenses: sum(expenses) }
+    totals: { inflow, outflow, balance, personal, teacherFunds, topups: sum(topups), subscriptions: sum(epointSubs), payouts: sum(payouts), expenses: sum(expenses) }
   });
 });
 

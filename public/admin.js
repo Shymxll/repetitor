@@ -1434,7 +1434,9 @@ async function loadBusinessCard() {
         card('Daxil olan', data.totals.inflow, 'bg-emerald-50 border-emerald-200 text-emerald-800') +
         card('Xərc', data.totals.expenses, 'bg-rose-50 border-rose-200 text-rose-800') +
         card('Kart balansı', data.totals.balance, 'bg-indigo-50 border-indigo-200 text-indigo-800') +
-        card('Top-up', data.totals.topups, 'bg-sky-50 border-sky-200 text-sky-800');
+        card('Top-up', data.totals.topups, 'bg-sky-50 border-sky-200 text-sky-800') +
+        card('Sizin şəxsi pulunuz', data.totals.personal, 'bg-amber-50 border-amber-200 text-amber-800') +
+        card('Müəllim hesablarında', data.totals.teacherFunds, 'bg-violet-50 border-violet-200 text-violet-800');
     }
   } catch (e) {
     console.warn('Virtual kart yüklənmədi:', e.message);
