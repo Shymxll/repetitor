@@ -668,7 +668,7 @@ module.exports = {
     const groupFeeType = student.feeType || (group && group.feeType) || 'monthly';
     const groupPaymentMode = (group && group.paymentMode) || 'advance';
     const groupPaymentDueDay = (group && Number(group.paymentDueDay)) || 5;
-    const groupLessonsPerCycle = (group && Number(group.lessonCount)) || 8;
+    let groupLessonsPerCycle = (group && Number(group.lessonCount)) || 8;
     const perLessonPrice = Number(student.perLessonPrice) || ((group && Number(group.perLessonPrice))
       ? Number(group.perLessonPrice)
       : Math.max(1, Math.round(groupFeeAmount / groupLessonsPerCycle)));
@@ -687,6 +687,35 @@ module.exports = {
 
     // Keçirilmiş dərs gəlməsə də şagirdin balansından çıxır
     const consumedLessons = Math.max(attendedLessons, heldLessons);
+
+    // Aylıq qruplar üçün təqvim üzrə cari ayın dərs sayı
+    let monthTotalLessons = null;
+    let monthHeldLessons = null;
+
+    if (groupFeeType === 'monthly' && group && Array.isArray(group.days) && group.days.length) {
+      const dayMap = { 'B.e': 1, 'Ç.a': 2, 'Ç': 3, 'C.a': 4, 'C': 5, 'Ş': 6, 'B': 0 };
+      const nowDate = new Date();
+      const monthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
+      const monthEnd = new Date(nowDate.getFullYear(), nowDate.getMonth() + 1, 0, 23, 59, 59);
+
+      const fromTs = Math.max(monthStart.getTime(), studentSince || 0);
+      let total = 0;
+
+      for (let d = new Date(fromTs); d <= monthEnd; d.setDate(d.getDate() + 1)) {
+        if (d.getTime() < monthStart.getTime()) continue;
+        const code = Object.keys(dayMap).find(k => dayMap[k] === d.getDay());
+        if (group.days.includes(code)) total++;
+      }
+
+      const heldInMonth = (Array.isArray(group.lessonSessions) ? group.lessonSessions : [])
+        .filter(session => session && session.startedAt &&
+          new Date(session.startedAt).getTime() >= fromTs &&
+          new Date(session.startedAt).getTime() <= monthEnd.getTime())
+        .length;
+
+      monthTotalLessons = total;
+      monthHeldLessons = heldInMonth;
+    }
 
     // Şagirdin ödənişləri
     const studentPayments = (db.payments || []).filter(
@@ -720,6 +749,12 @@ module.exports = {
       const isDebtor = remainingLessons < 0;
       debtLessons = isDebtor ? Math.abs(remainingLessons) : 0;
       debtAmount = debtLessons * perLessonPrice;
+    }
+
+    // Aylıq qruplarda qalan dərs təqvim üzrə hesablanır
+    if (monthTotalLessons !== null) {
+      remainingLessons = Math.max(0, monthTotalLessons - (monthHeldLessons || 0));
+      groupLessonsPerCycle = monthTotalLessons;
     }
 
     // Ay / Dövr Bölgüsü ("Köhnə ayı tamamlasın, sonra yeniyə hesablasın")
@@ -779,6 +814,8 @@ module.exports = {
       paymentMode: groupPaymentMode,
       paymentDueDay: groupPaymentDueDay,
       lessonsPerCycle: groupLessonsPerCycle,
+      monthTotalLessons,
+      monthHeldLessons,
       perLessonPrice,
       attendedLessons,
       heldLessons,
