@@ -14,7 +14,7 @@
     #teacherTabsNav { -webkit-overflow-scrolling: touch; }
     #teacherTabsNav > div { scrollbar-width: thin; }
     header .overflow-x-auto > * { flex: 0 0 auto; }
-    header .overflow-x-auto { padding-bottom: 10px; }
+    header .overflow-x-auto { padding-top: 10px; padding-bottom: 10px; }
     header .overflow-x-auto button { min-height: 48px; }
     #teacherNotifDropdown { position: fixed; top: 76px; right: 12px; width: min(20rem, calc(100vw - 24px)); }
     @media (max-width: 640px) {
@@ -22,7 +22,7 @@
       #teacherTabsNav .tab-btn { padding: 10px 12px; font-size: 11px; }
       header .max-w-7xl { position: relative; }
       #langSelect { position: absolute; top: 10px; right: 12px; z-index: 40; }
-      header .overflow-x-auto { padding-bottom: 6px; }
+      header .overflow-x-auto { padding-top: 8px; padding-bottom: 8px; }
     }
   </style>
 </head>
@@ -77,7 +77,7 @@
             <button onclick="toggleTeacherNotifs()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl relative transition flex flex-col items-center" title="Bildirişlər və Xəbərdarlıqlar">
               <i data-lucide="bell" class="w-4 h-4"></i>
               <span class="block text-[8px] font-bold leading-none mt-0.5">Bildiriş</span>
-              <span id="teacherNotifBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">0</span>
+              <span id="teacherNotifBadge" class="hidden absolute top-0 right-0 min-w-[16px] h-4 px-1 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">0</span>
             </button>
             <!-- Bildiriş Dropdown -->
             <div id="teacherNotifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 p-3 space-y-2 max-h-96 overflow-y-auto">
@@ -96,7 +96,7 @@
             <button onclick="openTeacherMail()" class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl relative transition flex flex-col items-center" title="Gələn məktublar">
               <i data-lucide="mail" class="w-4 h-4"></i>
               <span class="block text-[8px] font-bold leading-none mt-0.5">Məktub</span>
-              <span id="teacherMailBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-indigo-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
+              <span id="teacherMailBadge" class="hidden absolute top-0 right-0 min-w-[16px] h-4 px-1 bg-indigo-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
             </button>
           </div>
 
