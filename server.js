@@ -1791,6 +1791,80 @@ app.post('/api/assignments/:id/publish-results', (req, res) => {
   res.json({ success: true, assignment: asg });
 });
 
+// Asudə vaxt — random suallar
+app.get('/api/student/fun-quiz', (req, res) => {
+  const studentId = req.query.studentId;
+  const dbData = db.getDb();
+  const seed = (dbData.students || []).find(s => s.id === studentId || s.username === studentId);
+  if (!seed) return res.json({ success: true, questions: [] });
+
+  const records = (dbData.students || []).filter(s =>
+    s.id === seed.id ||
+    (seed.username && s.username && s.username.toLowerCase() === seed.username.toLowerCase())
+  );
+
+  const pool = [];
+  records.forEach(rec => {
+    (dbData.assignments || [])
+      .filter(a => a.teacherId === rec.teacherId && (!a.groupId || a.groupId === rec.groupId))
+      .forEach(a => {
+        (a.questions || []).forEach(q => {
+          if (q && q.text && q.correctAnswer) {
+            pool.push({
+              assignmentId: a.id,
+              questionId: q.id,
+              text: q.text,
+              header: q.header || '',
+              options: q.options || [],
+              subject: a.subject || '',
+              topic: a.topic || a.title || ''
+            });
+          }
+        });
+      });
+  });
+
+  const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 5);
+  res.json({ success: true, questions: shuffled });
+});
+
+app.get('/api/student/fun-stats', (req, res) => {
+  const dbData = db.getDb();
+  const s = (dbData.students || []).find(x => x.id === req.query.studentId || x.username === req.query.studentId);
+  if (!s) return res.json({ success: true, solved: 0, correct: 0 });
+  const stats = s.funStats || { solved: 0, correct: 0 };
+  res.json({ success: true, solved: stats.solved || 0, correct: stats.correct || 0 });
+});
+
+app.post('/api/student/fun-answer', (req, res) => {
+  const { studentId, assignmentId, questionId, answer } = req.body;
+  const dbData = db.getDb();
+  const s = (dbData.students || []).find(x => x.id === studentId || x.username === studentId);
+  if (!s) return res.status(404).json({ success: false });
+
+  const asg = (dbData.assignments || []).find(a => a.id === assignmentId);
+  const q = asg && (asg.questions || []).find(x => x.id === questionId);
+  if (!q) return res.status(404).json({ success: false, message: 'Sual tapılmadı' });
+
+  const isCorrect = String(answer || '').trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
+
+  if (!s.funStats) s.funStats = { solved: 0, correct: 0 };
+  s.funStats.solved = (s.funStats.solved || 0) + 1;
+  if (isCorrect) s.funStats.correct = (s.funStats.correct || 0) + 1;
+
+  db.saveDb(dbData);
+  res.json({ success: true, correct: isCorrect, correctAnswer: q.correctAnswer, solved: s.funStats.solved, totalCorrect: s.funStats.correct });
+});
+
+app.post('/api/ai/fun-fact', async (req, res) => {
+  try {
+    const text = await ai.generateFunFact(req.body || {});
+    res.json({ success: !!text, text: text || '' });
+  } catch (e) {
+    res.json({ success: false, text: '' });
+  }
+});
+
 app.get('/api/teacher/submissions', (req, res) => {
   const { teacherId } = req.query;
   if (!teacherId) return res.json({ success: true, submissions: [] });

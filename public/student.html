@@ -12,17 +12,17 @@
 
   <!-- Yuxarı Başlıq -->
   <header class="bg-white border-b border-slate-200 py-3.5 px-4 shadow-sm sticky top-0 z-20">
-    <div class="max-w-xl mx-auto flex items-center justify-between">
+    <div class="max-w-xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div onclick="goHome()" class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition" title="Ana Səhifəyə Qayıt">
         <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
           R
         </div>
-        <span class="font-bold text-slate-900 tracking-tight text-sm">Repetitor<span class="text-indigo-600">AI</span> / <span data-i18n="student_title">Şagird</span></span>
+        <span class="font-bold text-slate-900 tracking-tight text-sm">Repetitor<span class="text-indigo-600">AI</span> / <span id="studentPortalTitle" data-i18n="student_title">Şagird</span></span>
       </div>
 
       <!-- Dil, Gecə/Gündüz və Çat -->
-      <div class="flex items-center space-x-2">
-        <select id="langSelect" onchange="changeLanguage(this.value)" class="text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
+      <div class="flex items-center space-x-2 overflow-x-auto max-w-full pb-1">
+        <select id="langSelect" onchange="changeLanguage(this.value)" class="flex-shrink-0 text-xs bg-slate-100 border border-slate-200 font-bold px-2 py-1.5 rounded-xl">
           <option value="az">🇦🇿 AZ</option>
           <option value="ru">🇷🇺 RU</option>
           <option value="en">🇬🇧 EN</option>
@@ -62,6 +62,8 @@
           <i data-lucide="message-square" class="w-4 h-4"></i>
           <span data-i18n="ask_teacher">Müəllimə Yaz</span>
         </button>
+
+        <button onclick="logoutStudent()" class="flex-shrink-0 px-2 py-1 rounded-xl bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold" data-i18n="logout">Çıxış</button>
       </div>
     </div>
 
@@ -112,13 +114,16 @@
 
     <!-- 2. TAPŞIRIQ SEÇİMİ VƏ DASHBOARD -->
     <div id="dashboardScreen" class="hidden space-y-4">
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+      <button onclick="openFunQuiz()" class="w-full text-left bg-gradient-to-r from-violet-600 to-indigo-600 text-white p-4 rounded-2xl shadow-lg flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-base font-bold text-slate-900" id="welcomeStudentName">Salam, Şagird</h2>
-          <p class="text-xs text-slate-500" id="welcomeGroupInfo">Qrup və Müəllim</p>
+          <div class="text-sm font-extrabold">🎯 Asudə vaxt</div>
+          <div class="text-[11px] text-indigo-100">Random suallar — həll et, maraqlı fakt qazan</div>
         </div>
-        <button onclick="logoutStudent()" class="text-xs text-red-500 font-bold hover:underline" data-i18n="logout">Çıxış</button>
-      </div>
+        <div class="text-right">
+          <div class="text-[10px] text-indigo-100">Həll etdiyin</div>
+          <div class="text-lg font-extrabold" id="funSolvedCount">0</div>
+        </div>
+      </button>
 
       <!-- TƏHSİL HAQQI / 1 DƏRS QALMIŞ XƏBƏRDARLIQ BANERİ -->
       <div id="studentFeeWarningBanner" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4 rounded-2xl shadow-sm text-xs space-y-1">

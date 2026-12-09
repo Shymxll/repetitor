@@ -148,8 +148,14 @@ function showDashboard() {
     }];
   }
 
-  document.getElementById('welcomeStudentName').innerText = `Xoş gəldin, ${s.name}! 👋`;
-  document.getElementById('welcomeGroupInfo').innerText = `${enrollments.map(e => e.teacher.subject).join(', ')} hazırlığı`;
+  const portalEl = document.getElementById('studentPortalTitle');
+  if (portalEl) {
+    const lastChar = String(s.name || '').trim().slice(-1).toLowerCase();
+    const suffix = /[aeiouıöüə]/.test(lastChar) ? 'nın' : 'ın';
+    portalEl.innerText = `${s.name}${suffix} portalı`;
+  }
+
+  loadFunStats();
 
   const countBadge = document.getElementById('enrollmentCountBadge');
   if (countBadge) countBadge.innerText = `${enrollments.length} fənn / müəllim`;
@@ -1454,3 +1460,152 @@ async function sendStudentVoice(blob) {
     alert('Səs göndərilmədi: ' + e.message);
   }
 }
+
+// -------------------------------------------------------------
+// ASUDƏ VAXT — random suallar və AI maraqlı fakt
+// -------------------------------------------------------------
+let funState = { questions: [], index: 0, correct: 0 };
+
+async function loadFunStats() {
+  const el = document.getElementById('funSolvedCount');
+  if (!el || !currentStudentData) return;
+
+  try {
+    const id = currentStudentData.student.id;
+    const res = await fetch(`/api/student/fun-stats?studentId=${encodeURIComponent(id)}`);
+    const data = await res.json();
+    if (data.success) el.innerText = data.solved || 0;
+  } catch (e) { /* sus */ }
+}
+
+async function openFunQuiz() {
+  if (!currentStudentData) return;
+
+  try {
+    const id = currentStudentData.student.id;
+    const res = await fetch(`/api/student/fun-quiz?studentId=${encodeURIComponent(id)}`);
+    const data = await res.json();
+
+    if (!data.success || !(data.questions || []).length) {
+      return alert('Hazırda random sual tapılmadı.');
+    }
+
+    funState = { questions: data.questions, index: 0, correct: 0 };
+
+    let modal = document.getElementById('funQuizModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'funQuizModal';
+      modal.className = 'fixed inset-0 z-[999] bg-slate-900/50 flex items-center justify-center p-4';
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove('hidden');
+    renderFunQuestion();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+function renderFunQuestion() {
+  const modal = document.getElementById('funQuizModal');
+  if (!modal) return;
+
+  const q = funState.questions[funState.index];
+  if (!q) {
+    modal.innerHTML = `
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 text-center space-y-3">
+        <div class="text-2xl">🎉</div>
+        <h3 class="text-base font-extrabold text-slate-900">Bitdi!</h3>
+        <p class="text-xs text-slate-600">Düzgün cavab: <b>${funState.correct}/${funState.questions.length}</b></p>
+        <button onclick="closeFunQuiz()" class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">Bağla</button>
+      </div>`;
+    loadFunStats();
+    return;
+  }
+
+  const options = (q.options || []).map(o => `
+    <button onclick="answerFun('${escAttr(q.assignmentId)}','${escAttr(q.questionId)}','${escAttr(o.key)}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-indigo-50 text-xs">
+      <b>${escAttr(o.key)})</b> ${escAttr(o.text)}
+    </button>`).join('');
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold text-indigo-700">🎯 Asudə vaxt · ${funState.index + 1}/${funState.questions.length}</span>
+        <button onclick="closeFunQuiz()" class="text-slate-400 text-lg">✕</button>
+      </div>
+      <div class="text-[10px] font-bold text-slate-400 uppercase">${escAttr(q.subject || '')} ${q.topic ? '· ' + escAttr(q.topic) : ''}</div>
+      <p class="text-sm font-semibold text-slate-800 whitespace-pre-line">${escAttr(q.text)}</p>
+      ${options || `<input id="funTextAnswer" placeholder="Cavabınız" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+        <button onclick="answerFun('${escAttr(q.assignmentId)}','${escAttr(q.questionId)}', document.getElementById('funTextAnswer').value)" class="w-full py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Cavabla</button>`}
+      <div id="funAnswerResult" class="hidden p-3 rounded-xl text-xs"></div>
+    </div>`;
+}
+
+async function answerFun(assignmentId, questionId, answer) {
+  if (!currentStudentData) return;
+  const box = document.getElementById('funAnswerResult');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/student/fun-answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studentId: currentStudentData.student.id, assignmentId, questionId, answer })
+    });
+    const data = await res.json();
+    if (!data.success) return;
+
+    if (data.correct) funState.correct++;
+
+    box.classList.remove('hidden');
+    box.className = `p-3 rounded-xl text-xs ${data.correct ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-rose-50 border border-rose-200 text-rose-800'}`;
+    box.innerHTML = `
+      <div class="font-bold">${data.correct ? '✅ Düzgün!' : `❌ Səhv — düzgün cavab: ${escAttr(data.correctAnswer || '')}`}</div>
+      <div id="funFactText" class="mt-1 text-slate-600">${data.correct ? '⏳ Maraqlı fakt hazırlanır...' : ''}</div>
+      <button onclick="nextFunQuestion()" class="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Növbəti →</button>`;
+
+    if (data.correct) {
+      const q = funState.questions[funState.index] || {};
+      try {
+        const factRes = await fetch('/api/ai/fun-fact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: q.subject || q.topic || '', question: q.text || '' })
+        });
+        const fact = await factRes.json();
+        const el = document.getElementById('funFactText');
+        if (el) el.innerText = fact.success && fact.text ? '💡 ' + fact.text : '';
+      } catch (e) { /* sus */ }
+    }
+  } catch (e) {
+    box.classList.remove('hidden');
+    box.innerText = 'Xəta: ' + e.message;
+  }
+}
+
+function nextFunQuestion() {
+  funState.index++;
+  renderFunQuestion();
+}
+
+function closeFunQuiz() {
+  const modal = document.getElementById('funQuizModal');
+  if (modal) modal.classList.add('hidden');
+  loadFunStats();
+}
+
+function escAttr(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+window.openFunQuiz = openFunQuiz;
+window.answerFun = answerFun;
+window.nextFunQuestion = nextFunQuestion;
+window.closeFunQuiz = closeFunQuiz;
+window.loadFunStats = loadFunStats;

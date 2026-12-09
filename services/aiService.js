@@ -360,6 +360,35 @@ Yalnız JSON qaytar:
 }`;
 }
 
+async function generateFunFact({ topic = '', question = '' }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+
+  const prompt = `Şagirdə qısa, maraqlı və motivasiya verən bir fakt yaz (Azərbaycan dilində, maksimum 2 cümlə).
+Mövzu: ${topic || 'ümumi'}
+Sual: ${question || ''}
+Yalnız mətni qaytar.`;
+
+  if (apiKey) {
+    for (const model of await resolveGeminiModels(apiKey)) {
+      try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.6 } })
+        }, 20000);
+
+        if (!response.ok) continue;
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text.trim()) return text.trim();
+      } catch (e) { /* növbəti model */ }
+    }
+  }
+
+  return null;
+}
+
 async function analyzeBehaviorWithAI({ studentName = 'Şagird', startTime = '', durationMinutes = 0, total = 0, correct = 0, wrong = 0, unanswered = 0, score = 0, maxScore = 0, timingContext = '' }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
@@ -1712,6 +1741,7 @@ module.exports = {
   redrawBoardImage,
   analyzeSubmissionWithAI,
   analyzeBehaviorWithAI,
+  generateFunFact,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,
