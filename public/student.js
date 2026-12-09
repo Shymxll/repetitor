@@ -228,6 +228,14 @@ function showDashboard() {
   if (typeof window.loadStudentAds === 'function') window.loadStudentAds();
   loadStudentNotifications();
   if (window.lucide) lucide.createIcons();
+
+  if (!window.studentEventSource && window.EventSource && currentStudentData.student) {
+    window.studentEventSource = new EventSource(`/api/events?role=student&studentId=${encodeURIComponent(currentStudentData.student.id)}`);
+    window.studentEventSource.addEventListener('mail', () => {
+      loadStudentMail();
+      loadStudentNotifications();
+    });
+  }
 }
 
 function goHome() {

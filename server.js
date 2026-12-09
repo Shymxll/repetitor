@@ -2261,6 +2261,9 @@ app.post('/api/messages/voice', upload.single('audio'), (req, res) => {
     mediaUrl: `/uploads/${req.file.filename}`
   });
 
+  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail', { studentId });
+  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail', { teacherId });
+
   res.json({ success: true, message: msg });
 });
 
