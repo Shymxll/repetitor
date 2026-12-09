@@ -1368,6 +1368,7 @@ app.get('/api/notifications', (req, res) => {
         notifications.push({
           id: 'notif_asg_' + a.id,
           type: 'assignment',
+          assignmentId: a.id,
           title: `📝 Yeni tapşırıq: ${a.title || 'Tapşırıq'}`,
           text: `${a.subject || ''}${a.topic ? ' · ' + a.topic : ''} — hələ təhvil verməmisiniz.`
         });

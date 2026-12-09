@@ -405,6 +405,15 @@ function renderAssignmentsList() {
   }).join('');
 }
 
+function openAssignmentFromNotification(asgId) {
+  const dropdown = document.getElementById('studentNotifDropdown');
+  if (dropdown) dropdown.classList.add('hidden');
+
+  if (typeof startAssignment === 'function') startAssignment(asgId);
+}
+
+window.openAssignmentFromNotification = openAssignmentFromNotification;
+
 function startAssignment(asgId, isEditMode = false) {
   activeAssignment = currentStudentData.assignments.find(a => a.id === asgId);
   if (!activeAssignment) return;
@@ -1230,7 +1239,7 @@ async function loadStudentNotifications() {
         list.innerHTML = `<p class="text-slate-400 text-center py-3">Yeni bildiriş yoxdur.</p>`;
       } else {
         list.innerHTML = notifs.map(n => `
-          <div class="p-2.5 rounded-xl border ${n.type === 'payment' ? 'border-amber-200 bg-amber-50' : 'border-indigo-100 bg-indigo-50/50'} space-y-1">
+          <div ${n.assignmentId ? `onclick="openAssignmentFromNotification('${n.assignmentId}')" role="button" tabindex="0"` : ''} class="p-2.5 rounded-xl border ${n.type === 'payment' ? 'border-amber-200 bg-amber-50' : 'border-indigo-100 bg-indigo-50/50'} space-y-1 ${n.assignmentId ? 'cursor-pointer hover:bg-indigo-100' : ''}">
             <div class="font-bold text-slate-800 text-[11px]">${n.title}</div>
             <p class="text-[10px] text-slate-600 leading-relaxed">${n.text}</p>
           </div>
