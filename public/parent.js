@@ -1158,4 +1158,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 250);
 
   setInterval(() => { if (!document.hidden) loadParentMail(); }, 12000);
+
+  // Dərsdə olub-olmaması və uşaq kartlarını yenilə
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      await refreshChildrenList();
+      renderChildrenChips();
+    } catch (e) { /* sus */ }
+  }, 60000);
 });
