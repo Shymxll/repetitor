@@ -218,10 +218,20 @@ function showDashboard() {
               ${e.teacher.name}
             </h3>
             <p class="text-[11px] text-slate-500 mt-1">${asgLabel}</p>
+            ${(() => {
+              const pay = e.paymentStatus || {};
+              const total = Number(pay.monthTotalLessons) || Number(pay.lessonsPerCycle) || 0;
+              if (!total) return '';
+              const done = pay.monthTotalLessons !== undefined && pay.monthTotalLessons !== null
+                ? Number(pay.monthHeldLessons) || 0
+                : Math.max(0, total - (Number(pay.remainingLessons) || 0));
+              const left = Math.max(0, total - done);
+              return `<p class="text-[11px] font-semibold text-indigo-700 mt-0.5">📅 Bu ay: ${done}/${total} bitib${pay.inLesson ? ' · 🎥 gedir' : ''} · ${left} qalıb</p>`;
+            })()}
           </div>
 
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-            <button onclick="selectSubject('${e.studentId}')" class="py-2 px-2.5 ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
+            <button onclick="selectSubject('${e.studentId}')" class="py-2 px-2.5 ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} ${activeCount > 0 ? 'ring-2 ring-rose-400 animate-pulse' : ''} rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
               <span>📝 Tapşırıqlar</span>
             </button>
             <button onclick="openChatWithTeacher('${e.teacherId}', '${e.studentId}', '${e.groupId}')" class="py-2 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
