@@ -1899,6 +1899,10 @@ app.post('/api/assignments/:id/update', (req, res) => {
   if (timeLimitMinutes !== undefined) asg.timeLimitMinutes = Number(timeLimitMinutes) || 0;
   if (Array.isArray(passages)) asg.passages = passages;
   if (Array.isArray(questions)) asg.questions = questions;
+  if (req.body.groupId !== undefined) {
+    asg.groupId = req.body.groupId || null;
+    asg.resultsPublished = false;
+  }
   asg.updatedAt = new Date().toISOString();
 
   db.saveDb(dbData);

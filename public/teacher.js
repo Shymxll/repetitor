@@ -293,6 +293,30 @@ async function createAssignmentFromPdf(libraryId) {
   }
 }
 
+async function sendLibraryAssignmentToGroup(id) {
+  const select = document.getElementById('libGroup_' + id);
+  const groupId = select ? select.value : '';
+  if (!groupId) return alert('Əvvəlcə qrup seçin.');
+
+  if (!confirm('Bu tapşırıq seçilmiş qrupa göndərilsin?')) return;
+
+  try {
+    const res = await fetch(`/api/assignments/${id}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ groupId })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Göndərilmədi');
+
+    alert('✅ Tapşırıq qrupa göndərildi.');
+    loadLibrary();
+    loadResults();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 function escAttrLibrary(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -346,8 +370,13 @@ function renderLibrary() {
           <span class="text-[10px] text-slate-500">${a.subject || ''} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString('az-AZ') : ''} · ${questions.length} sual · ${passages.length} mətn</span>
         </summary>
         <div class="mt-2 space-y-2">
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button onclick="useLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">✏️ Redaktə / istifadə et</button>
+            <select id="libGroup_${a.id}" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
+              <option value="">Qrup seç...</option>
+              ${(currentGroups || []).map(g => `<option value="${g.id}" ${a.groupId === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+            </select>
+            <button onclick="sendLibraryAssignmentToGroup('${a.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold">📤 Qrupa göndər</button>
             <button onclick="deleteLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold">🗑 Sil</button>
           </div>
           ${passages.length ? passages.map(p => `
