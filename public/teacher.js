@@ -220,6 +220,7 @@ function renderLibraryShelves() {
               <span class="text-[9px] text-slate-700 font-semibold leading-tight line-clamp-3">${escAttrLibrary(item.title)}</span>
             </a>
             <button onclick="deleteLibraryItem('${item.id}')" title="Sil" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold">×</button>
+            ${item.type === 'pdf' ? `<button onclick="createAssignmentFromPdf('${item.id}')" title="Səhifələrdən tapşırıq yarat" class="mt-1 w-full text-[9px] font-bold px-1 py-0.5 rounded bg-indigo-600 text-white">📄 Səhifədən</button>` : ''}
           </div>`).join('')}
       </div>
     </div>`).join('');
@@ -242,6 +243,53 @@ async function deleteLibraryAssignment(id) {
     loadResults();
   } catch (e) {
     alert('Xəta: ' + e.message);
+  }
+}
+
+async function createAssignmentFromPdf(libraryId) {
+  const item = (libraryItems || []).find(x => x.id === libraryId);
+  if (!item) return alert('PDF tapılmadı.');
+  if (!window.pdfjsLib) return alert('PDF oxuyucu yüklənmədi. İnternet bağlantısını yoxlayın.');
+
+  const answer = prompt('Hansı səhifələrdən tapşırıq hazırlansın? (məs: 5-7 və ya 5)', '1-3');
+  if (answer === null) return;
+
+  const clean = String(answer).replace(/\s+/g, '');
+  const m = clean.match(/^(\d+)(?:-(\d+))?$/);
+  if (!m) return alert('Format yanlışdır. Məsələn: 5-7');
+
+  const from = Number(m[1]);
+  const to = Number(m[2] || m[1]);
+  if (from < 1 || to < from || to - from > 20) return alert('Səhifə aralığı düzgün deyil (maksimum 21 səhifə).');
+
+  try {
+    const pdf = await pdfjsLib.getDocument(item.url).promise;
+    if (to > pdf.numPages) return alert(`PDF-də cəmi ${pdf.numPages} səhifə var.`);
+
+    questionUploadFiles = [];
+    topicUploadFiles = [];
+    answerKeyFiles = [];
+
+    for (let p = from; p <= to; p++) {
+      const page = await pdf.getPage(p);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+      questionUploadFiles.push(new File([blob], `pdf_page_${p}.jpg`, { type: 'image/jpeg' }));
+    }
+
+    const previewEl = document.getElementById('questionPreview');
+    if (previewEl) previewEl.innerText = `${questionUploadFiles.length} səhifə PDF-dən seçildi: ${from}-${to}`;
+
+    switchTab('tab-photo');
+    await createQuestionsFromUploads();
+  } catch (e) {
+    alert('PDF emalı xətası: ' + e.message);
   }
 }
 
