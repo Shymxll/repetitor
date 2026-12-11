@@ -143,6 +143,7 @@ async function loadTeacherData() {
 // KİTAB VƏ TAPŞIRIQ RƏFİ
 // -------------------------------------------------------------
 let libraryItems = [];
+let editingAssignmentId = null;
 
 async function loadLibrary() {
   if (!activeTeacher) return;
@@ -230,6 +231,20 @@ async function deleteLibraryItem(id) {
   loadLibrary();
 }
 
+async function deleteLibraryAssignment(id) {
+  if (!confirm('Bu tapşırıq və ona aid cavablar silinsin?')) return;
+
+  try {
+    const res = await fetch(`/api/assignments/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Silinmədi');
+    loadLibrary();
+    loadResults();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 function escAttrLibrary(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -238,6 +253,7 @@ function useLibraryAssignment(id) {
   const asg = (teacherAssignments || []).find(a => a.id === id);
   if (!asg) return;
 
+  editingAssignmentId = id;
   assignmentPassages = (asg.passages || []).map(p => ({ title: p.title || 'Mətn', text: p.text || '' }));
   rightPanelQuestions = (asg.questions || []).map(q => ({ ...q }));
 
@@ -282,7 +298,10 @@ function renderLibrary() {
           <span class="text-[10px] text-slate-500">${a.subject || ''} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString('az-AZ') : ''} · ${questions.length} sual · ${passages.length} mətn</span>
         </summary>
         <div class="mt-2 space-y-2">
-          <button onclick="useLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">♻️ Yenidən istifadə et</button>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="useLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">✏️ Redaktə / istifadə et</button>
+            <button onclick="deleteLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold">🗑 Sil</button>
+          </div>
           ${passages.length ? passages.map(p => `
             <div class="p-2 rounded-xl bg-white border border-slate-200">
               <div class="font-bold text-[11px] text-indigo-700">📖 ${p.title || 'Mətn'}</div>
@@ -1045,7 +1064,8 @@ async function publishAssignment() {
   }
 
   try {
-    const res = await fetch('/api/assignments', {
+    const editingId = editingAssignmentId;
+    const res = await fetch(editingId ? `/api/assignments/${editingId}/update` : '/api/assignments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1064,6 +1084,13 @@ async function publishAssignment() {
 
     const data = await res.json();
     if (data.success) {
+      if (editingId) {
+        editingAssignmentId = null;
+        alert('✅ Tapşırıq yeniləndi.');
+        loadLibrary();
+        switchTab('tab-library');
+        return;
+      }
       const catLabel = category === 'homework' ? 'Gündəlik tapşırıq' : 'İmtahan';
       alert(`🎉 ${catLabel} ("${finalTitle}") uğurla yaradıldı və qrupa göndərildi!\nVaxt Rejimi: ${timeMode === 'timed' ? timeLimitMinutes + ' dəqiqəlik taymerlə' : 'Sərbəst'}`);
       if (document.getElementById('assignmentTitleInput')) document.getElementById('assignmentTitleInput').value = '';

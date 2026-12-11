@@ -1885,6 +1885,34 @@ app.post('/api/time-extension/request', (req, res) => {
   res.json({ success: true, granted: true, extraMinutes: 5, message: "Müəllim +5 dəqiqə əlavə vaxt təsdiq etdi!" });
 });
 
+app.post('/api/assignments/:id/update', (req, res) => {
+  const dbData = db.getDb();
+  const asg = (dbData.assignments || []).find(a => a.id === req.params.id);
+  if (!asg) return res.status(404).json({ success: false, message: 'Tapşırıq tapılmadı' });
+
+  const { title, subject, topic, passages, questions, category, timeMode, timeLimitMinutes } = req.body;
+  if (title !== undefined && String(title).trim()) asg.title = String(title).trim();
+  if (subject !== undefined) asg.subject = String(subject).trim();
+  if (topic !== undefined) asg.topic = String(topic).trim();
+  if (category !== undefined) asg.category = category;
+  if (timeMode !== undefined) asg.timeMode = timeMode;
+  if (timeLimitMinutes !== undefined) asg.timeLimitMinutes = Number(timeLimitMinutes) || 0;
+  if (Array.isArray(passages)) asg.passages = passages;
+  if (Array.isArray(questions)) asg.questions = questions;
+  asg.updatedAt = new Date().toISOString();
+
+  db.saveDb(dbData);
+  res.json({ success: true, assignment: asg });
+});
+
+app.delete('/api/assignments/:id', (req, res) => {
+  const dbData = db.getDb();
+  dbData.assignments = (dbData.assignments || []).filter(a => a.id !== req.params.id);
+  dbData.submissions = (dbData.submissions || []).filter(s => s.assignmentId !== req.params.id);
+  db.saveDb(dbData);
+  res.json({ success: true });
+});
+
 app.post('/api/assignments/:id/publish-results', (req, res) => {
   const { published } = req.body;
   const asg = db.updateAssignmentPublishStatus(req.params.id, published);
