@@ -1390,7 +1390,7 @@
     if (!activeTeacher) return;
 
     ensureModal('tv3ProfileModal', `
-      <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-900">🪪 Müəllim profili</h3>
@@ -1399,7 +1399,7 @@
           <button onclick="closeTeacherProfile()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Bağla</button>
         </div>
 
-        <div class="p-4 space-y-3 max-h-[70vh] overflow-y-auto text-xs">
+        <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
           <div>
             <label class="block font-bold text-slate-600 mb-1">Ad, Soyad</label>
             <input id="tpFullName" type="text" placeholder="Məs: Nərgiz Əliyeva" class="w-full px-3 py-2 rounded-xl border border-slate-200">
@@ -1540,7 +1540,7 @@
           </div>
         </div>
 
-        <div class="p-4 border-t border-slate-100 flex items-center justify-between gap-2">
+        <div class="p-4 border-t border-slate-100 flex items-center justify-between gap-2 flex-shrink-0">
           <a id="tpPublicLink" href="#" target="_blank" class="text-[11px] font-bold text-indigo-700 hover:underline">İctimai profili aç →</a>
           <div class="flex gap-2">
             <button onclick="closeTeacherProfile()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">İmtina</button>
