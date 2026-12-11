@@ -193,6 +193,8 @@ async function uploadLibraryFiles() {
   }
 }
 
+let libraryShelves = [];
+
 function renderLibraryShelves() {
   const box = document.getElementById('libraryShelves');
   if (!box) return;
@@ -209,21 +211,100 @@ function renderLibraryShelves() {
     grouped[key].push(item);
   });
 
-  box.innerHTML = Object.entries(grouped).map(([subject, items]) => `
-    <div class="p-2.5 rounded-2xl border border-amber-200 bg-amber-50/50">
-      <div class="font-extrabold text-[11px] text-amber-900 mb-1">📚 ${subject}</div>
-      <div class="flex flex-wrap gap-1.5">
+  libraryShelves = Object.entries(grouped);
+  const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16'];
+
+  box.innerHTML = libraryShelves.map(([subject, items], idx) => {
+    const spines = items.slice(0, 12).map((item, i) => `
+      <div class="book-spine h-8" style="background:${colors[(i + idx) % colors.length]}" title="${escAttrLibrary(item.title)}"></div>`).join('');
+
+    const books = items.map(item => `
+      <div class="rounded-2xl border border-amber-200 bg-white overflow-hidden shadow-sm flex flex-col">
+        <div class="book-cover h-24 flex items-center justify-center text-white text-3xl">${item.type === 'pdf' ? '📕' : '🖼️'}</div>
+        <div class="p-2 space-y-1 flex-1 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-bold text-slate-800 line-clamp-2">${escAttrLibrary(item.title)}</div>
+            <div class="text-[9px] text-slate-400 uppercase">${item.type}</div>
+          </div>
+          <div class="flex flex-wrap gap-1 pt-1">
+            ${item.type === 'pdf' ? `<button onclick="createAssignmentFromPdf('${item.id}')" class="flex-1 px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">📄 Səhifədən</button>` : ''}
+            <a href="${item.url}" target="_blank" class="px-2 py-1 bg-slate-100 rounded-lg text-[10px] font-bold">Aç</a>
+            <button onclick="deleteLibraryItem('${item.id}')" class="px-2 py-1 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">×</button>
+          </div>
+        </div>
+      </div>`).join('');
+
+    return `
+      <div id="shelf_${idx}" class="shelf-card border border-amber-300 bg-amber-50 shadow-sm">
+        <div class="shelf-doors">
+          <div class="shelf-door left"></div>
+          <div class="shelf-door right"></div>
+        </div>
+        <button onclick="toggleShelf(${idx})" class="shelf-front w-full text-left p-3">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-[12px] text-amber-950">📚 ${escAttrLibrary(subject)}</span>
+            <span class="text-[10px] text-amber-800 bg-white/60 px-2 py-0.5 rounded-full border border-amber-200">${items.length} material</span>
+          </div>
+          <div class="mt-2 h-10 flex items-end gap-1 overflow-hidden border-b-4 border-amber-700/70 px-1">${spines || '<span class="text-[10px] text-amber-700">Boş rəf</span>'}</div>
+          <div class="text-[10px] text-amber-800 mt-1">Rəfi açmaq üçün bas</div>
+        </button>
+        <div class="shelf-inside p-3 pt-0">
+          <div class="grid grid-cols-2 gap-2">${books}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleShelf(idx) {
+  const el = document.getElementById('shelf_' + idx);
+  if (!el) return;
+
+  el.classList.toggle('open');
+  if (el.classList.contains('open')) {
+    setTimeout(() => openShelfModal(idx), 350);
+  }
+}
+
+function openShelfModal(idx) {
+  const entry = libraryShelves[idx];
+  if (!entry) return;
+
+  const [subject, items] = entry;
+  const old = document.getElementById('shelfModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'shelfModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-amber-200 max-h-[88vh] overflow-y-auto">
+      <div class="sticky top-0 bg-amber-50 border-b border-amber-200 p-4 flex items-center justify-between rounded-t-3xl">
+        <div>
+          <h3 class="text-sm font-extrabold text-amber-950">📚 ${escAttrLibrary(subject)} rəfi</h3>
+          <p class="text-[11px] text-amber-800">${items.length} material · kitabı seç və tapşırıq yarat</p>
+        </div>
+        <button onclick="document.getElementById('shelfModal')?.remove()" class="px-3 py-1.5 bg-white border border-amber-200 rounded-xl text-xs font-bold">Bağla</button>
+      </div>
+      <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
         ${items.map(item => `
-          <div class="relative">
-            <a href="${item.url}" target="_blank" class="flex flex-col items-center justify-center w-20 h-24 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 p-1 text-center">
-              <span class="text-lg">${item.type === 'pdf' ? '📕' : '🖼️'}</span>
-              <span class="text-[9px] text-slate-700 font-semibold leading-tight line-clamp-3">${escAttrLibrary(item.title)}</span>
-            </a>
-            <button onclick="deleteLibraryItem('${item.id}')" title="Sil" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold">×</button>
-            ${item.type === 'pdf' ? `<button onclick="createAssignmentFromPdf('${item.id}')" title="Səhifələrdən tapşırıq yarat" class="mt-1 w-full text-[9px] font-bold px-1 py-0.5 rounded bg-indigo-600 text-white">📄 Səhifədən</button>` : ''}
+          <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+            <div class="book-cover h-32 flex items-center justify-center text-white text-4xl">${item.type === 'pdf' ? '📕' : '🖼️'}</div>
+            <div class="p-3 space-y-2">
+              <div class="text-xs font-bold text-slate-800 line-clamp-2">${escAttrLibrary(item.title)}</div>
+              <div class="text-[10px] text-slate-400 uppercase">${item.type} · ${new Date(item.createdAt).toLocaleDateString('az-AZ')}</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${item.type === 'pdf' ? `<button onclick="document.getElementById('shelfModal')?.remove(); createAssignmentFromPdf('${item.id}')" class="flex-1 px-2 py-1.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold">📄 Səhifədən tapşırıq</button>` : ''}
+                <a href="${item.url}" target="_blank" class="px-2 py-1.5 bg-slate-100 rounded-lg text-[11px] font-bold">Aç</a>
+                <button onclick="deleteLibraryItem('${item.id}')" class="px-2 py-1.5 bg-rose-50 text-rose-600 rounded-lg text-[11px] font-bold">Sil</button>
+              </div>
+            </div>
           </div>`).join('')}
       </div>
-    </div>`).join('');
+    </div>`;
+
+  document.body.appendChild(wrap);
 }
 
 async function deleteLibraryItem(id) {

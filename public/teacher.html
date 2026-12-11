@@ -16,6 +16,18 @@
     header .overflow-x-auto > * { flex: 0 0 auto; }
     header .overflow-x-auto { padding-top: 10px; padding-bottom: 10px; }
     header .overflow-x-auto button { min-height: 48px; }
+    .shelf-card { position: relative; overflow: hidden; border-radius: 18px; }
+    .shelf-doors { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+    .shelf-door { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(180deg, #b45309, #92400e); box-shadow: inset 0 0 20px rgba(0,0,0,.25); transition: transform .55s ease; }
+    .shelf-door.left { left: 0; border-right: 1px solid rgba(0,0,0,.2); }
+    .shelf-door.right { right: 0; }
+    .shelf-card.open .shelf-door.left { transform: translateX(-101%); }
+    .shelf-card.open .shelf-door.right { transform: translateX(101%); }
+    .shelf-front { position: relative; z-index: 1; }
+    .shelf-inside { display: none; }
+    .shelf-card.open .shelf-inside { display: block; }
+    .book-cover { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+    .book-spine { width: 12px; border-radius: 3px 3px 0 0; }
     #teacherNotifDropdown { position: fixed; top: 76px; right: 12px; width: min(20rem, calc(100vw - 24px)); }
     @media (max-width: 640px) {
       #teacherTabsNav { padding-left: 8px; padding-right: 8px; margin-top: 2px; }
