@@ -129,12 +129,70 @@ function switchTab(tabId) {
     loadResults();
   } else if (tabId === 'tab-classroom' || tabId === 'tab-chat') {
     initClassroomTab();
+  } else if (tabId === 'tab-library') {
+    loadLibrary();
   }
 }
 
 async function loadTeacherData() {
   await Promise.all([loadGroups(), loadStudents(), loadResults()]);
   loadTeacherNotifs();
+}
+
+// -------------------------------------------------------------
+// KİTAB VƏ TAPŞIRIQ RƏFİ
+// -------------------------------------------------------------
+async function loadLibrary() {
+  if (!activeTeacher) return;
+  const box = document.getElementById('libraryList');
+  if (box) box.innerText = 'Yüklənir...';
+
+  try {
+    const res = await fetch(`/api/assignments?teacherId=${activeTeacher.id}`);
+    const data = await res.json();
+    if (data.success) teacherAssignments = data.assignments || [];
+    renderLibrary();
+  } catch (e) {
+    if (box) box.innerHTML = '<p class="text-rose-500">Kitabxana yüklənmədi.</p>';
+  }
+}
+
+function renderLibrary() {
+  const box = document.getElementById('libraryList');
+  if (!box) return;
+
+  const q = (document.getElementById('librarySearch')?.value || '').toLowerCase().trim();
+  const list = (teacherAssignments || []).filter(a => {
+    if (!q) return true;
+    const hay = [a.title, a.subject, a.topic, ...(a.passages || []).map(p => p.title), ...(a.questions || []).map(x => x.header)]
+      .join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!list.length) {
+    box.innerHTML = '<p class="text-slate-400 text-center py-6">Material tapılmadı.</p>';
+    return;
+  }
+
+  box.innerHTML = list.map(a => {
+    const passages = a.passages || [];
+    const questions = a.questions || [];
+    return `
+      <details class="p-3 rounded-2xl border border-slate-200 bg-slate-50">
+        <summary class="cursor-pointer flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold text-slate-800">📘 ${a.title || 'Tapşırıq'}</span>
+          <span class="text-[10px] text-slate-500">${a.subject || ''} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString('az-AZ') : ''} · ${questions.length} sual · ${passages.length} mətn</span>
+        </summary>
+        <div class="mt-2 space-y-2">
+          ${passages.length ? passages.map(p => `
+            <div class="p-2 rounded-xl bg-white border border-slate-200">
+              <div class="font-bold text-[11px] text-indigo-700">📖 ${p.title || 'Mətn'}</div>
+              <div class="text-[11px] text-slate-600 whitespace-pre-line mt-1">${String(p.text || '').slice(0, 400)}${String(p.text || '').length > 400 ? '…' : ''}</div>
+            </div>`).join('') : '<p class="text-[11px] text-slate-400">Mətn yoxdur.</p>'}
+          <div class="text-[10px] text-slate-500">Sual başlıqları: ${questions.slice(0, 8).map(x => x.header || x.id).join(', ') || '—'}</div>
+        </div>
+      </details>`;
+  }).join('');
 }
 
 // -------------------------------------------------------------
