@@ -4475,6 +4475,8 @@ app.post('/api/groups/:id/update', (req, res) => {
   if (paymentDueDay !== undefined) group.paymentDueDay = Math.min(28, Math.max(1, Number(paymentDueDay) || 5));
   if (area !== undefined) group.area = String(area).trim();
   if (routes !== undefined) group.routes = String(routes).trim();
+  if (req.body.lat !== undefined) group.lat = req.body.lat === '' || req.body.lat === null ? null : Number(req.body.lat);
+  if (req.body.lng !== undefined) group.lng = req.body.lng === '' || req.body.lng === null ? null : Number(req.body.lng);
 
   db.saveDb(dbData);
   res.json({ success: true, group });

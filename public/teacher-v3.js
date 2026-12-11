@@ -2174,12 +2174,22 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block font-bold text-slate-600 mb-1">Ərazi</label>
+              <label class="block font-bold text-slate-600 mb-1">Ərazi / mekan</label>
               <input id="geArea" value="${esc(g.area || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
             </div>
             <div>
               <label class="block font-bold text-slate-600 mb-1">Marşrut</label>
               <input id="geRoutes" value="${esc(g.routes || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Enlik (lat)</label>
+              <input id="geLat" value="${g.lat !== undefined && g.lat !== null ? g.lat : ''}" placeholder="40.4093" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Uzunluq (lng)</label>
+              <input id="geLng" value="${g.lng !== undefined && g.lng !== null ? g.lng : ''}" placeholder="49.8671" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono">
             </div>
           </div>
         </div>
@@ -2206,7 +2216,9 @@
           paymentMode: $('geMode').value,
           paymentDueDay: $('geDue').value,
           area: $('geArea').value,
-          routes: $('geRoutes').value
+          routes: $('geRoutes').value,
+          lat: $('geLat') ? $('geLat').value : undefined,
+          lng: $('geLng') ? $('geLng').value : undefined
         })
       });
       const data = await res.json();
