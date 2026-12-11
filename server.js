@@ -700,6 +700,55 @@ app.post('/api/teachers/change-password', (req, res) => {
 });
 
 // -------------------------------------------------------------
+// KİTABXANA — PDF / şəkil materialları
+// -------------------------------------------------------------
+app.get('/api/library', (req, res) => {
+  const teacherId = req.query.teacherId;
+  const settings = db.getSettings() || {};
+  const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
+    .filter(x => !teacherId || x.teacherId === teacherId);
+  res.json({ success: true, items });
+});
+
+app.post('/api/library/upload', upload.array('files', 10), (req, res) => {
+  const { teacherId, subject, title } = req.body;
+  if (!teacherId) return res.status(400).json({ success: false, message: 'teacherId tələb olunur' });
+  if (!req.files || !req.files.length) return res.status(400).json({ success: false, message: 'Fayl seçilmədi' });
+
+  const settings = db.getSettings() || {};
+  const items = Array.isArray(settings.libraryItems) ? settings.libraryItems : [];
+  const created = [];
+
+  req.files.forEach((file, i) => {
+    const ext = String(path.extname(file.originalname || '')).toLowerCase();
+    const type = ext === '.pdf' ? 'pdf' : 'image';
+    const item = {
+      id: `lib_${Date.now()}_${i}`,
+      teacherId,
+      title: String(title || file.originalname || `Material ${i + 1}`).slice(0, 200),
+      subject: String(subject || 'Ümumi').slice(0, 80),
+      type,
+      url: `/uploads/${file.filename}`,
+      originalName: String(file.originalname || '').slice(0, 200),
+      createdAt: new Date().toISOString()
+    };
+    items.push(item);
+    created.push(item);
+  });
+
+  db.updateSettings({ libraryItems: items.slice(-500) });
+  res.json({ success: true, items: created });
+});
+
+app.delete('/api/library/:id', (req, res) => {
+  const settings = db.getSettings() || {};
+  const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
+    .filter(x => x.id !== req.params.id);
+  db.updateSettings({ libraryItems: items });
+  res.json({ success: true });
+});
+
+// -------------------------------------------------------------
 // 4. QRUPLAR
 // -------------------------------------------------------------
 app.get('/api/groups', (req, res) => {

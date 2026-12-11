@@ -142,19 +142,117 @@ async function loadTeacherData() {
 // -------------------------------------------------------------
 // KİTAB VƏ TAPŞIRIQ RƏFİ
 // -------------------------------------------------------------
+let libraryItems = [];
+
 async function loadLibrary() {
   if (!activeTeacher) return;
   const box = document.getElementById('libraryList');
   if (box) box.innerText = 'Yüklənir...';
 
   try {
-    const res = await fetch(`/api/assignments?teacherId=${activeTeacher.id}`);
-    const data = await res.json();
+    const [asgRes, libRes] = await Promise.all([
+      fetch(`/api/assignments?teacherId=${activeTeacher.id}`),
+      fetch(`/api/library?teacherId=${activeTeacher.id}`)
+    ]);
+    const data = await asgRes.json();
     if (data.success) teacherAssignments = data.assignments || [];
+
+    const libData = await libRes.json();
+    if (libData.success) libraryItems = libData.items || [];
+
     renderLibrary();
+    renderLibraryShelves();
   } catch (e) {
     if (box) box.innerHTML = '<p class="text-rose-500">Kitabxana yüklənmədi.</p>';
   }
+}
+
+async function uploadLibraryFiles() {
+  if (!activeTeacher) return alert('Müəllim tapılmadı');
+  const input = document.getElementById('libraryFiles');
+  const files = input ? Array.from(input.files || []) : [];
+  if (!files.length) return alert('PDF və ya şəkil seçin.');
+
+  const subject = document.getElementById('librarySubject')?.value.trim() || 'Ümumi';
+  const fd = new FormData();
+  fd.append('teacherId', activeTeacher.id);
+  fd.append('subject', subject);
+  files.forEach(f => fd.append('files', f));
+
+  try {
+    const res = await fetch('/api/library/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yüklənmədi');
+
+    if (input) input.value = '';
+    alert(`${data.items.length} material rəfə əlavə olundu.`);
+    loadLibrary();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+function renderLibraryShelves() {
+  const box = document.getElementById('libraryShelves');
+  if (!box) return;
+
+  if (!libraryItems.length) {
+    box.innerHTML = '<p class="text-slate-400 text-center py-4">Hələ material yoxdur.</p>';
+    return;
+  }
+
+  const grouped = {};
+  libraryItems.forEach(item => {
+    const key = item.subject || 'Ümumi';
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(item);
+  });
+
+  box.innerHTML = Object.entries(grouped).map(([subject, items]) => `
+    <div class="p-2.5 rounded-2xl border border-amber-200 bg-amber-50/50">
+      <div class="font-extrabold text-[11px] text-amber-900 mb-1">📚 ${subject}</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${items.map(item => `
+          <div class="relative">
+            <a href="${item.url}" target="_blank" class="flex flex-col items-center justify-center w-20 h-24 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 p-1 text-center">
+              <span class="text-lg">${item.type === 'pdf' ? '📕' : '🖼️'}</span>
+              <span class="text-[9px] text-slate-700 font-semibold leading-tight line-clamp-3">${escAttrLibrary(item.title)}</span>
+            </a>
+            <button onclick="deleteLibraryItem('${item.id}')" title="Sil" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold">×</button>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+async function deleteLibraryItem(id) {
+  if (!confirm('Material silinsin?')) return;
+  await fetch(`/api/library/${id}`, { method: 'DELETE' });
+  loadLibrary();
+}
+
+function escAttrLibrary(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function useLibraryAssignment(id) {
+  const asg = (teacherAssignments || []).find(a => a.id === id);
+  if (!asg) return;
+
+  assignmentPassages = (asg.passages || []).map(p => ({ title: p.title || 'Mətn', text: p.text || '' }));
+  rightPanelQuestions = (asg.questions || []).map(q => ({ ...q }));
+
+  const subjectEl = document.getElementById('aiSubject');
+  if (subjectEl) subjectEl.value = asg.subject || subjectEl.value;
+  const titleEl = document.getElementById('assignmentTitleInput');
+  if (titleEl) titleEl.value = asg.title || catalogTitle(asg);
+
+  switchTab('tab-photo');
+  if (typeof renderPassageBlocks === 'function') renderPassageBlocks();
+  if (typeof renderRightPanelQuestions === 'function') renderRightPanelQuestions();
+}
+
+function catalogTitle(asg) {
+  return asg.title || 'Tapşırıq';
 }
 
 function renderLibrary() {
@@ -184,6 +282,7 @@ function renderLibrary() {
           <span class="text-[10px] text-slate-500">${a.subject || ''} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString('az-AZ') : ''} · ${questions.length} sual · ${passages.length} mətn</span>
         </summary>
         <div class="mt-2 space-y-2">
+          <button onclick="useLibraryAssignment('${a.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">♻️ Yenidən istifadə et</button>
           ${passages.length ? passages.map(p => `
             <div class="p-2 rounded-xl bg-white border border-slate-200">
               <div class="font-bold text-[11px] text-indigo-700">📖 ${p.title || 'Mətn'}</div>
