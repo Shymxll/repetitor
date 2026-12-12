@@ -11,7 +11,7 @@ const TRANSLATIONS = {
     password: "Şifrə (Parol)",
     login_btn: "Daxil Ol",
     logout: "Çıxış",
-    tab_photo: "📚 Tapşırıq və Kitabxana Yarat",
+    tab_photo: "📚 Tapşırıq yarat",
     tab_groups: "👥 Qruplar və Şagirdlər",
     tab_chat: "💬 Şagirdlərlə Çat",
     tab_results: "📊 İmtahan Nəticələri & Əlyazmalar",

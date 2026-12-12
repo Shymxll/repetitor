@@ -191,6 +191,117 @@ function renderLibraryHome() {
     </div>`;
 }
 
+async function createBookFromPhotos() {
+  if (!window.jspdf) return alert('PDF yaradıcı yüklənmədi.');
+
+  const input = document.getElementById('libraryFiles');
+  const files = input ? Array.from(input.files || []).filter(f => f.type.startsWith('image/')) : [];
+  if (!files.length) return alert('Şəkilləri seçin (PDF və ya şəkil sahəsindən).');
+
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = 210, pageH = 297;
+
+  for (let i = 0; i < files.length; i++) {
+    const dataUrl = await fileToDataUrl(files[i]);
+    const img = await loadImage(dataUrl);
+    const ratio = Math.min((pageW - 20) / img.width, (pageH - 20) / img.height);
+    const w = img.width * ratio;
+    const h = img.height * ratio;
+
+    if (i > 0) pdf.addPage();
+    pdf.addImage(dataUrl, 'JPEG', (pageW - w) / 2, (pageH - h) / 2, w, h);
+  }
+
+  const blob = pdf.output('blob');
+  const file = new File([blob], `sekil-kitab-${Date.now()}.pdf`, { type: 'application/pdf' });
+  await uploadGeneratedBook(file, document.getElementById('librarySubject')?.value || 'Ümumi');
+}
+
+async function createTextPdfBook() {
+  if (!window.jspdf) return alert('PDF yaradıcı yüklənmədi.');
+
+  const input = document.getElementById('libraryFiles');
+  const files = input ? Array.from(input.files || []).filter(f => f.type.startsWith('image/')) : [];
+  if (!files.length) return alert('Şəkilləri seçin (AI onları oxuyacaq).');
+
+  const subject = document.getElementById('librarySubject')?.value || 'Ümumi';
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = 210, pageH = 297;
+
+  for (let i = 0; i < files.length; i++) {
+    const dataUrl = await fileToDataUrl(files[i]);
+
+    let text = '';
+    try {
+      const fd = new FormData();
+      fd.append('bookImage', files[i]);
+      fd.append('subject', subject);
+      const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
+      const data = await res.json();
+      text = (data.passages || []).map(p => p.text).join('\n\n').slice(0, 2000);
+    } catch (e) { /* mətn yoxdur */ }
+
+    if (i > 0) pdf.addPage();
+
+    const img = await loadImage(dataUrl);
+    const maxW = pageW - 20;
+    const maxH = text ? 110 : pageH - 20;
+    const ratio = Math.min(maxW / img.width, maxH / img.height);
+    const w = img.width * ratio;
+    const h = img.height * ratio;
+    pdf.addImage(dataUrl, 'JPEG', (pageW - w) / 2, 10, w, h);
+
+    if (text) {
+      pdf.setFontSize(11);
+      const lines = pdf.splitTextToSize(text, pageW - 20);
+      pdf.text(lines, 10, 10 + h + 8);
+    }
+  }
+
+  const blob = pdf.output('blob');
+  const file = new File([blob], `metn-kitab-${Date.now()}.pdf`, { type: 'application/pdf' });
+  await uploadGeneratedBook(file, subject);
+}
+
+function fileToDataUrl(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function uploadGeneratedBook(file, subject) {
+  const fd = new FormData();
+  fd.append('teacherId', activeTeacher.id);
+  fd.append('subject', subject);
+  fd.append('title', file.name);
+  fd.append('files', file);
+
+  try {
+    const res = await fetch('/api/library/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Kitab yüklənmədi');
+
+    alert('✅ Kitab rəfə əlavə olundu.');
+    closeShelf();
+    loadLibrary();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 async function uploadLibraryFiles() {
   if (!activeTeacher) return alert('Müəllim tapılmadı');
   const input = document.getElementById('libraryFiles');
@@ -398,6 +509,18 @@ function openBookShelf() {
             <option value="inside">Kitabın içində</option>
           </select>
           <button onclick="bookSearchBooks()" class="px-3 py-2 bg-amber-600 text-white rounded-xl text-xs font-bold">Axtar</button>
+        </div>
+
+        <div class="bg-white/80 border border-amber-200 rounded-2xl p-2.5 space-y-2">
+          <div class="flex flex-wrap gap-2">
+            <input id="librarySubject" value="Ümumi" placeholder="Fənn / rəf" class="flex-1 min-w-[120px] px-2 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+            <input id="libraryFiles" type="file" multiple accept=".pdf,image/*" class="flex-1 min-w-[150px] px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] bg-white">
+            <button onclick="uploadLibraryFiles()" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold">⬆️ Yüklə</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="createBookFromPhotos()" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-bold">🖼 Şəkildən kitab yarat</button>
+            <button onclick="createTextPdfBook()" class="px-3 py-1.5 bg-slate-700 text-white rounded-lg text-[11px] font-bold">📄 Text PDF yarat</button>
+          </div>
         </div>
       </div>
       <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3" id="bookSearchResults">

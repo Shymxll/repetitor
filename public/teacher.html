@@ -39,6 +39,7 @@
       header .overflow-x-auto { padding-top: 8px; padding-bottom: 8px; }
     }
   </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     if (window.pdfjsLib) {
@@ -155,7 +156,7 @@
       <div class="max-w-7xl mx-auto flex space-x-2 sm:space-x-3 overflow-x-auto py-2">
         <button onclick="switchTab('tab-photo')" id="btn-tab-photo" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 bg-indigo-600 text-white shadow-sm shadow-indigo-200">
           <i data-lucide="camera" class="w-4 h-4"></i>
-          <span data-i18n="tab_photo">📚 Tapşırıq və Kitabxana Yarat</span>
+          <span data-i18n="tab_photo">📚 Tapşırıq yarat</span>
         </button>
 
         <button onclick="switchTab('tab-library')" id="btn-tab-library" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center space-x-2 text-slate-600 hover:bg-slate-200/60">
@@ -753,18 +754,6 @@
               <p class="text-[11px] text-slate-500">PDF kitablar və hazır tapşırıqlar rəflərdə saxlanır.</p>
             </div>
             <button onclick="loadLibrary()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Yenilə</button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-1">Fənn / rəf</label>
-              <input id="librarySubject" placeholder="Məs: Riyaziyyat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-1">PDF və ya şəkil</label>
-              <input id="libraryFiles" type="file" multiple accept=".pdf,image/*" class="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px]">
-            </div>
-            <button onclick="uploadLibraryFiles()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">⬆️ Yüklə</button>
           </div>
 
           <div id="libraryHome" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
