@@ -397,6 +397,34 @@ function toggleShelf(idx) {
   }
 }
 
+async function editLibraryItem(id) {
+  const item = (libraryItems || []).find(x => x.id === id);
+  if (!item) return;
+
+  const title = prompt('Kitabın adı:', item.title || '');
+  if (title === null) return;
+  if (!String(title).trim()) return alert('Ad boş ola bilməz.');
+
+  const subject = prompt('Fənn / rəf:', item.subject || 'Ümumi');
+  if (subject === null) return;
+
+  try {
+    const res = await fetch(`/api/library/${id}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, subject })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yenilənmədi');
+
+    closeShelf();
+    await loadLibrary();
+    openBookShelf();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 async function sendLibraryToGroup(libraryId) {
   const groupSel = document.getElementById('sendGroup_' + libraryId);
   const pagesEl = document.getElementById('sendPages_' + libraryId);
@@ -546,6 +574,7 @@ function renderBookCards(items) {
         <div class="flex flex-wrap gap-1.5">
           ${item.type === 'pdf' ? `<button onclick="closeShelf(); createAssignmentFromPdf('${item.id}')" class="px-2 py-1.5 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">📄 Səhifədən</button>` : ''}
           <a href="${item.url}${item.matchedPage ? '#page=' + item.matchedPage : ''}" target="_blank" class="px-2 py-1.5 bg-slate-100 rounded-lg text-[10px] font-bold">Aç</a>
+          <button onclick="editLibraryItem('${item.id}')" class="px-2 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">✏️ Ad</button>
           <label class="px-2 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">🖼 Üz
             <input type="file" accept="image/*" class="hidden" onchange="uploadBookCover('${item.id}', this)">
           </label>
