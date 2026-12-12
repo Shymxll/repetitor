@@ -418,6 +418,7 @@ Sual: "${question}"
 
 Qaydalar:
 - Azərbaycan dilində, qısa və aydın cavab ver (maksimum 4 cümlə).
+- Yalnız ${roleLabel} panelinə aid məsələlərə cavab ver. Başqa rolun imkanları soruşularsa, bunun ${roleLabel} panelində olmadığını de və ona aid bölməni göstər.
 - Konkret olaraq hansı bölməyə/düyməyə basmalı olduğunu göstər.
 - RepetitorAI funksiyaları: müəllim üçün "Tapşırıq yarat", "Kitab və tapşırıq rəfi", "Qruplar və Şagirdlər", "Dərs Paneli", "İmtahan Nəticələri", "Valideynə WhatsApp", "Maliyyə", "Profil"; şagird üçün "Tapşırıqlar", "Kitabxana", "Asudə vaxt", "QR ilə iştirak"; valideyn üçün uşağın nəticələri, ödəniş, davamiyyət.
 - Bilmirsənsə "Dəstək bölməsindən adminə yazın" de.

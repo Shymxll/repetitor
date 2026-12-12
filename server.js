@@ -2067,17 +2067,33 @@ async function refillFunPool() {
   }
 }
 
-const HELP_FALLBACKS = [
-  { keys: ['tapşırıq', 'test', 'sual yarat'], answer: 'Müəllim panelində “Tapşırıq yarat” bölməsinə keçin, şəkilləri yükləyin və “Sual yarat (AI)” düyməsini basın. Hazır sualları yoxlayıb qrupu seçərək göndərin.' },
-  { keys: ['kitab', 'pdf'], answer: '“Kitab və tapşırıq rəfi” bölməsində “📚 Kitab rəfi”ni açın. PDF yükləyə, şəkildən kitab yarada və ya səhifə aralığı verib tapşırıq hazırlaya bilərsiniz.' },
-  { keys: ['ödəniş', 'balans', 'abunə'], answer: 'Maliyyə bölməsindən “+ Balans artır” ilə kassanı artırın, “Aylığını ödə” ilə abunəni ödəyin. Borc varsa əvvəlcə onu bağlayın.' },
-  { keys: ['qr', 'davamiyyət', 'iştirak'], answer: 'Şagird “Mən sinifdəyəm (QR)” düyməsi ilə QR kodu göstərir; müəllim Dərs Panelindən skan edərək iştirakı qeyd edir.' },
-  { keys: ['whatsapp', 'valideyn'], answer: '“Valideynə WhatsApp Hesabatı” bölməsində şagirdi seçin, mətni redaktə edin və “Göndər”ə basın. Bütün qrup üçün “Hamısı” seçimi var.' }
-];
+const HELP_FALLBACKS = {
+  teacher: [
+    { keys: ['tapşırıq', 'test', 'sual yarat'], answer: 'Müəllim panelində “Tapşırıq yarat” bölməsinə keçin, şəkilləri yükləyin və “Sual yarat (AI)” düyməsini basın. Hazır sualları yoxlayıb qrupu seçərək göndərin.' },
+    { keys: ['kitab', 'pdf', 'kitabxana'], answer: '“Kitab və tapşırıq rəfi” bölməsində “📚 Kitab rəfi”ni açın. PDF yükləyə, şəkildən kitab yarada və ya səhifə aralığı verib tapşırıq hazırlaya bilərsiniz.' },
+    { keys: ['ödəniş', 'balans', 'abunə'], answer: 'Müəllim üçün: Maliyyə → “+ Balans artır” ilə kassanı artırın, “Aylığını ödə” ilə abunəni ödəyin. Borc varsa əvvəlcə onu bağlayın.' },
+    { keys: ['qr', 'davamiyyət', 'iştirak'], answer: 'Dərs Panelində şagirdi seçib “QR skan” və ya “Əl ilə iştirak” ilə davamiyyəti qeyd edin.' },
+    { keys: ['whatsapp', 'valideyn'], answer: '“Valideynə WhatsApp Hesabatı” bölməsində şagirdi seçin, mətni redaktə edin və “Göndər”ə basın. “Hamısı” seçimi ilə bütün qrup valideynlərinə göndərilir.' }
+  ],
+  student: [
+    { keys: ['tapşırıq', 'test'], answer: 'Şagird panelində “Tapşırıqlar” düyməsinə basın, tapşırığı seçin və cavabları doldurub göndərin. Nəticəni “İmtahan Nəticələri”ndən görəcəksiniz.' },
+    { keys: ['kitab', 'pdf', 'kitabxana'], answer: 'Müəllim kartındaki “📚 Kitabxana” düyməsinə basın. Göndərilən kitabı aça, yükləyə və ya çap edə bilərsiniz.' },
+    { keys: ['asudə', 'sual', 'random'], answer: '“Asudə vaxt” düyməsi ilə random suallar həll edin. Düzgün cavabda maraqlı fakt görəcəksiniz.' },
+    { keys: ['qr', 'iştirak', 'davamiyyət'], answer: 'Dərsdə “Mən sinifdəyəm (QR)” düyməsini basıb kodu müəllimə göstərin — iştirakınız qeyd olunacaq.' },
+    { keys: ['ödəniş', 'borc'], answer: 'Şagird ödənişi valideyn tərəfindən edilir. Ödəniş vəziyyətini əsas səhifədəki ödəniş kartından görə bilərsiniz.' }
+  ],
+  parent: [
+    { keys: ['nəticə', 'bal', 'imtahan'], answer: 'Valideyn panelində “Nəticələr” bölməsindən övladınızın son nəticələrini, fənn üzrə ortalamasını və qrupdaki yerini görə bilərsiniz.' },
+    { keys: ['ödəniş', 'borc', 'balans'], answer: 'Ödəniş kartında qalan dərs, borc və ödənilmiş məbləğ görünür. Ödənişi müəllimlə əlaqə saxlayaraq edirsiniz.' },
+    { keys: ['davamiyyət', 'iştirak', 'dərs'], answer: '“Dərsə Giriş / Davamiyyət” kartında övladınızın iştirak faizi və son dərs məlumatı göstərilir.' },
+    { keys: ['kitab', 'pdf'], answer: 'Övladınızın şagird panelindəki “📚 Kitabxana” bölməsindən müəllimin göndərdiyi kitabları görmək olar. Valideyn panelində kitabxana yoxdur.' },
+    { keys: ['whatsapp', 'müəllim'], answer: 'Müəllimlə əlaqə üçün kartdaki “Müəllimə Yaz” düyməsindən istifadə edin.' }
+  ]
+};
 
 app.post('/api/help', async (req, res) => {
   const question = String((req.body && req.body.question) || '').slice(0, 500);
-  const role = String((req.body && req.body.role) || 'teacher');
+  const role = ['student', 'parent', 'teacher'].includes(req.body && req.body.role) ? req.body.role : 'teacher';
 
   try {
     const aiAnswer = await ai.generateHelpAnswer({ question, role });
@@ -2085,7 +2101,8 @@ app.post('/api/help', async (req, res) => {
   } catch (e) { /* fallback */ }
 
   const q = question.toLowerCase();
-  const hit = HELP_FALLBACKS.find(f => f.keys.some(k => q.includes(k)));
+  const list = HELP_FALLBACKS[role] || HELP_FALLBACKS.teacher;
+  const hit = list.find(f => f.keys.some(k => q.includes(k)));
   res.json({
     success: true,
     answer: hit ? hit.answer : 'Bu sual üçün dəqiq cavab tapa bilmədim. Zəhmət olmasa “Dəstək / Adminə Sual” bölməsindən yazın.'
