@@ -535,6 +535,20 @@ async function extractTasksFromImage({ imagePath, instruction = "", subject = "M
   const settings = db.getSettings();
   const apiKey = (settings && settings.geminiApiKey) || process.env.GEMINI_API_KEY || "";
 
+  // Claude (OpenRouter) ilə şəkil oxuma — diaqram/sxem səhifələri üçün daha yaxşı
+  const preferClaude = settings && settings.aiVisionProvider === 'claude';
+  const orKeyPref = (settings && settings.openrouterApiKey) || process.env.OPENROUTER_API_KEY || '';
+
+  if (preferClaude && orKeyPref) {
+    try {
+      console.log('OpenRouter Claude Vision ilə şəkil təhlil olunur...');
+      const result = await callOpenRouterVision(imagePath, instruction, subject, orKeyPref);
+      if (result && result.questions && result.questions.length > 0) return result;
+    } catch (e) {
+      console.warn('Claude Vision xətası, Gemini-yə keçilir:', e.message);
+    }
+  }
+
   if (apiKey) {
     try {
       console.log("Google Gemini Vision API ilə şəkil təhlil olunur...");

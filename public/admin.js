@@ -133,6 +133,8 @@ async function loadAdminData() {
       const grEl = document.getElementById('adminGroqApiKey');
       if (orEl) orEl.value = dataSet.settings.openrouterApiKey || '';
       if (grEl) grEl.value = dataSet.settings.groqApiKey || '';
+      const visionEl = document.getElementById('adminVisionProvider');
+      if (visionEl) visionEl.value = dataSet.settings.aiVisionProvider || 'gemini';
       const orModelEl = document.getElementById('adminOpenrouterModel');
       if (orModelEl) orModelEl.value = dataSet.settings.openrouterModel || '';
 
@@ -573,6 +575,7 @@ async function saveAdminApiKey() {
   const groqApiKey = grEl ? grEl.value.trim() : '';
   const openrouterModel = document.getElementById('adminOpenrouterModel')?.value.trim() || '';
   const subscriptionWarningDays = Number(document.getElementById('adminWarningDays')?.value) || 7;
+  const aiVisionProvider = document.getElementById('adminVisionProvider')?.value || 'gemini';
 
   if (!geminiApiKey && !openrouterApiKey && !groqApiKey) {
     alert('Ən azı bir AI açarı daxil edin (Gemini, OpenRouter və ya Groq).');
@@ -583,7 +586,7 @@ async function saveAdminApiKey() {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ geminiApiKey, openrouterApiKey, groqApiKey, openrouterModel, subscriptionWarningDays })
+      body: JSON.stringify({ geminiApiKey, openrouterApiKey, groqApiKey, openrouterModel, subscriptionWarningDays, aiVisionProvider })
     });
     const data = await res.json();
     if (data.success) {

@@ -165,6 +165,13 @@
             <input type="password" id="adminGroqApiKey" placeholder="gsk_..." class="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
           </div>
           <div class="flex items-center space-x-2">
+            <span class="text-[10px] font-bold text-slate-500 w-24">Şəkil oxuma</span>
+            <select id="adminVisionProvider" class="flex-1 text-xs px-3 py-2.5 rounded-xl border border-slate-200 font-bold">
+              <option value="gemini">Gemini (sürətli)</option>
+              <option value="claude">Claude — diaqram/sxem üçün daha yaxşı</option>
+            </select>
+          </div>
+          <div class="flex items-center space-x-2">
             <span class="text-[10px] font-bold text-slate-500 w-24">Xəbərdarlıq</span>
             <input type="number" id="adminWarningDays" min="1" max="60" value="7" class="w-24 text-xs px-3 py-2.5 rounded-xl border border-slate-200 font-mono">
             <span class="text-[10px] text-slate-400">gün qalmış abunə xəbərdarlığı</span>
