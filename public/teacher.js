@@ -235,19 +235,18 @@ function renderLibraryShelves() {
       </div>`).join('');
 
     return `
-      <div id="shelf_${idx}" class="shelf-card border border-amber-300">
-        <div class="shelf-doors">
-          <div class="shelf-door left"></div>
-          <div class="shelf-door right"></div>
-        </div>
-        <button onclick="toggleShelf(${idx})" class="shelf-front w-full text-left">
-          <div class="flex items-center justify-between">
-            <span class="font-extrabold text-[12px] text-white drop-shadow">📚 ${escAttrLibrary(subject)}</span>
-            <span class="text-[10px] text-amber-100 bg-black/30 px-2 py-0.5 rounded-full border border-amber-200/40">${items.length} material</span>
+      <div class="space-y-1">
+        <div class="text-[11px] font-extrabold text-amber-900 px-1">📚 ${escAttrLibrary(subject)} <span class="text-[10px] font-semibold text-amber-700">(${items.length})</span></div>
+        <div id="shelf_${idx}" class="shelf-card border border-amber-300">
+          <div class="shelf-doors">
+            <div class="shelf-door left"></div>
+            <div class="shelf-door right"></div>
           </div>
-          <div class="text-[10px] text-amber-100">Rəfi açmaq üçün bas</div>
-        </button>
-        <div class="shelf-inside"></div>
+          <button onclick="toggleShelf(${idx})" class="absolute inset-0 z-[4] flex items-center justify-center">
+            <span class="px-3 py-1.5 rounded-full bg-black/45 text-white text-[11px] font-bold border border-white/30">Kitab rəfini açmaq üçün bas</span>
+          </button>
+          <div class="shelf-inside"></div>
+        </div>
       </div>`;
   }).join('');
 }
@@ -261,6 +260,63 @@ function toggleShelf(idx) {
     setTimeout(() => openShelfModal(idx), 650);
   } else {
     openShelfModal(idx);
+  }
+}
+
+async function uploadBookCover(id, input) {
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) return;
+
+  const fd = new FormData();
+  fd.append('cover', file);
+
+  try {
+    const res = await fetch(`/api/library/${id}/cover`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Üz qabığı yüklənmədi');
+
+    alert('Üz qabığı yeniləndi.');
+    closeShelf();
+    loadLibrary();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function hydrateBookCovers() {
+  const nodes = document.querySelectorAll('[data-cover-url]');
+
+  for (const el of nodes) {
+    if (el.dataset.done) continue;
+    el.dataset.done = '1';
+
+    const coverImg = el.dataset.coverImg;
+    const fileUrl = el.dataset.coverUrl;
+
+    if (coverImg) {
+      el.style.backgroundImage = `url('${coverImg}')`;
+      continue;
+    }
+
+    if (!fileUrl) continue;
+
+    if (!/\.pdf($|\?)/i.test(fileUrl)) {
+      el.style.backgroundImage = `url('${fileUrl}')`;
+      continue;
+    }
+
+    if (!window.pdfjsLib) continue;
+
+    try {
+      const pdf = await pdfjsLib.getDocument(fileUrl).promise;
+      const page = await pdf.getPage(1);
+      const viewport = page.getViewport({ scale: 1 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      el.style.backgroundImage = `url('${canvas.toDataURL('image/jpeg', 0.8)}')`;
+    } catch (e) { /* cover yoxdur */ }
   }
 }
 
@@ -296,13 +352,18 @@ function openShelfModal(idx) {
       <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
         ${items.map(item => `
           <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
-            <div class="book-cover h-32 flex items-center justify-center text-white text-4xl">${item.type === 'pdf' ? '📕' : '🖼️'}</div>
+            <div class="h-40 bg-slate-200 bg-center bg-cover relative" data-cover-url="${item.url}" data-cover-img="${item.coverUrl || ''}">
+              <span class="absolute inset-0 flex items-center justify-center text-white/80 text-3xl pointer-events-none">${item.type === 'pdf' ? '📕' : '🖼️'}</span>
+            </div>
             <div class="p-3 space-y-2">
-              <div class="text-xs font-bold text-slate-800 line-clamp-2">${escAttrLibrary(item.title)}</div>
+              <div class="text-base font-extrabold text-slate-800 line-clamp-2">${escAttrLibrary(item.title)}</div>
               <div class="text-[10px] text-slate-400 uppercase">${item.type} · ${new Date(item.createdAt).toLocaleDateString('az-AZ')}</div>
               <div class="flex flex-wrap gap-1.5">
                 ${item.type === 'pdf' ? `<button onclick="document.getElementById('shelfModal')?.remove(); createAssignmentFromPdf('${item.id}')" class="flex-1 px-2 py-1.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold">📄 Səhifədən tapşırıq</button>` : ''}
                 <a href="${item.url}" target="_blank" class="px-2 py-1.5 bg-slate-100 rounded-lg text-[11px] font-bold">Aç</a>
+                <label class="px-2 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold cursor-pointer">🖼 Üz qabığı
+                  <input type="file" accept="image/*" class="hidden" onchange="uploadBookCover('${item.id}', this)">
+                </label>
                 <button onclick="deleteLibraryItem('${item.id}')" class="px-2 py-1.5 bg-rose-50 text-rose-600 rounded-lg text-[11px] font-bold">Sil</button>
               </div>
             </div>
@@ -311,6 +372,8 @@ function openShelfModal(idx) {
     </div>`;
 
   document.body.appendChild(wrap);
+  hydrateBookCovers();
+}
 }
 
 async function deleteLibraryItem(id) {

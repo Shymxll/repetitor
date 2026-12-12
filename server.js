@@ -740,6 +740,18 @@ app.post('/api/library/upload', upload.array('files', 10), (req, res) => {
   res.json({ success: true, items: created });
 });
 
+app.post('/api/library/:id/cover', upload.single('cover'), (req, res) => {
+  if (!req.file) return res.status(400).json({ success: false, message: 'Şəkil seçilmədi' });
+  const settings = db.getSettings() || {};
+  const items = Array.isArray(settings.libraryItems) ? settings.libraryItems : [];
+  const item = items.find(x => x.id === req.params.id);
+  if (!item) return res.status(404).json({ success: false, message: 'Material tapılmadı' });
+
+  item.coverUrl = `/uploads/${req.file.filename}`;
+  db.updateSettings({ libraryItems: items });
+  res.json({ success: true, coverUrl: item.coverUrl });
+});
+
 app.delete('/api/library/:id', (req, res) => {
   const settings = db.getSettings() || {};
   const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
