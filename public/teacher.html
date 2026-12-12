@@ -16,7 +16,7 @@
     header .overflow-x-auto > * { flex: 0 0 auto; }
     header .overflow-x-auto { padding-top: 10px; padding-bottom: 10px; }
     header .overflow-x-auto button { min-height: 48px; }
-    .shelf-card { position: relative; overflow: hidden; border-radius: 20px; height: 250px; background: #f6e7c8; box-shadow: 0 10px 24px rgba(120,72,20,.2); }
+    .shelf-card { position: relative; overflow: hidden; border-radius: 20px; width: 100%; max-width: 340px; aspect-ratio: 3 / 4; margin: 0 auto; background: #f6e7c8; box-shadow: 0 10px 24px rgba(120,72,20,.2); }
     .shelf-doors { position: absolute; inset: 0; z-index: 2; display: flex; }
     .shelf-door { width: 50%; height: 100%; background-size: 200% 100%; background-repeat: no-repeat; transition: transform .7s ease; }
     .shelf-card.books .shelf-door { background-image: url('/assets/library-shelf.png'); }

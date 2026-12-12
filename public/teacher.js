@@ -178,15 +178,15 @@ function renderLibraryHome() {
     <div class="shelf-card books border border-amber-300">
       <div class="shelf-doors"><div class="shelf-door left"></div><div class="shelf-door right"></div></div>
       <button onclick="openBookShelf()" class="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-1">
-        <span class="px-3 py-1.5 rounded-full bg-black/45 text-white text-[12px] font-bold border border-white/30">📚 Kitab rəfi</span>
-        <span class="text-[10px] text-white/90 bg-black/30 px-2 py-0.5 rounded-full">${books} material · axtar</span>
+        <span class="px-4 py-2 rounded-full bg-black/50 text-white text-sm font-extrabold border border-white/40">📚 Kitab rəfi</span>
+        <span class="text-[11px] text-white/95 bg-black/35 px-2.5 py-1 rounded-full">${books} material · axtar</span>
       </button>
     </div>
     <div class="shelf-card assign border border-slate-300">
       <div class="shelf-doors"><div class="shelf-door left"></div><div class="shelf-door right"></div></div>
       <button onclick="openAssignmentShelf()" class="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-1">
-        <span class="px-3 py-1.5 rounded-full bg-black/45 text-white text-[12px] font-bold border border-white/30">📝 Tapşırıq rəfi</span>
-        <span class="text-[10px] text-white/90 bg-black/30 px-2 py-0.5 rounded-full">${asgs} tapşırıq · axtar</span>
+        <span class="px-4 py-2 rounded-full bg-black/50 text-white text-sm font-extrabold border border-white/40">📝 Tapşırıq rəfi</span>
+        <span class="text-[11px] text-white/95 bg-black/35 px-2.5 py-1 rounded-full">${asgs} tapşırıq · axtar</span>
       </button>
     </div>`;
 }
