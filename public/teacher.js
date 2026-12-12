@@ -374,7 +374,6 @@ function openShelfModal(idx) {
   document.body.appendChild(wrap);
   hydrateBookCovers();
 }
-}
 
 async function deleteLibraryItem(id) {
   if (!confirm('Material silinsin?')) return;
