@@ -235,22 +235,19 @@ function renderLibraryShelves() {
       </div>`).join('');
 
     return `
-      <div id="shelf_${idx}" class="shelf-card border border-amber-300 bg-amber-50 shadow-sm">
+      <div id="shelf_${idx}" class="shelf-card border border-amber-300">
         <div class="shelf-doors">
           <div class="shelf-door left"></div>
           <div class="shelf-door right"></div>
         </div>
-        <button onclick="toggleShelf(${idx})" class="shelf-front w-full text-left p-3">
+        <button onclick="toggleShelf(${idx})" class="shelf-front w-full text-left">
           <div class="flex items-center justify-between">
-            <span class="font-extrabold text-[12px] text-amber-950">📚 ${escAttrLibrary(subject)}</span>
-            <span class="text-[10px] text-amber-800 bg-white/60 px-2 py-0.5 rounded-full border border-amber-200">${items.length} material</span>
+            <span class="font-extrabold text-[12px] text-white drop-shadow">📚 ${escAttrLibrary(subject)}</span>
+            <span class="text-[10px] text-amber-100 bg-black/30 px-2 py-0.5 rounded-full border border-amber-200/40">${items.length} material</span>
           </div>
-          <div class="mt-2 h-10 flex items-end gap-1 overflow-hidden border-b-4 border-amber-700/70 px-1">${spines || '<span class="text-[10px] text-amber-700">Boş rəf</span>'}</div>
-          <div class="text-[10px] text-amber-800 mt-1">Rəfi açmaq üçün bas</div>
+          <div class="text-[10px] text-amber-100">Rəfi açmaq üçün bas</div>
         </button>
-        <div class="shelf-inside p-3 pt-0">
-          <div class="grid grid-cols-2 gap-2">${books}</div>
-        </div>
+        <div class="shelf-inside"></div>
       </div>`;
   }).join('');
 }
@@ -259,10 +256,19 @@ function toggleShelf(idx) {
   const el = document.getElementById('shelf_' + idx);
   if (!el) return;
 
-  el.classList.toggle('open');
-  if (el.classList.contains('open')) {
-    setTimeout(() => openShelfModal(idx), 350);
+  if (!el.classList.contains('open')) {
+    el.classList.add('open');
+    setTimeout(() => openShelfModal(idx), 650);
+  } else {
+    openShelfModal(idx);
   }
+}
+
+function closeShelf() {
+  const modal = document.getElementById('shelfModal');
+  if (modal) modal.remove();
+
+  document.querySelectorAll('.shelf-card.open').forEach(el => el.classList.remove('open'));
 }
 
 function openShelfModal(idx) {
@@ -285,7 +291,7 @@ function openShelfModal(idx) {
           <h3 class="text-sm font-extrabold text-amber-950">📚 ${escAttrLibrary(subject)} rəfi</h3>
           <p class="text-[11px] text-amber-800">${items.length} material · kitabı seç və tapşırıq yarat</p>
         </div>
-        <button onclick="document.getElementById('shelfModal')?.remove()" class="px-3 py-1.5 bg-white border border-amber-200 rounded-xl text-xs font-bold">Bağla</button>
+        <button onclick="closeShelf()" class="px-3 py-1.5 bg-white border border-amber-200 rounded-xl text-xs font-bold">🚪 Rəfi bağla</button>
       </div>
       <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
         ${items.map(item => `
