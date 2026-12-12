@@ -191,8 +191,22 @@ function renderLibraryHome() {
     </div>`;
 }
 
+async function ensureJsPdf() {
+  if (window.jspdf && window.jspdf.jsPDF) return true;
+
+  await new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = resolve;
+    s.onerror = resolve;
+    document.head.appendChild(s);
+  });
+
+  return !!(window.jspdf && window.jspdf.jsPDF);
+}
+
 async function createBookFromPhotos() {
-  if (!window.jspdf) return alert('PDF yaradıcı yüklənmədi.');
+  if (!(await ensureJsPdf())) return alert('PDF yaradıcı yüklənmədi. İnterneti yoxlayın.');
 
   const input = document.getElementById('libraryFiles');
   const files = input ? Array.from(input.files || []).filter(f => f.type.startsWith('image/')) : [];
@@ -219,7 +233,7 @@ async function createBookFromPhotos() {
 }
 
 async function createTextPdfBook() {
-  if (!window.jspdf) return alert('PDF yaradıcı yüklənmədi.');
+  if (!(await ensureJsPdf())) return alert('PDF yaradıcı yüklənmədi. İnterneti yoxlayın.');
 
   const input = document.getElementById('libraryFiles');
   const files = input ? Array.from(input.files || []).filter(f => f.type.startsWith('image/')) : [];
@@ -296,7 +310,8 @@ async function uploadGeneratedBook(file, subject) {
 
     alert('✅ Kitab rəfə əlavə olundu.');
     closeShelf();
-    loadLibrary();
+    await loadLibrary();
+    openBookShelf();
   } catch (e) {
     alert('Xəta: ' + e.message);
   }
@@ -321,7 +336,9 @@ async function uploadLibraryFiles() {
 
     if (input) input.value = '';
     alert(`${data.items.length} material rəfə əlavə olundu.`);
-    loadLibrary();
+    await loadLibrary();
+    closeShelf();
+    openBookShelf();
   } catch (e) {
     alert('Xəta: ' + e.message);
   }
@@ -546,8 +563,8 @@ function openBookShelf() {
             <button onclick="uploadLibraryFiles()" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold">⬆️ Yüklə</button>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="createBookFromPhotos()" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-bold">🖼 Şəkildən kitab yarat</button>
-            <button onclick="createTextPdfBook()" class="px-3 py-1.5 bg-slate-700 text-white rounded-lg text-[11px] font-bold">📄 Text PDF yarat</button>
+            <button onclick="createBookFromPhotos().catch(e=>alert('Xəta: '+e.message))" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-bold">🖼 Şəkildən kitab yarat</button>
+            <button onclick="createTextPdfBook().catch(e=>alert('Xəta: '+e.message))" class="px-3 py-1.5 bg-slate-700 text-white rounded-lg text-[11px] font-bold">📄 Text PDF yarat</button>
           </div>
         </div>
       </div>
@@ -763,7 +780,9 @@ function openShelfModal(idx) {
 async function deleteLibraryItem(id) {
   if (!confirm('Material silinsin?')) return;
   await fetch(`/api/library/${id}`, { method: 'DELETE' });
-  loadLibrary();
+  await loadLibrary();
+  closeShelf();
+  openBookShelf();
 }
 
 async function deleteLibraryAssignment(id) {
