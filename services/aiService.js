@@ -406,7 +406,7 @@ Yalnız JSON qaytar:
 }`;
 }
 
-async function generateHelpAnswer({ question = '', role = 'teacher' }) {
+async function generateHelpAnswer({ question = '', role = 'teacher', context = '' }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
 
@@ -415,13 +415,15 @@ async function generateHelpAnswer({ question = '', role = 'teacher' }) {
   const prompt = `Sən RepetitorAI platformasının daxili köməkçisisən.
 İstifadəçi: ${roleLabel}.
 Sual: "${question}"
+${context ? `\nPlatformadaki real məlumat:\n${context}\n` : ''}
 
 Qaydalar:
-- Azərbaycan dilində, qısa və aydın cavab ver (maksimum 4 cümlə).
-- Yalnız ${roleLabel} panelinə aid məsələlərə cavab ver. Başqa rolun imkanları soruşularsa, bunun ${roleLabel} panelində olmadığını de və ona aid bölməni göstər.
-- Konkret olaraq hansı bölməyə/düyməyə basmalı olduğunu göstər.
-- RepetitorAI funksiyaları: müəllim üçün "Tapşırıq yarat", "Kitab və tapşırıq rəfi", "Qruplar və Şagirdlər", "Dərs Paneli", "İmtahan Nəticələri", "Valideynə WhatsApp", "Maliyyə", "Profil"; şagird üçün "Tapşırıqlar", "Kitabxana", "Asudə vaxt", "QR ilə iştirak"; valideyn üçün uşağın nəticələri, ödəniş, davamiyyət.
-- Bilmirsənsə "Dəstək bölməsindən adminə yazın" de.
+- Azərbaycan dili, qısa və aydın (maksimum 5 cümlə).
+- Əgər real məlumat verilibsə, cavabı MÜTLƏQ həmin rəqəmlərə əsaslandır.
+- “Nə düşünürsən / necə oxuyursan” kimi suallarda rəqəmlərə əsaslanan qısa qiymət ver: güclü/zəif tərəflər, diqqət tələb edən məqam.
+- Yalnız ${roleLabel} panelinə aid cavab ver; başqa rolun imkanı soruşularsa, bunun bu panelde olmadığını de.
+- Konkret bölmə/düymə göstər.
+- Məlumat yoxdursa, uydurma.
 Yalnız cavab mətnini qaytar.`;
 
   if (apiKey) {

@@ -2092,11 +2092,59 @@ const HELP_FALLBACKS = {
 };
 
 app.post('/api/help', async (req, res) => {
-  const question = String((req.body && req.body.question) || '').slice(0, 500);
-  const role = ['student', 'parent', 'teacher'].includes(req.body && req.body.role) ? req.body.role : 'teacher';
+  const body = req.body || {};
+  const question = String(body.question || '').slice(0, 500);
+  const role = ['student', 'parent', 'teacher'].includes(body.role) ? body.role : 'teacher';
+
+  let context = '';
 
   try {
-    const aiAnswer = await ai.generateHelpAnswer({ question, role });
+    const dbData = db.getDb();
+    const subs = dbData.submissions || [];
+
+    if (role === 'teacher' && body.teacherId) {
+      const students = (dbData.students || []).filter(s => s.teacherId === body.teacherId);
+      const qLower = question.toLowerCase();
+
+      const rows = students.map(s => {
+        const list = subs.filter(x => x.studentId === s.id && Number(x.percentage) >= 0);
+        const avg = list.length ? Math.round(list.reduce((a, x) => a + Number(x.percentage), 0) / list.length) : null;
+        return { name: s.name, avg, count: list.length, groupId: s.groupId };
+      });
+
+      const named = students.find(s => qLower.includes(String(s.name).toLowerCase()));
+      if (named) {
+        const row = rows.find(r => r.name === named.name);
+        const att = (dbData.attendance || []).filter(a => a.studentId === named.id);
+        const attended = att.filter(a => a.present).length;
+        const pay = db.getStudentPaymentStatus(named.id, named.groupId);
+        const last = subs.filter(x => x.studentId === named.id).sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0))[0];
+
+        context = `Şagird: ${named.name}. Orta nəticə: ${row.avg === null ? 'nəticə yoxdur' : row.avg + '%'} (${row.count} sınaq). Davamiyyət: ${attended}/${att.length} dərs. Ödəniş: ${pay ? pay.statusLabel : 'məlum deyil'}. Son sınaq: ${last ? (last.percentage + '%') : 'yoxdur'}.`;
+      } else if (rows.length) {
+        context = 'Müəllimin şagirdləri: ' + rows.slice(0, 20).map(r => `${r.name} (${r.avg === null ? 'nəticə yox' : r.avg + '%'})`).join(', ');
+      }
+    } else if (role === 'student' && body.studentId) {
+      const s = (dbData.students || []).find(x => x.id === body.studentId);
+      if (s) {
+        const list = subs.filter(x => x.studentId === s.id);
+        const avg = list.length ? Math.round(list.reduce((a, x) => a + Number(x.percentage || 0), 0) / list.length) : null;
+        context = `Şagird: ${s.name}. Orta nəticə: ${avg === null ? 'yoxdur' : avg + '%'}. Sınaq sayı: ${list.length}.`;
+      }
+    } else if (role === 'parent' && body.code) {
+      const s = (dbData.students || []).find(x => x.studentCode === body.code || x.id === body.code || x.username === body.code);
+      if (s) {
+        const list = subs.filter(x => x.studentId === s.id);
+        const avg = list.length ? Math.round(list.reduce((a, x) => a + Number(x.percentage || 0), 0) / list.length) : null;
+        const pay = db.getStudentPaymentStatus(s.id, s.groupId);
+        const rank = computeStudentRank(dbData, s.id);
+        context = `Şagird: ${s.name}. Orta nəticə: ${avg === null ? 'yoxdur' : avg + '%'}. Qrupda yeri: ${rank.rank || '—'}/${rank.groupSize}. Ödəniş: ${pay ? pay.statusLabel : 'məlum deyil'}.`;
+      }
+    }
+  } catch (e) { /* kontekst yoxdur */ }
+
+  try {
+    const aiAnswer = await ai.generateHelpAnswer({ question, role, context });
     if (aiAnswer) return res.json({ success: true, answer: aiAnswer });
   } catch (e) { /* fallback */ }
 

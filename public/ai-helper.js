@@ -65,7 +65,13 @@
       const res = await fetch('/api/help', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, role })
+        body: JSON.stringify({
+          question,
+          role,
+          teacherId: window.__activeTeacherId || null,
+          studentId: window.__studentId || null,
+          code: window.__parentCode || null
+        })
       });
       const data = await res.json();
       thinking.remove();

@@ -148,6 +148,7 @@ function showDashboard() {
     }];
   }
 
+  window.__studentId = s.id;
   const portalEl = document.getElementById('studentPortalTitle');
   if (portalEl) {
     const lastChar = String(s.name || '').trim().slice(-1).toLowerCase();

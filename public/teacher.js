@@ -79,6 +79,7 @@ async function handleTeacherLogin(e) {
 
 function showTeacherWorkspace() {
   document.getElementById('teacherLoginScreen').classList.add('hidden');
+  window.__activeTeacherId = activeTeacher.id;
   document.getElementById('teacherWorkspace').classList.remove('hidden');
   document.getElementById('teacherProfileBar').classList.remove('hidden');
   document.getElementById('teacherTabsNav').classList.remove('hidden');

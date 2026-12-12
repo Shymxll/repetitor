@@ -377,6 +377,7 @@
   // ƏSAS YÜKLƏMƏ (köhnə loadParentData-nı əvəz edir)
   // -------------------------------------------------------------
   async function loadParentData(code) {
+    window.__parentCode = code;
     try {
       const res = await fetch(`/api/parent/portal/${encodeURIComponent(code)}`);
       const data = await res.json();
