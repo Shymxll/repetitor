@@ -136,6 +136,30 @@ function passwordPolicyMessage() {
   return 'Şifrə 6–20 simvol olmalı, ən azı bir hərf və bir rəqəm içerməlidir.';
 }
 
+app.get('/api/admin/openrouter-credits', async (req, res) => {
+  const settings = db.getSettings() || {};
+  const key = settings.openrouterApiKey || process.env.OPENROUTER_API_KEY || '';
+  if (!key) return res.json({ success: false, message: 'OpenRouter açarı yoxdur' });
+
+  try {
+    const response = await fetch('https://openrouter.ai/api/v1/credits', {
+      headers: { Authorization: `Bearer ${key}` }
+    });
+
+    if (!response.ok) {
+      return res.status(response.status).json({ success: false, message: 'OpenRouter cavab vermədi (açar/kredit yoxlanılsın)' });
+    }
+
+    const data = await response.json();
+    const total = Number(data.data && data.data.total_credits) || 0;
+    const used = Number(data.data && data.data.total_usage) || 0;
+
+    res.json({ success: true, total, used, remaining: round2(total - used) });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Xəta: ' + e.message });
+  }
+});
+
 // -------------------------------------------------------------
 // 1. GİRİŞ VƏ AUTENTİKASİYA
 // -------------------------------------------------------------

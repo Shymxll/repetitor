@@ -566,6 +566,18 @@ async function saveNewTeacher() {
   }
 }
 
+async function checkOpenrouterCredits() {
+  try {
+    const res = await fetch('/api/admin/openrouter-credits');
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Balans yoxlanılmadı');
+
+    alert(`OpenRouter balansı:\n\nÜmumi kredit: ${data.total} $\nİstifadə: ${data.used} $\nQalıq: ${data.remaining} $`);
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 // API Açarlarını Yadda Saxla
 async function saveAdminApiKey() {
   const geminiApiKey = document.getElementById('adminGeminiApiKey').value.trim();
