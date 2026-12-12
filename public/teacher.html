@@ -18,7 +18,9 @@
     header .overflow-x-auto button { min-height: 48px; }
     .shelf-card { position: relative; overflow: hidden; border-radius: 20px; height: 250px; background: #f6e7c8; box-shadow: 0 10px 24px rgba(120,72,20,.2); }
     .shelf-doors { position: absolute; inset: 0; z-index: 2; display: flex; }
-    .shelf-door { width: 50%; height: 100%; background-image: url('/assets/library-shelf.png'); background-size: 200% 100%; background-repeat: no-repeat; transition: transform .7s ease; }
+    .shelf-door { width: 50%; height: 100%; background-size: 200% 100%; background-repeat: no-repeat; transition: transform .7s ease; }
+    .shelf-card.books .shelf-door { background-image: url('/assets/library-shelf.png'); }
+    .shelf-card.assign .shelf-door { background-image: url('/assets/assignment-shelf.png'); }
     .shelf-door.left { background-position: left center; }
     .shelf-door.right { background-position: right center; }
     .shelf-card.open .shelf-door.left { transform: translateX(-101%); }
@@ -748,7 +750,7 @@
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h2 class="text-sm font-extrabold text-slate-900">📚 Kitab və tapşırıq rəfi</h2>
-              <p class="text-[11px] text-slate-500">PDF kitablar və şəkillər rəflərə yığılır; hazır tapşırıqları yenidən istifadə et.</p>
+              <p class="text-[11px] text-slate-500">PDF kitablar və hazır tapşırıqlar rəflərdə saxlanır.</p>
             </div>
             <button onclick="loadLibrary()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Yenilə</button>
           </div>
@@ -765,18 +767,7 @@
             <button onclick="uploadLibraryFiles()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">⬆️ Yüklə</button>
           </div>
 
-          <input id="librarySearch" oninput="renderLibrary()" placeholder="🔍 Tapşırıq, fənn və ya mətn adı..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div class="lg:col-span-2 space-y-2">
-              <div class="text-[11px] font-extrabold text-slate-600 uppercase">Hazır tapşırıqlar</div>
-              <div id="libraryList" class="space-y-2 text-xs">Yüklənir...</div>
-            </div>
-            <div class="space-y-2">
-              <div class="text-[11px] font-extrabold text-slate-600 uppercase">Rəflər</div>
-              <div id="libraryShelves" class="space-y-2 text-xs">Yüklənir...</div>
-            </div>
-          </div>
+          <div id="libraryHome" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
         </div>
       </section>
 

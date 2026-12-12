@@ -161,11 +161,34 @@ async function loadLibrary() {
     const libData = await libRes.json();
     if (libData.success) libraryItems = libData.items || [];
 
-    renderLibrary();
-    renderLibraryShelves();
+    renderLibraryHome();
   } catch (e) {
     if (box) box.innerHTML = '<p class="text-rose-500">Kitabxana yüklənmədi.</p>';
   }
+}
+
+function renderLibraryHome() {
+  const box = document.getElementById('libraryHome');
+  if (!box) return;
+
+  const books = (libraryItems || []).filter(x => x.type === 'pdf' || x.type === 'image').length;
+  const asgs = (teacherAssignments || []).length;
+
+  box.innerHTML = `
+    <div class="shelf-card books border border-amber-300">
+      <div class="shelf-doors"><div class="shelf-door left"></div><div class="shelf-door right"></div></div>
+      <button onclick="openBookShelf()" class="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-1">
+        <span class="px-3 py-1.5 rounded-full bg-black/45 text-white text-[12px] font-bold border border-white/30">📚 Kitab rəfi</span>
+        <span class="text-[10px] text-white/90 bg-black/30 px-2 py-0.5 rounded-full">${books} material · axtar</span>
+      </button>
+    </div>
+    <div class="shelf-card assign border border-slate-300">
+      <div class="shelf-doors"><div class="shelf-door left"></div><div class="shelf-door right"></div></div>
+      <button onclick="openAssignmentShelf()" class="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-1">
+        <span class="px-3 py-1.5 rounded-full bg-black/45 text-white text-[12px] font-bold border border-white/30">📝 Tapşırıq rəfi</span>
+        <span class="text-[10px] text-white/90 bg-black/30 px-2 py-0.5 rounded-full">${asgs} tapşırıq · axtar</span>
+      </button>
+    </div>`;
 }
 
 async function uploadLibraryFiles() {
@@ -351,6 +374,182 @@ function closeShelf() {
   if (modal) modal.remove();
 
   document.querySelectorAll('.shelf-card.open').forEach(el => el.classList.remove('open'));
+}
+
+function openBookShelf() {
+  const old = document.getElementById('shelfModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'shelfModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-amber-200 max-h-[88vh] overflow-y-auto">
+      <div class="sticky top-0 bg-amber-50 border-b border-amber-200 p-4 rounded-t-3xl space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-amber-950">📚 Kitab rəfi</h3>
+          <button onclick="closeShelf()" class="px-3 py-1.5 bg-white border border-amber-200 rounded-xl text-xs font-bold">🚪 Rəfi bağla</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="bookSearchInput" oninput="bookSearchBooks()" placeholder="🔍 Kitab adı..." class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-amber-200 text-xs">
+          <select id="bookSearchMode" onchange="bookSearchBooks()" class="px-2 py-2 rounded-xl border border-amber-200 text-xs font-bold">
+            <option value="title">Kitab adında</option>
+            <option value="inside">Kitabın içində</option>
+          </select>
+          <button onclick="bookSearchBooks()" class="px-3 py-2 bg-amber-600 text-white rounded-xl text-xs font-bold">Axtar</button>
+        </div>
+      </div>
+      <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3" id="bookSearchResults">
+        ${renderBookCards(libraryItems)}
+      </div>
+    </div>`;
+
+  document.body.appendChild(wrap);
+  hydrateBookCovers();
+}
+
+function renderBookCards(items) {
+  if (!items || !items.length) return '<p class="text-slate-400 text-center py-6 col-span-full">Kitab tapılmadı.</p>';
+
+  return items.map(item => `
+    <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+      <div class="h-40 bg-slate-200 bg-center bg-cover relative" data-cover-url="${item.url}" data-cover-img="${item.coverUrl || ''}">
+        <span class="absolute inset-0 flex items-center justify-center text-white/80 text-3xl pointer-events-none">${item.type === 'pdf' ? '📕' : '🖼️'}</span>
+      </div>
+      <div class="p-3 space-y-2">
+        <div class="text-base font-extrabold text-slate-800 line-clamp-2">${escAttrLibrary(item.title)}</div>
+        <div class="text-[10px] text-slate-400 uppercase">${item.type}${item.matchedPage ? ' · səhifə ' + item.matchedPage : ''}</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${item.type === 'pdf' ? `<button onclick="closeShelf(); createAssignmentFromPdf('${item.id}')" class="px-2 py-1.5 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">📄 Səhifədən</button>` : ''}
+          <a href="${item.url}${item.matchedPage ? '#page=' + item.matchedPage : ''}" target="_blank" class="px-2 py-1.5 bg-slate-100 rounded-lg text-[10px] font-bold">Aç</a>
+          <label class="px-2 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">🖼 Üz
+            <input type="file" accept="image/*" class="hidden" onchange="uploadBookCover('${item.id}', this)">
+          </label>
+          <button onclick="deleteLibraryItem('${item.id}')" class="px-2 py-1.5 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">Sil</button>
+        </div>
+        <div class="flex gap-1 items-center">
+          <select id="sendGroup_${item.id}" class="flex-1 px-1 py-1 rounded border border-slate-200 text-[10px]">
+            <option value="">Qrup...</option>
+            ${(currentGroups || []).map(g => `<option value="${g.id}">${g.name}</option>`).join('')}
+          </select>
+          <input id="sendPages_${item.id}" placeholder="səh" class="w-10 px-1 py-1 rounded border border-slate-200 text-[10px]">
+          <button onclick="sendLibraryToGroup('${item.id}')" class="px-1.5 py-1 bg-emerald-600 text-white rounded text-[10px] font-bold">📤</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function bookSearchBooks() {
+  const q = (document.getElementById('bookSearchInput')?.value || '').toLowerCase().trim();
+  const mode = document.getElementById('bookSearchMode')?.value || 'title';
+  const box = document.getElementById('bookSearchResults');
+  if (!box) return;
+
+  if (!q) { box.innerHTML = renderBookCards(libraryItems); hydrateBookCovers(); return; }
+
+  if (mode === 'title') {
+    const list = libraryItems.filter(x => String(x.title).toLowerCase().includes(q) || String(x.subject || '').toLowerCase().includes(q));
+    box.innerHTML = renderBookCards(list);
+    hydrateBookCovers();
+    return;
+  }
+
+  box.innerHTML = '<p class="text-slate-500 text-xs col-span-full text-center py-4">Kitabların içi axtarılır...</p>';
+
+  try {
+    const found = await searchInsidePdfBooks(q);
+    box.innerHTML = renderBookCards(found);
+    hydrateBookCovers();
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500 text-xs col-span-full">Axtarış alınmadı.</p>';
+  }
+}
+
+async function searchInsidePdfBooks(query) {
+  if (!window.pdfjsLib) return [];
+  const results = [];
+
+  for (const item of libraryItems) {
+    if (item.type !== 'pdf') continue;
+
+    try {
+      const pdf = await pdfjsLib.getDocument(item.url).promise;
+      let matchedPage = null;
+
+      for (let p = 1; p <= Math.min(pdf.numPages, 60); p++) {
+        const page = await pdf.getPage(p);
+        const textContent = await page.getTextContent();
+        const text = textContent.items.map(i => i.str).join(' ').toLowerCase();
+        if (text.includes(query)) { matchedPage = p; break; }
+      }
+
+      if (matchedPage) results.push({ ...item, matchedPage });
+    } catch (e) { /* keç */ }
+  }
+
+  return results;
+}
+
+function openAssignmentShelf() {
+  const old = document.getElementById('shelfModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'shelfModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 max-h-[88vh] overflow-y-auto">
+      <div class="sticky top-0 bg-slate-50 border-b border-slate-200 p-4 rounded-t-3xl space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">📝 Tapşırıq rəfi</h3>
+          <button onclick="closeShelf()" class="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold">🚪 Rəfi bağla</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="asgSearchInput" oninput="asgSearchAssignments()" placeholder="🔍 Tapşırıq adı, fənn..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+          <button onclick="asgSearchAssignments()" class="px-3 py-2 bg-slate-700 text-white rounded-xl text-xs font-bold">Axtar</button>
+        </div>
+      </div>
+      <div class="p-4 space-y-2" id="asgSearchResults">${renderAssignmentRows(teacherAssignments)}</div>
+    </div>`;
+
+  document.body.appendChild(wrap);
+}
+
+function renderAssignmentRows(list) {
+  if (!list || !list.length) return '<p class="text-slate-400 text-center py-6">Tapşırıq tapılmadı.</p>';
+
+  return list.map(a => `
+    <div class="p-3 rounded-2xl border border-slate-200 bg-white space-y-2">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="font-bold text-slate-800 text-xs">📘 ${a.title || 'Tapşırıq'}</span>
+        <span class="text-[10px] text-slate-500">${a.subject || ''} · ${(a.questions || []).length} sual · ${(a.passages || []).length} mətn</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="closeShelf(); useLibraryAssignment('${a.id}')" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">✏️ Redaktə / istifadə</button>
+        <select id="libGroup_${a.id}" class="px-1.5 py-1 rounded-lg border border-slate-200 text-[10px]">
+          <option value="">Qrup...</option>
+          ${(currentGroups || []).map(g => `<option value="${g.id}" ${a.groupId === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+        </select>
+        <button onclick="sendLibraryAssignmentToGroup('${a.id}')" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold">📤 Göndər</button>
+        <button onclick="deleteLibraryAssignment('${a.id}')" class="px-2 py-1 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">Sil</button>
+      </div>
+    </div>`).join('');
+}
+
+function asgSearchAssignments() {
+  const q = (document.getElementById('asgSearchInput')?.value || '').toLowerCase().trim();
+  const box = document.getElementById('asgSearchResults');
+  if (!box) return;
+
+  const list = (teacherAssignments || []).filter(a => {
+    if (!q) return true;
+    const hay = [a.title, a.subject, a.topic, ...(a.passages || []).map(p => p.title)].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  box.innerHTML = renderAssignmentRows(list);
 }
 
 function openShelfModal(idx) {
