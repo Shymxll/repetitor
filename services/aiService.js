@@ -177,6 +177,52 @@ Yalnız JSON qaytar:
 async function extractPassagesFromImage({ imagePath, subject = '' }) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+  const orKey = settings.openrouterApiKey || process.env.OPENROUTER_API_KEY || '';
+
+  // Claude (OpenRouter) ilə mətn oxuma
+  if (settings.aiVisionProvider === 'claude' && orKey && imagePath && fs.existsSync(imagePath)) {
+    try {
+      const { base64, mimeType } = readImageForAi(imagePath);
+      const prompt = `Sən yüksək dəqiqlikli OCR mütəxəssisisən.
+Şəkildəki BÜTÜN mətnləri (reading passage, mətn səhifəsi) TAM və dəqiq çıxar.
+Yalnız şəkildə olan mətni yaz. Fənn: "${subject}".
+Yalnız JSON qaytar: {"passages":[{"id":"p1","title":"Başlıq","text":"tam mətn"}]}`;
+
+      const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${orKey}`,
+          'HTTP-Referer': 'https://repetitor.avasu.org',
+          'X-Title': 'RepetitorAI'
+        },
+        body: JSON.stringify({
+          model: String(settings.openrouterModel || 'anthropic/claude-sonnet-5.5'),
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } }
+            ]
+          }],
+          max_tokens: 4000
+        })
+      }, 60000);
+
+      if (response.ok) {
+        const data = await response.json();
+        const text = data.choices?.[0]?.message?.content || '';
+        const parsed = parseJsonLoose(text);
+        const passages = (parsed.passages || [])
+          .map((p, i) => ({ id: p.id || `p${i + 1}`, title: p.title || `Mətn ${i + 1}`, text: String(p.text || '').trim() }))
+          .filter(p => p.text.length > 20);
+        if (passages.length) return { passages };
+      }
+    } catch (e) {
+      console.warn('Claude passage OCR xətası:', e.message);
+    }
+  }
+
   if (!apiKey || !imagePath || !fs.existsSync(imagePath)) {
     return { passages: [] };
   }
