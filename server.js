@@ -2067,6 +2067,31 @@ async function refillFunPool() {
   }
 }
 
+const HELP_FALLBACKS = [
+  { keys: ['tapşırıq', 'test', 'sual yarat'], answer: 'Müəllim panelində “Tapşırıq yarat” bölməsinə keçin, şəkilləri yükləyin və “Sual yarat (AI)” düyməsini basın. Hazır sualları yoxlayıb qrupu seçərək göndərin.' },
+  { keys: ['kitab', 'pdf'], answer: '“Kitab və tapşırıq rəfi” bölməsində “📚 Kitab rəfi”ni açın. PDF yükləyə, şəkildən kitab yarada və ya səhifə aralığı verib tapşırıq hazırlaya bilərsiniz.' },
+  { keys: ['ödəniş', 'balans', 'abunə'], answer: 'Maliyyə bölməsindən “+ Balans artır” ilə kassanı artırın, “Aylığını ödə” ilə abunəni ödəyin. Borc varsa əvvəlcə onu bağlayın.' },
+  { keys: ['qr', 'davamiyyət', 'iştirak'], answer: 'Şagird “Mən sinifdəyəm (QR)” düyməsi ilə QR kodu göstərir; müəllim Dərs Panelindən skan edərək iştirakı qeyd edir.' },
+  { keys: ['whatsapp', 'valideyn'], answer: '“Valideynə WhatsApp Hesabatı” bölməsində şagirdi seçin, mətni redaktə edin və “Göndər”ə basın. Bütün qrup üçün “Hamısı” seçimi var.' }
+];
+
+app.post('/api/help', async (req, res) => {
+  const question = String((req.body && req.body.question) || '').slice(0, 500);
+  const role = String((req.body && req.body.role) || 'teacher');
+
+  try {
+    const aiAnswer = await ai.generateHelpAnswer({ question, role });
+    if (aiAnswer) return res.json({ success: true, answer: aiAnswer });
+  } catch (e) { /* fallback */ }
+
+  const q = question.toLowerCase();
+  const hit = HELP_FALLBACKS.find(f => f.keys.some(k => q.includes(k)));
+  res.json({
+    success: true,
+    answer: hit ? hit.answer : 'Bu sual üçün dəqiq cavab tapa bilmədim. Zəhmət olmasa “Dəstək / Adminə Sual” bölməsindən yazın.'
+  });
+});
+
 app.get('/api/student/fun-quiz', async (req, res) => {
   const studentId = req.query.studentId;
   const dbData = db.getDb();

@@ -406,6 +406,43 @@ Yalnız JSON qaytar:
 }`;
 }
 
+async function generateHelpAnswer({ question = '', role = 'teacher' }) {
+  const settings = db.getSettings() || {};
+  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
+
+  const roleLabel = role === 'student' ? 'şagird' : role === 'parent' ? 'valideyn' : 'müəllim';
+
+  const prompt = `Sən RepetitorAI platformasının daxili köməkçisisən.
+İstifadəçi: ${roleLabel}.
+Sual: "${question}"
+
+Qaydalar:
+- Azərbaycan dilində, qısa və aydın cavab ver (maksimum 4 cümlə).
+- Konkret olaraq hansı bölməyə/düyməyə basmalı olduğunu göstər.
+- RepetitorAI funksiyaları: müəllim üçün "Tapşırıq yarat", "Kitab və tapşırıq rəfi", "Qruplar və Şagirdlər", "Dərs Paneli", "İmtahan Nəticələri", "Valideynə WhatsApp", "Maliyyə", "Profil"; şagird üçün "Tapşırıqlar", "Kitabxana", "Asudə vaxt", "QR ilə iştirak"; valideyn üçün uşağın nəticələri, ödəniş, davamiyyət.
+- Bilmirsənsə "Dəstək bölməsindən adminə yazın" de.
+Yalnız cavab mətnini qaytar.`;
+
+  if (apiKey) {
+    for (const model of await resolveGeminiModels(apiKey)) {
+      try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4 } })
+        }, 20000);
+
+        if (!response.ok) continue;
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text.trim()) return text.trim();
+      } catch (e) { /* növbəti model */ }
+    }
+  }
+
+  return null;
+}
+
 async function generateFunQuestions({ count = 20 } = {}) {
   const settings = db.getSettings() || {};
   const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
@@ -1842,6 +1879,7 @@ module.exports = {
   analyzeBehaviorWithAI,
   generateFunFact,
   generateFunQuestions,
+  generateHelpAnswer,
   resolveGeminiModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,
