@@ -230,9 +230,12 @@ function showDashboard() {
             })()}
           </div>
 
-          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
             <button onclick="selectSubject('${e.studentId}')" class="py-2 px-2.5 ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} ${activeCount > 0 ? 'ring-2 ring-rose-400 animate-pulse' : ''} rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
               <span>📝 Tapşırıqlar</span>
+            </button>
+            <button onclick="openStudentLibrary('${e.teacherId}')" class="py-2 px-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
+              <span>📚 Kitabxana</span>
             </button>
             <button onclick="openChatWithTeacher('${e.teacherId}', '${e.studentId}', '${e.groupId}')" class="py-2 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1">
               <span>💬 Sual Yaz</span>
@@ -1545,6 +1548,60 @@ async function fetchFunQuestion() {
   funState.index = 0;
   return true;
 }
+
+async function openStudentLibrary(teacherId) {
+  if (!currentStudentData) return;
+
+  try {
+    const id = currentStudentData.student.id;
+    const res = await fetch(`/api/student/library?studentId=${encodeURIComponent(id)}`);
+    const data = await res.json();
+    const items = (data.items || []).filter(x => !teacherId || x.teacherId === teacherId);
+
+    const rows = items.length ? items.map(x => {
+      const startPage = (String(x.pages || '').match(/\d+/) || [null])[0];
+      const openUrl = x.type === 'pdf' && startPage ? `${x.url}#page=${startPage}` : x.url;
+      return `<div class="p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 space-y-1">
+        <div class="text-xs font-bold text-slate-800">${escAttr(x.title)}</div>
+        <div class="text-[10px] text-slate-500">${x.type.toUpperCase()}${x.pages ? ' · səhifə: ' + escAttr(x.pages) : ' · tam kitab'}</div>
+        <div class="flex flex-wrap gap-1.5">
+          <a href="${openUrl}" target="_blank" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Aç</a>
+          <a href="${x.url}" target="_blank" class="px-2 py-1 bg-slate-100 rounded-lg text-[10px] font-bold">Tam aç</a>
+          <button onclick="printStudentLibrary('${openUrl}')" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold">🖨 Çap et</button>
+        </div>
+      </div>`;
+    }).join('') : '<p class="text-slate-400 text-center py-4">Hələ kitab göndərilməyib.</p>';
+
+    const old = document.getElementById('studentLibModal');
+    if (old) old.remove();
+
+    const wrap = document.createElement('div');
+    wrap.id = 'studentLibModal';
+    wrap.className = 'fixed inset-0 z-[999] bg-slate-900/50 flex items-center justify-center p-4';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-amber-200 max-h-[85vh] overflow-y-auto">
+        <div class="sticky top-0 bg-amber-50 border-b border-amber-200 p-4 flex items-center justify-between rounded-t-3xl">
+          <h3 class="text-sm font-extrabold text-amber-950">📚 Kitabxana</h3>
+          <button onclick="document.getElementById('studentLibModal')?.remove()" class="px-3 py-1.5 bg-white border border-amber-200 rounded-xl text-xs font-bold">Bağla</button>
+        </div>
+        <div class="p-4 space-y-2">${rows}</div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+  } catch (e) {
+    alert('Kitabxana yüklənmədi: ' + e.message);
+  }
+}
+
+function printStudentLibrary(url) {
+  const w = window.open(url, '_blank');
+  if (!w) return alert('Pop-up bloklandı.');
+  setTimeout(() => { try { w.print(); } catch (e) { /* istifadəçi əl ilə çap edir */ } }, 1500);
+}
+
+window.openStudentLibrary = openStudentLibrary;
+window.printStudentLibrary = printStudentLibrary;
 
 async function loadFunStats() {
   const el = document.getElementById('funSolvedCount');

@@ -263,6 +263,32 @@ function toggleShelf(idx) {
   }
 }
 
+async function sendLibraryToGroup(libraryId) {
+  const groupSel = document.getElementById('sendGroup_' + libraryId);
+  const pagesEl = document.getElementById('sendPages_' + libraryId);
+  const groupId = groupSel ? groupSel.value : '';
+  if (!groupId) return alert('Qrup seçin.');
+
+  try {
+    const res = await fetch('/api/library/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        teacherId: activeTeacher.id,
+        groupId,
+        libraryId,
+        pages: pagesEl ? pagesEl.value : ''
+      })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Göndərilmədi');
+
+    alert('✅ Kitab qrupa göndərildi.');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
 async function uploadBookCover(id, input) {
   const file = input && input.files ? input.files[0] : null;
   if (!file) return;
@@ -365,6 +391,14 @@ function openShelfModal(idx) {
                   <input type="file" accept="image/*" class="hidden" onchange="uploadBookCover('${item.id}', this)">
                 </label>
                 <button onclick="deleteLibraryItem('${item.id}')" class="px-2 py-1.5 bg-rose-50 text-rose-600 rounded-lg text-[11px] font-bold">Sil</button>
+              </div>
+              <div class="flex flex-wrap gap-1 items-center pt-1 border-t border-slate-100">
+                <select id="sendGroup_${item.id}" class="flex-1 min-w-[90px] px-1.5 py-1 rounded-lg border border-slate-200 text-[10px]">
+                  <option value="">Qrup seç...</option>
+                  ${(currentGroups || []).map(g => `<option value="${g.id}">${g.name}</option>`).join('')}
+                </select>
+                <input id="sendPages_${item.id}" placeholder="səh: 5-7" class="w-16 px-1.5 py-1 rounded-lg border border-slate-200 text-[10px]">
+                <button onclick="sendLibraryToGroup('${item.id}')" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold">📤 Göndər</button>
               </div>
             </div>
           </div>`).join('')}

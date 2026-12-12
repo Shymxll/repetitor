@@ -752,6 +752,54 @@ app.post('/api/library/:id/cover', upload.single('cover'), (req, res) => {
   res.json({ success: true, coverUrl: item.coverUrl });
 });
 
+app.post('/api/library/send', (req, res) => {
+  const { teacherId, groupId, libraryId, pages } = req.body;
+  if (!teacherId || !groupId || !libraryId) {
+    return res.status(400).json({ success: false, message: 'Müəllim, qrup və material tələb olunur' });
+  }
+
+  const settings = db.getSettings() || {};
+  const items = Array.isArray(settings.libraryItems) ? settings.libraryItems : [];
+  const item = items.find(x => x.id === libraryId);
+  if (!item) return res.status(404).json({ success: false, message: 'Material tapılmadı' });
+
+  const sent = Array.isArray(settings.groupLibrary) ? settings.groupLibrary : [];
+  sent.unshift({
+    id: `gl_${Date.now()}`,
+    teacherId,
+    groupId,
+    libraryId,
+    title: item.title,
+    url: item.url,
+    type: item.type,
+    pages: String(pages || '').trim(),
+    createdAt: new Date().toISOString()
+  });
+
+  db.updateSettings({ groupLibrary: sent.slice(0, 500) });
+  res.json({ success: true });
+});
+
+app.get('/api/student/library', (req, res) => {
+  const studentId = req.query.studentId;
+  const dbData = db.getDb();
+  const student = (dbData.students || []).find(s => s.id === studentId || s.username === studentId);
+  if (!student) return res.json({ success: true, items: [] });
+
+  const records = (dbData.students || []).filter(s =>
+    s.id === student.id ||
+    (student.username && s.username && s.username.toLowerCase() === student.username.toLowerCase())
+  );
+  const groupIds = records.map(r => r.groupId).filter(Boolean);
+  const teacherIds = records.map(r => r.teacherId).filter(Boolean);
+
+  const settings = db.getSettings() || {};
+  const sent = Array.isArray(settings.groupLibrary) ? settings.groupLibrary : [];
+
+  const items = sent.filter(x => groupIds.includes(x.groupId) && teacherIds.includes(x.teacherId));
+  res.json({ success: true, items });
+});
+
 app.delete('/api/library/:id', (req, res) => {
   const settings = db.getSettings() || {};
   const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
