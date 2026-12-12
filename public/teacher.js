@@ -247,8 +247,17 @@ async function createTextPdfBook() {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   try {
+    let countdownTimer = null;
+
     for (let i = 0; i < files.length; i++) {
-      setStatus(`🤖 AI oxuyur... ${i + 1}/${files.length} şəkil`);
+      let secondsLeft = 12;
+      if (countdownTimer) clearInterval(countdownTimer);
+      setStatus(`🤖 AI oxuyur... ${i + 1}/${files.length} · təxmini ${secondsLeft} san`);
+      countdownTimer = setInterval(() => {
+        secondsLeft = Math.max(0, secondsLeft - 1);
+        if (statusEl) statusEl.innerText = `🤖 AI oxuyur... ${i + 1}/${files.length} · təxmini ${secondsLeft} san`;
+      }, 1000);
+
       const dataUrl = await fileToDataUrl(files[i]);
 
       let text = '';
@@ -261,11 +270,14 @@ async function createTextPdfBook() {
         text = (data.passages || []).map(p => p.text).join('\n\n').slice(0, 3000);
       } catch (e) { /* mətn yoxdur */ }
 
+      clearInterval(countdownTimer);
+      setStatus(`📄 Səhifə hazırlanır... ${i + 1}/${files.length}`);
       const pageImage = await renderBookPageImage(dataUrl, text);
       if (i > 0) pdf.addPage();
       pdf.addImage(pageImage, 'JPEG', 0, 0, 210, 297);
     }
 
+    if (countdownTimer) clearInterval(countdownTimer);
     setStatus('📄 PDF yaradılır...');
     const blob = pdf.output('blob');
     const file = new File([blob], `metn-kitab-${Date.now()}.pdf`, { type: 'application/pdf' });
@@ -1141,9 +1153,18 @@ async function createQuestionsFromUploads() {
 
   const btn = document.getElementById('btnCreateFromUploads');
   const original = btn ? btn.innerHTML : '';
+  let aiCountdown = null;
+
   if (btn) {
+    const totalImgs = topicUploadFiles.length + questionUploadFiles.length + answerKeyFiles.length;
+    let secondsLeft = Math.max(15, totalImgs * 12);
+
     btn.disabled = true;
-    btn.innerHTML = '<span>⏳ AI oxuyur... Gözləyin</span>';
+    btn.innerHTML = `<span>⏳ AI oxuyur... təxmini ${secondsLeft} san</span>`;
+    aiCountdown = setInterval(() => {
+      secondsLeft = Math.max(0, secondsLeft - 1);
+      btn.innerHTML = `<span>⏳ AI oxuyur... təxmini ${secondsLeft} san</span>`;
+    }, 1000);
   }
 
   try {
@@ -1268,6 +1289,7 @@ async function createQuestionsFromUploads() {
   } finally {
     if (btn) {
       btn.disabled = false;
+      if (aiCountdown) clearInterval(aiCountdown);
       btn.innerHTML = original;
     }
     if (window.lucide) lucide.createIcons();
