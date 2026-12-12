@@ -1568,6 +1568,7 @@ async function openStudentLibrary(teacherId) {
           <a href="${openUrl}" target="_blank" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Aç</a>
           <a href="${x.url}" target="_blank" class="px-2 py-1 bg-slate-100 rounded-lg text-[10px] font-bold">Tam aç</a>
           <button onclick="printStudentLibrary('${openUrl}')" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold">🖨 Çap et</button>
+          <a href="${x.url}" download class="px-2 py-1 bg-slate-700 text-white rounded-lg text-[10px] font-bold">⬇️ Yüklə</a>
         </div>
       </div>`;
     }).join('') : '<p class="text-slate-400 text-center py-4">Hələ kitab göndərilməyib.</p>';
