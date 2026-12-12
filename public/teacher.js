@@ -240,43 +240,82 @@ async function createTextPdfBook() {
   if (!files.length) return alert('Şəkilləri seçin (AI onları oxuyacaq).');
 
   const subject = document.getElementById('librarySubject')?.value || 'Ümumi';
+  const statusEl = document.getElementById('bookCreateStatus');
+  const setStatus = (txt) => { if (statusEl) { statusEl.classList.remove('hidden'); statusEl.innerText = txt; } };
+
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pageW = 210, pageH = 297;
 
-  for (let i = 0; i < files.length; i++) {
-    const dataUrl = await fileToDataUrl(files[i]);
+  try {
+    for (let i = 0; i < files.length; i++) {
+      setStatus(`🤖 AI oxuyur... ${i + 1}/${files.length} şəkil`);
+      const dataUrl = await fileToDataUrl(files[i]);
 
-    let text = '';
-    try {
-      const fd = new FormData();
-      fd.append('bookImage', files[i]);
-      fd.append('subject', subject);
-      const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
-      const data = await res.json();
-      text = (data.passages || []).map(p => p.text).join('\n\n').slice(0, 2000);
-    } catch (e) { /* mətn yoxdur */ }
+      let text = '';
+      try {
+        const fd = new FormData();
+        fd.append('bookImage', files[i]);
+        fd.append('subject', subject);
+        const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
+        const data = await res.json();
+        text = (data.passages || []).map(p => p.text).join('\n\n').slice(0, 3000);
+      } catch (e) { /* mətn yoxdur */ }
 
-    if (i > 0) pdf.addPage();
+      const pageImage = await renderBookPageImage(dataUrl, text);
+      if (i > 0) pdf.addPage();
+      pdf.addImage(pageImage, 'JPEG', 0, 0, 210, 297);
+    }
 
-    const img = await loadImage(dataUrl);
-    const maxW = pageW - 20;
-    const maxH = text ? 110 : pageH - 20;
-    const ratio = Math.min(maxW / img.width, maxH / img.height);
-    const w = img.width * ratio;
-    const h = img.height * ratio;
-    pdf.addImage(dataUrl, 'JPEG', (pageW - w) / 2, 10, w, h);
+    setStatus('📄 PDF yaradılır...');
+    const blob = pdf.output('blob');
+    const file = new File([blob], `metn-kitab-${Date.now()}.pdf`, { type: 'application/pdf' });
+    await uploadGeneratedBook(file, subject);
+  } finally {
+    if (statusEl) statusEl.classList.add('hidden');
+  }
+}
+
+function renderBookPageImage(imgDataUrl, text) {
+  return new Promise(async (resolve) => {
+    const W = 1240, H = 1754;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const img = await loadImage(imgDataUrl);
+    const maxImgH = text ? 700 : 1600;
+    const ratio = Math.min((W - 80) / img.width, maxImgH / img.height);
+    const iw = img.width * ratio;
+    const ih = img.height * ratio;
+    ctx.drawImage(img, (W - iw) / 2, 40, iw, ih);
 
     if (text) {
-      pdf.setFontSize(11);
-      const lines = pdf.splitTextToSize(text, pageW - 20);
-      pdf.text(lines, 10, 10 + h + 8);
-    }
-  }
+      ctx.fillStyle = '#111827';
+      ctx.font = '28px Arial, sans-serif';
+      const maxWidth = W - 100;
+      const words = String(text).split(/\s+/);
+      let line = '';
+      let y = 40 + ih + 50;
 
-  const blob = pdf.output('blob');
-  const file = new File([blob], `metn-kitab-${Date.now()}.pdf`, { type: 'application/pdf' });
-  await uploadGeneratedBook(file, subject);
+      for (const word of words) {
+        const test = line ? line + ' ' + word : word;
+        if (ctx.measureText(test).width > maxWidth) {
+          ctx.fillText(line, 50, y);
+          y += 38;
+          line = word;
+          if (y > H - 50) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && y <= H - 50) ctx.fillText(line, 50, y);
+    }
+
+    resolve(canvas.toDataURL('image/jpeg', 0.9));
+  });
 }
 
 function fileToDataUrl(file) {
@@ -566,6 +605,7 @@ function openBookShelf() {
             <button onclick="createBookFromPhotos().catch(e=>alert('Xəta: '+e.message))" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-bold">🖼 Şəkildən kitab yarat</button>
             <button onclick="createTextPdfBook().catch(e=>alert('Xəta: '+e.message))" class="px-3 py-1.5 bg-slate-700 text-white rounded-lg text-[11px] font-bold">📄 Text PDF yarat</button>
           </div>
+          <div id="bookCreateStatus" class="hidden text-[11px] font-bold text-indigo-700 bg-white border border-indigo-200 rounded-lg px-2 py-1"></div>
         </div>
       </div>
       <div class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3" id="bookSearchResults">
