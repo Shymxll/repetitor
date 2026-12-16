@@ -76,6 +76,8 @@ async function initCourse() {
   } catch (e) { /* keç */ }
 
   document.getElementById('courseHeaderName').innerText = course.name;
+  const staffLinkEl = document.getElementById('staffLoginLink');
+  if (staffLinkEl) staffLinkEl.innerText = staffLoginLink();
   renderCourseSubscription();
   applyStaffPermissions();
   if (can('teachers_manage')) loadCourseTeachers();
@@ -315,7 +317,7 @@ async function addCourseStaff() {
     document.getElementById('staffName').value = '';
     document.getElementById('staffUsername').value = '';
     document.getElementById('staffPassword').value = '';
-    alert('İşçi yaradıldı. Giriş linki: https://repetitor.avasu.org/kurs');
+    alert('İşçi yaradıldı. Giriş linki: ' + staffLoginLink());
     loadCourseStaff();
   } catch (e) {
     msg.innerText = 'Xəta: ' + e.message;
@@ -323,8 +325,12 @@ async function addCourseStaff() {
   }
 }
 
+function staffLoginLink() {
+  return location.origin + '/kurs';
+}
+
 function copyStaffLink() {
-  const url = 'https://repetitor.avasu.org/kurs';
+  const url = staffLoginLink();
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(() => alert('Link kopyalandı: ' + url)).catch(() => alert(url));
   } else {
