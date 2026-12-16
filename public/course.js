@@ -43,6 +43,115 @@ async function initCourse() {
   renderCourseSubscription();
   loadCourseTeachers();
   loadCourseStudents();
+  loadCourseFinance();
+}
+
+async function loadCourseFinance() {
+  try {
+    const [finRes, expRes, teachRes] = await Promise.all([
+      fetch(`/api/course/${encodeURIComponent(courseId())}/finance`),
+      fetch(`/api/course/${encodeURIComponent(courseId())}/expenses`),
+      fetch(`/api/course/${encodeURIComponent(courseId())}/teachers`)
+    ]);
+    const fin = await finRes.json();
+    const exp = await expRes.json();
+    const teachersData = await teachRes.json();
+
+    const f = fin.finance || {};
+    const money = (v) => Number(v || 0).toFixed(2);
+
+    const totals = document.getElementById('cfTotals');
+    if (totals) {
+      totals.innerHTML = `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-700">Gəlir</div><div class="text-lg font-extrabold text-emerald-800">${money(f.income)} AZN</div></div>
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] font-bold text-rose-700">Xərc</div><div class="text-lg font-extrabold text-rose-800">${money(f.totalExpenses)} AZN</div></div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700">Müəllim ödənişləri</div><div class="text-lg font-extrabold text-amber-800">${money(f.totalPayouts)} AZN</div></div>
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-[10px] font-bold text-indigo-700">Xalis</div><div class="text-lg font-extrabold text-indigo-800">${money(f.net)} AZN</div></div>`;
+    }
+
+    const expBox = document.getElementById('cfExpenses');
+    if (expBox) {
+      const list = exp.expenses || [];
+      expBox.innerHTML = list.length ? list.map(e => `
+        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          <span class="truncate">${esc(e.date)} · ${esc(e.category)}${e.note ? ' · ' + esc(e.note) : ''}</span>
+          <span class="flex items-center gap-2 flex-shrink-0">
+            <b class="text-rose-700">-${money(e.amount)}</b>
+            <button onclick="deleteCourseExpense('${e.id}')" class="text-rose-500 font-bold">×</button>
+          </span>
+        </div>`).join('') : 'Xərc yoxdur.';
+    }
+
+    const courseTeachers = teachersData.teachers || [];
+    const byTeacher = {};
+    (f.byTeacher || []).forEach(t => { byTeacher[t.teacherId] = t; });
+
+    const tBox = document.getElementById('cfTeachers');
+    if (tBox) {
+      tBox.innerHTML = courseTeachers.map(t => {
+        const info = byTeacher[t.teacherId] || { income: 0, paid: 0 };
+        const suggested = t.payType === 'salary'
+          ? Number(t.payValue) || 0
+          : Math.round((Number(info.income) || 0) * (Number(t.payValue) || 0)) / 100;
+
+        return `
+          <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-800">${esc(t.name)}</div>
+              <div class="text-[10px] text-slate-500">${t.payType === 'salary' ? 'Maaş: ' + t.payValue + ' AZN' : 'Faiz: ' + t.payValue + '%'} · Gəlir: ${money(info.income)} AZN · Ödənilib: ${money(info.paid)} AZN</div>
+            </div>
+            <button onclick="payCourseTeacher('${t.teacherId}', ${suggested})" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Ödəniş et (${money(suggested)})</button>
+          </div>`;
+      }).join('') || 'Müəllim yoxdur.';
+    }
+  } catch (e) { /* sus */ }
+}
+
+async function addCourseExpense() {
+  const amount = Number(document.getElementById('cfExpAmount')?.value);
+  if (!(amount > 0)) return alert('Məbləğ düzgün deyil');
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/expenses`, {
+      method: 'POST',
+      body: JSON.stringify({
+        amount,
+        category: document.getElementById('cfExpCategory')?.value || 'Digər',
+        note: document.getElementById('cfExpNote')?.value || ''
+      })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    document.getElementById('cfExpAmount').value = '';
+    document.getElementById('cfExpNote').value = '';
+    loadCourseFinance();
+  } catch (e) { alert('Xəta: ' + e.message); }
+}
+
+async function deleteCourseExpense(id) {
+  if (!confirm('Xərc silinsin?')) return;
+  await courseFetch(`/api/course/${encodeURIComponent(courseId())}/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  loadCourseFinance();
+}
+
+async function payCourseTeacher(teacherId, suggested) {
+  const value = prompt('Müəllimə ödəniləcək məbləğ (AZN):', Number(suggested || 0).toFixed(2));
+  if (value === null) return;
+  const amount = Number(value);
+  if (!(amount > 0)) return alert('Məbləğ düzgün deyil');
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/payouts`, {
+      method: 'POST',
+      body: JSON.stringify({ teacherId, amount, note: 'Kurs ödənişi' })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    alert('Ödəniş qeyd olundu.');
+    loadCourseFinance();
+  } catch (e) { alert('Xəta: ' + e.message); }
 }
 
 function renderCourseSubscription() {

@@ -1097,6 +1097,114 @@ app.get('/api/course/:id/students', (req, res) => {
   res.json({ success: true, groups: groups.map(g => ({ id: g.id, name: g.name, teacherId: g.teacherId })), students });
 });
 
+// Kurs maliyyəsi — gəlir, xərc, müəllim ödənişləri
+function courseFinancials(courseId) {
+  const dbData = db.getDb();
+  const settings = db.getSettings() || {};
+  const groups = (dbData.groups || []).filter(g => g.courseId === courseId);
+  const groupIds = new Set(groups.map(g => g.id));
+  const teacherIds = new Set(groups.map(g => g.teacherId));
+
+  const payments = (dbData.payments || []).filter(p => groupIds.has(p.groupId));
+  const income = round2(payments.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+
+  const expenses = (Array.isArray(settings.courseExpenses) ? settings.courseExpenses : []).filter(e => e.courseId === courseId);
+  const payouts = (Array.isArray(settings.coursePayouts) ? settings.coursePayouts : []).filter(p => p.courseId === courseId);
+
+  const totalExpenses = round2(expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0));
+  const totalPayouts = round2(payouts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const net = round2(income - totalExpenses - totalPayouts);
+
+  const byTeacher = {};
+  groups.forEach(g => {
+    const t = (dbData.teachers || []).find(x => x.id === g.teacherId);
+    if (!byTeacher[g.teacherId]) {
+      byTeacher[g.teacherId] = {
+        teacherId: g.teacherId,
+        name: t ? t.name : 'Müəllim',
+        subject: t ? t.subject : '',
+        income: 0,
+        paid: 0
+      };
+    }
+    const gi = round2(payments.filter(p => p.groupId === g.id).reduce((a, p) => a + (Number(p.amount) || 0), 0));
+    byTeacher[g.teacherId].income = round2(byTeacher[g.teacherId].income + gi);
+  });
+
+  payouts.forEach(p => {
+    if (byTeacher[p.teacherId]) byTeacher[p.teacherId].paid = round2(byTeacher[p.teacherId].paid + (Number(p.amount) || 0));
+  });
+
+  return { income, expenses, payouts, totalExpenses, totalPayouts, net, byTeacher: Object.values(byTeacher) };
+}
+
+app.get('/api/course/:id/finance', (req, res) => {
+  const f = courseFinancials(req.params.id);
+  res.json({ success: true, finance: f });
+});
+
+app.get('/api/course/:id/expenses', (req, res) => {
+  const settings = db.getSettings() || {};
+  const list = (Array.isArray(settings.courseExpenses) ? settings.courseExpenses : []).filter(e => e.courseId === req.params.id);
+  res.json({ success: true, expenses: list });
+});
+
+app.post('/api/course/:id/expenses', (req, res) => {
+  const value = round2(Number(req.body.amount) || 0);
+  if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil' });
+
+  const settings = db.getSettings() || {};
+  const list = Array.isArray(settings.courseExpenses) ? settings.courseExpenses : [];
+  list.unshift({
+    id: `cexp_${Date.now()}`,
+    courseId: req.params.id,
+    amount: value,
+    category: String(req.body.category || 'Digər').slice(0, 60),
+    note: String(req.body.note || '').slice(0, 200),
+    date: String(req.body.date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+    createdAt: new Date().toISOString()
+  });
+  db.updateSettings({ courseExpenses: list.slice(0, 1000) });
+  res.json({ success: true });
+});
+
+app.delete('/api/course/:id/expenses/:expenseId', (req, res) => {
+  const settings = db.getSettings() || {};
+  const list = (Array.isArray(settings.courseExpenses) ? settings.courseExpenses : [])
+    .filter(e => !(e.courseId === req.params.id && e.id === req.params.expenseId));
+  db.updateSettings({ courseExpenses: list });
+  res.json({ success: true });
+});
+
+app.post('/api/course/:id/payouts', (req, res) => {
+  const { teacherId, amount, note } = req.body;
+  const value = round2(Number(amount) || 0);
+  if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil' });
+
+  const settings = db.getSettings() || {};
+  const links = Array.isArray(settings.courseTeachers) ? settings.courseTeachers : [];
+  const link = links.find(l => l.courseId === req.params.id && l.teacherId === teacherId);
+  if (!link) return res.status(400).json({ success: false, message: 'Müəllim bu kursa aid deyil' });
+
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => t.id === teacherId);
+  const course = getCourseList().find(c => c.id === req.params.id);
+
+  const list = Array.isArray(settings.coursePayouts) ? settings.coursePayouts : [];
+  list.unshift({
+    id: `cpayout_${Date.now()}`,
+    courseId: req.params.id,
+    courseName: course ? course.name : 'Kurs',
+    teacherId,
+    teacherName: teacher ? teacher.name : 'Müəllim',
+    amount: value,
+    note: String(note || '').slice(0, 200),
+    createdAt: new Date().toISOString()
+  });
+  db.updateSettings({ coursePayouts: list.slice(0, 1000) });
+  res.json({ success: true });
+});
+
 app.post('/api/course/:id/payment', (req, res) => {
   const { studentId, amount, note, lessonsAdded } = req.body;
   const dbData = db.getDb();
@@ -4830,14 +4938,18 @@ app.get('/api/teacher/finance', (req, res) => {
   // Kassa = balans (kart yükləmələri + komissiyalar − abunə − çıxarışlar)
   const positives = ledger.filter(l => Number(l.amount) > 0);
   const negatives = ledger.filter(l => Number(l.amount) < 0);
-  const income = round2(positives.reduce((a, l) => a + (Number(l.amount) || 0), 0));
+  const coursePayouts = ((db.getSettings() || {}).coursePayouts || []).filter(p => p.teacherId === teacherId);
+  const coursePayoutTotal = round2(coursePayouts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const income = round2(positives.reduce((a, l) => a + (Number(l.amount) || 0), 0) + coursePayoutTotal);
   const spent = round2(Math.abs(negatives.reduce((a, l) => a + (Number(l.amount) || 0), 0)));
   const cash = round2(Number((dbData.teachers || []).find(t => t.id === teacherId)?.walletBalance) || (income - spent));
 
   const month = new Date().toISOString().slice(0, 7);
   const monthIncome = round2(positives
     .filter(l => String(l.createdAt || l.date).slice(0, 7) === month)
-    .reduce((a, l) => a + (Number(l.amount) || 0), 0));
+    .reduce((a, l) => a + (Number(l.amount) || 0), 0)
+    + coursePayouts.filter(p => String(p.createdAt || '').slice(0, 7) === month)
+      .reduce((a, p) => a + (Number(p.amount) || 0), 0));
   const monthExpense = round2(Math.abs(negatives
     .filter(l => String(l.createdAt || l.date).slice(0, 7) === month)
     .reduce((a, l) => a + (Number(l.amount) || 0), 0)));
@@ -4857,13 +4969,20 @@ app.get('/api/teacher/finance', (req, res) => {
     return s ? s.name : '';
   };
 
-  const ops = ledger
-    .map(l => ({
+  const ops = [
+    ...ledger.map(l => ({
       type: Number(l.amount) >= 0 ? 'income' : 'expense',
       date: l.createdAt || l.date,
       amount: Math.abs(Number(l.amount) || 0),
       note: (l.extra && l.extra.note) || l.type
+    })),
+    ...coursePayouts.map(p => ({
+      type: 'income',
+      date: p.createdAt || p.date,
+      amount: Number(p.amount) || 0,
+      note: `Kurs ödənişi: ${p.courseName || 'Kurs'}${p.note ? ' · ' + p.note : ''}`
     }))
+  ]
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
     .slice(0, 20);
 

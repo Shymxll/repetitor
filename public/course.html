@@ -54,6 +54,31 @@
         <div id="csList" class="space-y-2 text-xs">Yüklənir...</div>
       </div>
     </div>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">🧾 Kurs mühasibatı</h2>
+        <button onclick="loadCourseFinance()" class="text-[11px] font-bold text-indigo-600">Yenilə</button>
+      </div>
+
+      <div id="cfTotals" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div class="text-[11px] font-bold text-slate-700">Xərc əlavə et</div>
+        <div class="flex flex-wrap gap-2">
+          <input id="cfExpAmount" type="number" min="0" step="0.01" placeholder="Məbləğ (AZN)" class="w-32 px-2 py-1.5 rounded-lg border border-slate-200 text-xs">
+          <input id="cfExpCategory" placeholder="Kateqoriya (icarə, material...)" class="flex-1 min-w-[140px] px-2 py-1.5 rounded-lg border border-slate-200 text-xs">
+          <input id="cfExpNote" placeholder="Qeyd" class="flex-1 min-w-[120px] px-2 py-1.5 rounded-lg border border-slate-200 text-xs">
+          <button onclick="addCourseExpense()" class="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-bold">+ Xərc</button>
+        </div>
+      </div>
+
+      <div id="cfExpenses" class="space-y-1 text-xs text-slate-600"></div>
+
+      <div>
+        <div class="text-[11px] font-bold text-slate-700 mb-1">Müəllimlərə ödəniş</div>
+        <div id="cfTeachers" class="space-y-1.5 text-xs"></div>
+      </div>
+    </div>
   </main>
 
   <script src="/course.js"></script>
