@@ -58,6 +58,15 @@ app.use((req, res, next) => {
 app.use('/api', rateLimit(60 * 1000, 300));
 app.use(['/api/admin/login', '/api/teachers/login', '/api/student/login'], rateLimit(60 * 1000, 15));
 app.use(express.json({ limit: '50mb' }));
+
+// Köhnə domenləri yeni domenə yönləndir
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  if (host === 'repetitor.avasu.org' || host === 'www.repetitor.avasu.org') {
+    return res.redirect(301, 'https://repetitorai.com' + req.originalUrl);
+  }
+  next();
+});
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
