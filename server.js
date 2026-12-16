@@ -904,6 +904,70 @@ function coursePublic(c) {
   };
 }
 
+app.get('/api/admin/receivables', (req, res) => {
+  const dbData = db.getDb();
+  const now = Date.now();
+
+  const teacherToActivate = [];
+  const teacherDebtors = [];
+
+  (dbData.teachers || []).forEach(t => {
+    const fee = Number(t.subscriptionFee) || 25;
+    const hasStudents = (dbData.students || []).some(s => s.teacherId === t.id);
+    if (!hasStudents) return;
+
+    const balance = Number(t.walletBalance) || 0;
+    const paidTs = t.subscriptionPaidUntil ? new Date(t.subscriptionPaidUntil).getTime() : 0;
+    const trialTs = t.trialExpiresAt ? new Date(t.trialExpiresAt).getTime() : 0;
+    const activeNow = Math.max(paidTs, trialTs) > now;
+    const paidNow = paidTs > now;
+    const trialNow = trialTs > now;
+
+    if (!activeNow || (trialNow && !paidNow)) {
+      teacherToActivate.push({ id: t.id, name: t.name, amount: fee, reason: !activeNow ? 'Müddət bitib' : 'Sınaq müddəti' });
+    } else if (balance < 0) {
+      teacherDebtors.push({ id: t.id, name: t.name, amount: round2(Math.abs(balance)) });
+    }
+  });
+
+  const courseToActivate = [];
+  const courseDebtors = [];
+
+  getCourseList().forEach(c => {
+    const info = coursePublic(c);
+    if (!info.teacherCount) return;
+
+    const paidTs = c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).getTime() : 0;
+    const trialTs = c.trialExpiresAt ? new Date(c.trialExpiresAt).getTime() : 0;
+    const paidNow = paidTs > now;
+    const trialNow = trialTs > now;
+
+    if (!info.activeNow || (trialNow && !paidNow)) {
+      courseToActivate.push({
+        id: c.id,
+        name: c.name,
+        amount: info.monthlyTotal,
+        teacherCount: info.teacherCount,
+        reason: !info.activeNow ? 'Müddət bitib' : 'Sınaq müddəti'
+      });
+    }
+  });
+
+  const sum = (arr) => round2(arr.reduce((a, x) => a + (Number(x.amount) || 0), 0));
+
+  res.json({
+    success: true,
+    teachers: { toActivate: teacherToActivate, debtors: teacherDebtors },
+    courses: { toActivate: courseToActivate, debtors: courseDebtors },
+    totals: {
+      teachersToActivate: sum(teacherToActivate),
+      teachersDebtors: sum(teacherDebtors),
+      coursesToActivate: sum(courseToActivate),
+      coursesDebtors: sum(courseDebtors)
+    }
+  });
+});
+
 app.get('/api/admin/courses', (req, res) => {
   res.json({ success: true, courses: getCourseList().map(coursePublic) });
 });

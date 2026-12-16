@@ -98,6 +98,7 @@ function showAdminDashboard() {
         loadAdminFinance();
       loadBusinessCard();
       loadAdminCourses();
+      loadAdminReceivables();
 
         try {
           const res = await fetch('/api/teachers');
@@ -172,6 +173,7 @@ async function loadAdminData() {
       loadAdminFinance();
       loadBusinessCard();
       loadAdminCourses();
+      loadAdminReceivables();
     }
 
     // 2. Müəllimləri gətir
@@ -1421,6 +1423,45 @@ async function loadAdminBackups() {
         <span class="text-slate-400 whitespace-nowrap">${b.sizeKb} KB</span>
       </div>
     `).join('');
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function loadAdminReceivables() {
+  const box = document.getElementById('adminReceivablesList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/receivables');
+    const data = await res.json();
+    const t = data.teachers || { toActivate: [], debtors: [] };
+    const c = data.courses || { toActivate: [], debtors: [] };
+    const tot = data.totals || {};
+    const money = (v) => Number(v || 0).toFixed(2);
+
+    const rows = (list, type) => list.length
+      ? list.map(x => `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+          <span>${type === 'course' ? '🏫' : '👨‍🏫'} ${x.name}${x.reason ? ' <span class="text-[10px] text-slate-400">(' + x.reason + ')</span>' : ''}</span>
+          <b class="text-slate-800">${money(x.amount)} AZN</b>
+        </div>`).join('')
+      : '<p class="text-slate-400 py-1">Yoxdur.</p>';
+
+    box.innerHTML = `
+      <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2">
+        <div class="font-extrabold text-amber-900">⏳ Aktiv olmağı gözləyənlər</div>
+        <div class="text-lg font-extrabold text-amber-800">${money((Number(tot.teachersToActivate) || 0) + (Number(tot.coursesToActivate) || 0))} AZN</div>
+        <div class="text-[11px] text-amber-700">Müəllimlər: ${money(tot.teachersToActivate)} AZN · Kurslar: ${money(tot.coursesToActivate)} AZN</div>
+        <div class="pt-1"><div class="text-[10px] font-bold text-slate-500 mb-1">Müəllimlər</div>${rows(t.toActivate, 'teacher')}</div>
+        <div><div class="text-[10px] font-bold text-slate-500 mb-1">Kurslar</div>${rows(c.toActivate, 'course')}</div>
+      </div>
+      <div class="p-3 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-2">
+        <div class="font-extrabold text-rose-900">🔴 Aktiv olub borclu olanlar</div>
+        <div class="text-lg font-extrabold text-rose-800">${money((Number(tot.teachersDebtors) || 0) + (Number(tot.coursesDebtors) || 0))} AZN</div>
+        <div class="text-[11px] text-rose-700">Müəllimlər: ${money(tot.teachersDebtors)} AZN · Kurslar: ${money(tot.coursesDebtors)} AZN</div>
+        <div class="pt-1"><div class="text-[10px] font-bold text-slate-500 mb-1">Müəllimlər</div>${rows(t.debtors, 'teacher')}</div>
+        <div><div class="text-[10px] font-bold text-slate-500 mb-1">Kurslar</div>${rows(c.debtors, 'course')}</div>
+      </div>`;
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
   }
