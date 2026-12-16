@@ -27,12 +27,23 @@
       <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold">Daxil ol</button>
     </form>
 
-    <p class="text-center text-[11px] text-slate-400">Kurs girişi admin tərəfindən yaradılır.</p>
+    <p class="text-center text-[11px] text-slate-400">Kurs girişi admin tərəfindən yaradılır və ya özünüz qeydiyyatdan keçin.</p>
+
+    <div class="pt-4 border-t border-slate-100 space-y-3">
+      <div class="text-center text-xs font-extrabold text-slate-800">Kurs yarat</div>
+
+      <form id="courseRegisterForm" class="space-y-2.5">
+        <input id="regCourseName" required placeholder="Kursun adı" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+        <input id="regCourseUsername" required placeholder="Nikneym" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
+        <input id="regCoursePassword" type="password" required placeholder="Şifrə (6+ hərf/rəqəm)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
+        <p id="courseRegisterMsg" class="hidden text-[11px] text-rose-600"></p>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold">Qeydiyyatdan keç və 14 gün sınaq başlat</button>
+      </form>
+    </div>
   </div>
 
   <script>
-    document.getElementById('courseLoginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    document.getElementById('courseLoginForm').addEventListener('submit', async (e) => {      e.preventDefault();
       const msg = document.getElementById('courseLoginMsg');
       msg.classList.add('hidden');
 
@@ -48,6 +59,35 @@
         const data = await res.json();
         if (!data.success) {
           msg.innerText = data.message || 'Giriş alınmadı';
+          msg.classList.remove('hidden');
+          return;
+        }
+        localStorage.setItem('course_token', data.token);
+        localStorage.setItem('course_data', JSON.stringify(data.course));
+        location.href = '/course.html';
+      } catch (err) {
+        msg.innerText = 'Xəta: ' + err.message;
+        msg.classList.remove('hidden');
+      }
+    });
+    document.getElementById('courseRegisterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('courseRegisterMsg');
+      msg.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/course/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('regCourseName').value,
+            username: document.getElementById('regCourseUsername').value,
+            password: document.getElementById('regCoursePassword').value
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          msg.innerText = data.message || 'Qeydiyyat alınmadı';
           msg.classList.remove('hidden');
           return;
         }

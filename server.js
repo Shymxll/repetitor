@@ -972,6 +972,45 @@ app.post('/api/admin/courses/:id/pay', (req, res) => {
   res.json({ success: true, course: coursePublic(course), amount });
 });
 
+app.post('/api/course/register', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '').trim();
+
+  if (!name || !username) {
+    return res.status(400).json({ success: false, message: 'Kurs adı və nikneym tələb olunur' });
+  }
+  if (!isStrongPassword(password)) {
+    return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+  }
+
+  const list = getCourseList();
+  if (list.some(c => String(c.username).toLowerCase() === username)) {
+    return res.status(400).json({ success: false, message: 'Bu nikneym artıq mövcuddur' });
+  }
+
+  const trial = 14;
+  const course = {
+    id: `course_${Date.now()}`,
+    name,
+    username,
+    password,
+    subscriptionFee: 25,
+    trialDays: trial,
+    trialExpiresAt: new Date(Date.now() + trial * 86400000).toISOString(),
+    subscriptionPaidUntil: null,
+    active: true,
+    selfRegistered: true,
+    createdAt: new Date().toISOString()
+  };
+
+  list.push(course);
+  saveCourseList(list);
+
+  const token = signAuth({ role: 'course', courseId: course.id, username: course.username });
+  res.json({ success: true, token, course: coursePublic(course) });
+});
+
 app.post('/api/course/login', (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '').trim();
