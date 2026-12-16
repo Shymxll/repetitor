@@ -5255,6 +5255,7 @@ app.get('/api/teacher/finance', (req, res) => {
       cashSpent,
       networkIncome: availableCommission,
       networkOps: availableCommission > 0.01 ? networkOps : [],
+      courseIncome: coursePayoutTotal,
       operations: ops
     }
   });
