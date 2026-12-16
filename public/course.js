@@ -167,10 +167,22 @@ function renderCourseSubscription() {
       <div>
         <div class="text-[11px] font-bold text-slate-500 uppercase">Kurs abunəliyi</div>
         <div class="text-xl font-extrabold ${active ? 'text-emerald-700' : 'text-rose-700'}">${active ? 'Aktiv' : 'Bitib / ödənilməyib'}</div>
-        <div class="text-[11px] text-slate-500 mt-1">Aylıq haqq: <b>${course.subscriptionFee || 0} AZN</b> · Sınaq: ${trial} · Ödənilib: ${until}${course.daysLeft !== null ? ' · Qalıb: ' + course.daysLeft + ' gün' : ''}</div>
+        <div class="text-[11px] text-slate-500 mt-1">Aylıq: <b>${course.perTeacherFee || 0} AZN / müəllim × ${course.teacherCount || 0} müəllim = ${course.monthlyTotal || 0} AZN</b> · Sınaq: ${trial} · Ödənilib: ${until}${course.daysLeft !== null ? ' · Qalıb: ' + course.daysLeft + ' gün' : ''}</div>
       </div>
       <div class="text-[11px] text-slate-400">Abunə ödənişi platforma admini tərəfindən qeyd olunur.</div>
     </div>`;
+}
+
+async function refreshCourseInfo() {
+  try {
+    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}`);
+    const data = await res.json();
+    if (data.success) {
+      course = data.course;
+      localStorage.setItem('course_data', JSON.stringify(course));
+      renderCourseSubscription();
+    }
+  } catch (e) { /* sus */ }
 }
 
 async function loadCourseTeachers() {
@@ -219,6 +231,7 @@ async function addCourseTeacher() {
 
     document.getElementById('ctUsername').value = '';
     document.getElementById('ctPayValue').value = '';
+    await refreshCourseInfo();
     loadCourseTeachers();
   } catch (e) {
     msg.innerText = 'Xəta: ' + e.message;
@@ -229,6 +242,7 @@ async function addCourseTeacher() {
 async function removeCourseTeacher(teacherId) {
   if (!confirm('Müəllim kursdan çıxarılsın?')) return;
   await courseFetch(`/api/course/${encodeURIComponent(courseId())}/teachers/${encodeURIComponent(teacherId)}/remove`, { method: 'POST', body: '{}' });
+  await refreshCourseInfo();
   loadCourseTeachers();
 }
 

@@ -863,16 +863,28 @@ function saveCourseList(list) {
   db.updateSettings({ courses: list });
 }
 
+function courseTeacherCount(courseId) {
+  const settings = db.getSettings() || {};
+  return (Array.isArray(settings.courseTeachers) ? settings.courseTeachers : [])
+    .filter(l => l.courseId === courseId).length;
+}
+
 function coursePublic(c) {
   const now = Date.now();
   const paidUntil = c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).getTime() : 0;
   const trialUntil = c.trialExpiresAt ? new Date(c.trialExpiresAt).getTime() : 0;
   const activeUntil = Math.max(paidUntil, trialUntil);
+  const teacherCount = courseTeacherCount(c.id);
+  const perTeacherFee = Number(c.perTeacherFee !== undefined ? c.perTeacherFee : (c.subscriptionFee !== undefined ? c.subscriptionFee : 20)) || 0;
+
   return {
     id: c.id,
     name: c.name,
     username: c.username,
-    subscriptionFee: Number(c.subscriptionFee) || 0,
+    perTeacherFee,
+    subscriptionFee: perTeacherFee,
+    teacherCount,
+    monthlyTotal: round2(perTeacherFee * teacherCount),
     trialDays: Number(c.trialDays) || 0,
     trialExpiresAt: c.trialExpiresAt || null,
     subscriptionPaidUntil: c.subscriptionPaidUntil || null,
@@ -908,7 +920,8 @@ app.post('/api/admin/courses', (req, res) => {
     name: String(name).trim(),
     username: cleanUsername,
     password: String(password),
-    subscriptionFee: Number(subscriptionFee) || 0,
+    perTeacherFee: Number(subscriptionFee) > 0 ? Number(subscriptionFee) : 20,
+    subscriptionFee: Number(subscriptionFee) > 0 ? Number(subscriptionFee) : 20,
     trialDays: trial,
     trialExpiresAt: new Date(Date.now() + trial * 86400000).toISOString(),
     subscriptionPaidUntil: null,
@@ -927,7 +940,11 @@ app.post('/api/admin/courses/:id/update', (req, res) => {
   if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
 
   if (req.body.name !== undefined) course.name = String(req.body.name).trim();
-  if (req.body.subscriptionFee !== undefined) course.subscriptionFee = Number(req.body.subscriptionFee) || 0;
+  if (req.body.perTeacherFee !== undefined) course.perTeacherFee = Number(req.body.perTeacherFee) || 0;
+  if (req.body.subscriptionFee !== undefined) {
+    course.perTeacherFee = Number(req.body.subscriptionFee) || 0;
+    course.subscriptionFee = course.perTeacherFee;
+  }
   if (req.body.trialDays !== undefined) {
     course.trialDays = Math.max(0, Number(req.body.trialDays) || 0);
     course.trialExpiresAt = new Date(Date.now() + course.trialDays * 86400000).toISOString();
@@ -944,8 +961,8 @@ app.post('/api/admin/courses/:id/pay', (req, res) => {
   const course = list.find(c => c.id === req.params.id);
   if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
 
-  const fee = Number(course.subscriptionFee) || 0;
-  const amount = round2(fee * months);
+  const fees = coursePublic(course);
+  const amount = round2((Number(fees.perTeacherFee) || 0) * (Number(fees.teacherCount) || 0) * months);
   const base = Math.max(
     new Date(course.subscriptionPaidUntil || 0).getTime(),
     new Date(course.trialExpiresAt || 0).getTime(),
@@ -995,7 +1012,8 @@ app.post('/api/course/register', (req, res) => {
     name,
     username,
     password,
-    subscriptionFee: 25,
+    perTeacherFee: 20,
+    subscriptionFee: 20,
     trialDays: trial,
     trialExpiresAt: new Date(Date.now() + trial * 86400000).toISOString(),
     subscriptionPaidUntil: null,

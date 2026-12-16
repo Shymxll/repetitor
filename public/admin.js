@@ -1439,7 +1439,7 @@ async function loadAdminCourses() {
       <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="font-bold text-slate-800">🏫 ${c.name} <span class="text-[10px] text-slate-400">@${c.username}</span></div>
-          <div class="text-[10px] text-slate-500">Haqq: ${c.subscriptionFee} AZN/ay · Sınaq: ${c.trialExpiresAt ? new Date(c.trialExpiresAt).toLocaleDateString('az-AZ') : '—'} · Ödənilib: ${c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).toLocaleDateString('az-AZ') : '—'} · Qalıb: ${c.daysLeft !== null ? c.daysLeft + ' gün' : '—'}</div>
+          <div class="text-[10px] text-slate-500">Haqq: ${c.perTeacherFee} AZN/müəllim × ${c.teacherCount} = <b>${c.monthlyTotal} AZN/ay</b> · Sınaq: ${c.trialExpiresAt ? new Date(c.trialExpiresAt).toLocaleDateString('az-AZ') : '—'} · Ödənilib: ${c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).toLocaleDateString('az-AZ') : '—'} · Qalıb: ${c.daysLeft !== null ? c.daysLeft + ' gün' : '—'}</div>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="px-2 py-1 rounded-full text-[10px] font-bold ${c.activeNow ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${c.activeNow ? 'Aktiv' : 'Ödənilməyib'}</span>
@@ -1502,7 +1502,7 @@ async function payCourseAdmin(courseId) {
 }
 
 async function editCourseAdmin(courseId, currentFee) {
-  const value = prompt('Aylıq abunə haqqı (AZN):', String(currentFee || 0));
+  const value = prompt('Müəllim başına aylıq abunə haqqı (AZN):', String(currentFee || 0));
   if (value === null) return;
   const fee = Number(value);
   if (!(fee >= 0)) return alert('Məbləğ düzgün deyil');
