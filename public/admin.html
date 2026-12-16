@@ -105,6 +105,8 @@
           <button onclick="adminOpenSection('teachers','adminTeachersCard','adminTeachersBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">👨‍🏫 Müəllimlər <span id="adminTeachersBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white">0</span></button>
           <button onclick="adminOpenSection('payments','adminNetworkCard','adminPendingPaymentsBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">🤝 Komanda & Ödənişlər <span id="adminPendingPaymentsBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white">0</span></button>
           <button onclick="scrollToAdminSection('adminFinanceCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💰 Mühasibat</button>
+          <button onclick="scrollToAdminSection('adminCoursesCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">🏫 Kurslar</button>
+
           <button onclick="adminOpenSection('support','adminSupportCard','adminSupportBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💬 Dəstək <span id="adminSupportBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white">0</span></button>
           <button onclick="scrollToAdminSection('adminAiCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">⚙️ Tənzimləmələr</button>
           <button onclick="scrollToAdminSection('adminAdsCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">📣 Reklam</button>
@@ -362,6 +364,30 @@
         <div class="flex justify-end">
           <button onclick="saveBusinessCard()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Kartı Yadda Saxla</button>
         </div>
+      </div>
+
+      <!-- KURSLAR -->
+      <div id="adminCoursesCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">🏫 Kurslar</h3>
+            <p class="text-xs text-slate-500">Kurs kabineti, abunə haqqı və müddəti</p>
+          </div>
+          <button onclick="loadAdminCourses()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Yenilə</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+          <input id="newCourseName" placeholder="Kurs adı" class="px-3 py-2 rounded-xl border border-slate-200">
+          <input id="newCourseUsername" placeholder="Nikneym" class="px-3 py-2 rounded-xl border border-slate-200 font-mono">
+          <input id="newCoursePassword" placeholder="Şifrə (6+ hərf/rəqəm)" class="px-3 py-2 rounded-xl border border-slate-200 font-mono">
+          <input id="newCourseFee" type="number" min="0" placeholder="Aylıq haqq (AZN)" class="px-3 py-2 rounded-xl border border-slate-200">
+          <div class="flex gap-2">
+            <input id="newCourseTrial" type="number" min="0" placeholder="Sınaq gün" class="flex-1 px-3 py-2 rounded-xl border border-slate-200">
+            <button onclick="createCourseAdmin()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold whitespace-nowrap">+ Kurs</button>
+          </div>
+        </div>
+
+        <div id="adminCoursesList" class="space-y-2 text-xs">Yüklənir...</div>
       </div>
 
       <!-- BACKUP -->

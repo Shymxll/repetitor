@@ -126,6 +126,8 @@ try {
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/teacher', (req, res) => res.sendFile(path.join(__dirname, 'public', 'teacher.html')));
 app.get('/student', (req, res) => res.sendFile(path.join(__dirname, 'public', 'student.html')));
+app.get(['/kurs', '/course-login'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'course-login.html')));
+app.get('/course', (req, res) => res.sendFile(path.join(__dirname, 'public', 'course.html')));
 
 function isStrongPassword(value) {
   const s = String(value || '');
@@ -850,6 +852,285 @@ app.delete('/api/library/:id', (req, res) => {
 });
 
 // -------------------------------------------------------------
+// KURSLAR — təşkilat hesabları, müəllimlər, abunə
+// -------------------------------------------------------------
+function getCourseList() {
+  const s = db.getSettings() || {};
+  return Array.isArray(s.courses) ? s.courses : [];
+}
+
+function saveCourseList(list) {
+  db.updateSettings({ courses: list });
+}
+
+function coursePublic(c) {
+  const now = Date.now();
+  const paidUntil = c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).getTime() : 0;
+  const trialUntil = c.trialExpiresAt ? new Date(c.trialExpiresAt).getTime() : 0;
+  const activeUntil = Math.max(paidUntil, trialUntil);
+  return {
+    id: c.id,
+    name: c.name,
+    username: c.username,
+    subscriptionFee: Number(c.subscriptionFee) || 0,
+    trialDays: Number(c.trialDays) || 0,
+    trialExpiresAt: c.trialExpiresAt || null,
+    subscriptionPaidUntil: c.subscriptionPaidUntil || null,
+    active: c.active !== false,
+    createdAt: c.createdAt,
+    activeNow: activeUntil > now,
+    daysLeft: activeUntil > 0 ? Math.ceil((activeUntil - now) / 86400000) : null
+  };
+}
+
+app.get('/api/admin/courses', (req, res) => {
+  res.json({ success: true, courses: getCourseList().map(coursePublic) });
+});
+
+app.post('/api/admin/courses', (req, res) => {
+  const { name, username, password, subscriptionFee, trialDays } = req.body;
+  if (!String(name || '').trim() || !String(username || '').trim()) {
+    return res.status(400).json({ success: false, message: 'Kurs adı və nikneym tələb olunur' });
+  }
+  if (!isStrongPassword(password)) {
+    return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+  }
+
+  const list = getCourseList();
+  const cleanUsername = String(username).trim().toLowerCase();
+  if (list.some(c => String(c.username).toLowerCase() === cleanUsername)) {
+    return res.status(400).json({ success: false, message: 'Bu nikneym artıq mövcuddur' });
+  }
+
+  const trial = Math.max(0, Number(trialDays) || 0);
+  const course = {
+    id: `course_${Date.now()}`,
+    name: String(name).trim(),
+    username: cleanUsername,
+    password: String(password),
+    subscriptionFee: Number(subscriptionFee) || 0,
+    trialDays: trial,
+    trialExpiresAt: new Date(Date.now() + trial * 86400000).toISOString(),
+    subscriptionPaidUntil: null,
+    active: true,
+    createdAt: new Date().toISOString()
+  };
+
+  list.push(course);
+  saveCourseList(list);
+  res.json({ success: true, course: coursePublic(course) });
+});
+
+app.post('/api/admin/courses/:id/update', (req, res) => {
+  const list = getCourseList();
+  const course = list.find(c => c.id === req.params.id);
+  if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
+
+  if (req.body.name !== undefined) course.name = String(req.body.name).trim();
+  if (req.body.subscriptionFee !== undefined) course.subscriptionFee = Number(req.body.subscriptionFee) || 0;
+  if (req.body.trialDays !== undefined) {
+    course.trialDays = Math.max(0, Number(req.body.trialDays) || 0);
+    course.trialExpiresAt = new Date(Date.now() + course.trialDays * 86400000).toISOString();
+  }
+  if (req.body.active !== undefined) course.active = !!req.body.active;
+
+  saveCourseList(list);
+  res.json({ success: true, course: coursePublic(course) });
+});
+
+app.post('/api/admin/courses/:id/pay', (req, res) => {
+  const months = Math.min(12, Math.max(1, Number(req.body.months) || 1));
+  const list = getCourseList();
+  const course = list.find(c => c.id === req.params.id);
+  if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
+
+  const fee = Number(course.subscriptionFee) || 0;
+  const amount = round2(fee * months);
+  const base = Math.max(
+    new Date(course.subscriptionPaidUntil || 0).getTime(),
+    new Date(course.trialExpiresAt || 0).getTime(),
+    Date.now()
+  );
+  course.subscriptionPaidUntil = new Date(base + months * 30 * 86400000).toISOString();
+  saveCourseList(list);
+
+  const dbData = db.getDb();
+  if (!dbData.subscriptionTransactions) dbData.subscriptionTransactions = [];
+  dbData.subscriptionTransactions.unshift({
+    id: `ctrx_${Date.now()}`,
+    teacherId: course.id,
+    teacherName: course.name,
+    amount,
+    months,
+    type: 'course',
+    status: 'paid',
+    paidAt: new Date().toISOString(),
+    createdAt: new Date().toISOString()
+  });
+  db.saveDb(dbData);
+
+  res.json({ success: true, course: coursePublic(course), amount });
+});
+
+app.post('/api/course/login', (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '').trim();
+  const course = getCourseList().find(c => String(c.username).toLowerCase() === username && c.active !== false);
+  if (!course || String(course.password) !== password) {
+    return res.status(401).json({ success: false, message: 'Nikneym və ya şifrə yanlışdır' });
+  }
+  const token = signAuth({ role: 'course', courseId: course.id, username: course.username });
+  res.json({ success: true, token, course: coursePublic(course) });
+});
+
+app.get('/api/course/:id', (req, res) => {
+  const course = getCourseList().find(c => c.id === req.params.id);
+  if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
+  res.json({ success: true, course: coursePublic(course) });
+});
+
+app.get('/api/course/:id/teachers', (req, res) => {
+  const settings = db.getSettings() || {};
+  const links = (Array.isArray(settings.courseTeachers) ? settings.courseTeachers : []).filter(x => x.courseId === req.params.id);
+  const dbData = db.getDb();
+
+  const teachers = links.map(l => {
+    const t = (dbData.teachers || []).find(x => x.id === l.teacherId);
+    return {
+      teacherId: l.teacherId,
+      name: t ? t.name : 'Müəllim',
+      subject: t ? t.subject : '',
+      username: t ? t.username : '',
+      payType: l.payType || 'percent',
+      payValue: Number(l.payValue) || 0,
+      joinedAt: l.joinedAt
+    };
+  });
+
+  res.json({ success: true, teachers });
+});
+
+app.post('/api/course/:id/teachers', (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const payType = req.body.payType === 'salary' ? 'salary' : 'percent';
+  const payValue = Math.max(0, Number(req.body.payValue) || 0);
+
+  const dbData = db.getDb();
+  const teacher = (dbData.teachers || []).find(t => String(t.username || '').toLowerCase() === username);
+  if (!teacher) {
+    return res.status(404).json({ success: false, message: 'Bu nikneymlə müəllim tapılmadı. Əvvəlcə qeydiyyatdan keçməlidir.' });
+  }
+
+  const settings = db.getSettings() || {};
+  const links = Array.isArray(settings.courseTeachers) ? settings.courseTeachers : [];
+  const existing = links.find(l => l.courseId === req.params.id && l.teacherId === teacher.id);
+
+  if (existing) {
+    existing.payType = payType;
+    existing.payValue = payValue;
+  } else {
+    links.push({
+      courseId: req.params.id,
+      teacherId: teacher.id,
+      payType,
+      payValue,
+      joinedAt: new Date().toISOString()
+    });
+  }
+
+  db.updateSettings({ courseTeachers: links });
+  res.json({ success: true, message: `${teacher.name} kursa əlavə olundu.` });
+});
+
+app.post('/api/course/:id/teachers/:teacherId/remove', (req, res) => {
+  const settings = db.getSettings() || {};
+  const links = (Array.isArray(settings.courseTeachers) ? settings.courseTeachers : [])
+    .filter(l => !(l.courseId === req.params.id && l.teacherId === req.params.teacherId));
+  db.updateSettings({ courseTeachers: links });
+  res.json({ success: true });
+});
+
+app.get('/api/teacher/courses', (req, res) => {
+  const teacherId = req.query.teacherId;
+  const settings = db.getSettings() || {};
+  const links = (Array.isArray(settings.courseTeachers) ? settings.courseTeachers : [])
+    .filter(l => l.teacherId === teacherId);
+
+  const courses = getCourseList()
+    .filter(c => c.active !== false && links.some(l => l.courseId === c.id))
+    .map(coursePublic);
+
+  res.json({ success: true, courses });
+});
+
+app.get('/api/course/:id/students', (req, res) => {
+  const settings = db.getSettings() || {};
+  const links = (Array.isArray(settings.courseTeachers) ? settings.courseTeachers : []).filter(l => l.courseId === req.params.id);
+  const teacherIds = links.map(l => l.teacherId);
+  const dbData = db.getDb();
+
+  const groups = (dbData.groups || []).filter(g => g.courseId === req.params.id);
+  const groupIds = groups.map(g => g.id);
+  const students = (dbData.students || [])
+    .filter(s => groupIds.includes(s.groupId))
+    .map(s => {
+      const pay = db.getStudentPaymentStatus(s.id, s.groupId);
+      const group = groups.find(g => g.id === s.groupId);
+      const teacher = (dbData.teachers || []).find(t => t.id === s.teacherId);
+      return {
+        id: s.id,
+        name: s.name,
+        groupId: s.groupId,
+        groupName: group ? group.name : '',
+        teacherName: teacher ? teacher.name : '',
+        paymentStatus: pay ? {
+          statusLabel: pay.statusLabel,
+          remainingLessons: pay.remainingLessons,
+          debtAmount: pay.debtAmount,
+          totalAmountPaid: pay.totalAmountPaid,
+          monthTotalLessons: pay.monthTotalLessons,
+          monthHeldLessons: pay.monthHeldLessons
+        } : null
+      };
+    });
+
+  res.json({ success: true, groups: groups.map(g => ({ id: g.id, name: g.name, teacherId: g.teacherId })), students });
+});
+
+app.post('/api/course/:id/payment', (req, res) => {
+  const { studentId, amount, note, lessonsAdded } = req.body;
+  const dbData = db.getDb();
+  const student = (dbData.students || []).find(s => s.id === studentId);
+  if (!student) return res.status(404).json({ success: false, message: 'Şagird tapılmadı' });
+
+  const group = (dbData.groups || []).find(g => g.id === student.groupId);
+  if (!group || group.courseId !== req.params.id) {
+    return res.status(400).json({ success: false, message: 'Şagird bu kursa aid deyil' });
+  }
+
+  const value = round2(Number(amount) || 0);
+  if (value <= 0) return res.status(400).json({ success: false, message: 'Məbləğ düzgün deyil' });
+
+  if (!dbData.payments) dbData.payments = [];
+  dbData.payments.unshift({
+    id: `pay_${Date.now()}`,
+    studentId: student.id,
+    teacherId: student.teacherId,
+    groupId: student.groupId,
+    amount: value,
+    date: new Date().toISOString().slice(0, 10),
+    method: 'cash',
+    lessonsAdded: Number(lessonsAdded) || Number(group.lessonCount) || 8,
+    note: String(note || 'Kurs ödənişi').slice(0, 200),
+    courseId: req.params.id,
+    createdAt: new Date().toISOString()
+  });
+
+  db.saveDb(dbData);
+  res.json({ success: true });
+});
+
+// -------------------------------------------------------------
 // 4. QRUPLAR
 // -------------------------------------------------------------
 app.get('/api/groups', (req, res) => {
@@ -867,7 +1148,7 @@ app.get('/api/groups', (req, res) => {
 });
 
 app.post('/api/groups', (req, res) => {
-  const { teacherId, name, subject, days, daySchedules, time, schedule, feeType, feeAmount, lessonCount, lessonDuration, perLessonPrice, maxStudents, area, routes, lat, lng, isPublic, showSeats, showPrice, showPhoto, paymentMode, paymentDueDay } = req.body;
+  const { teacherId, name, subject, days, daySchedules, time, schedule, feeType, feeAmount, lessonCount, lessonDuration, perLessonPrice, maxStudents, area, routes, lat, lng, isPublic, showSeats, showPrice, showPhoto, paymentMode, paymentDueDay, courseId } = req.body;
   const selectedDays = Array.isArray(days) ? days : [];
 
   let scheduleText;
@@ -904,6 +1185,7 @@ app.post('/api/groups', (req, res) => {
     showPhoto: showPhoto !== false,
     paymentMode: paymentMode === 'postpaid' ? 'postpaid' : 'advance',
     paymentDueDay: Math.min(28, Math.max(1, Number(paymentDueDay) || 5)),
+    courseId: courseId || null,
     createdAt: new Date().toISOString()
   };
 
@@ -4538,7 +4820,8 @@ app.get('/api/teacher/finance', (req, res) => {
   const dbData = db.getDb();
   const sum = (arr) => arr.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
 
-  const payments = (dbData.payments || []).filter(p => p.teacherId === teacherId);
+  const courseGroupIds = new Set((dbData.groups || []).filter(g => g.courseId).map(g => g.id));
+  const payments = (dbData.payments || []).filter(p => p.teacherId === teacherId && !courseGroupIds.has(p.groupId));
   const expenses = (dbData.expenses || []).filter(e => e.teacherId === teacherId);
   const payouts = (dbData.payouts || []).filter(p => p.teacherId === teacherId);
   const commissions = (dbData.walletLedger || []).filter(l => l.teacherId === teacherId && l.type === 'commission');
@@ -4559,7 +4842,8 @@ app.get('/api/teacher/finance', (req, res) => {
     .filter(l => String(l.createdAt || l.date).slice(0, 7) === month)
     .reduce((a, l) => a + (Number(l.amount) || 0), 0)));
 
-  const students = (dbData.students || []).filter(s => s.teacherId === teacherId);
+  const courseGroupIdsForFinance = new Set((dbData.groups || []).filter(g => g.courseId).map(g => g.id));
+  const students = (dbData.students || []).filter(s => s.teacherId === teacherId && !courseGroupIdsForFinance.has(s.groupId));
   const statuses = students.map(s => db.getStudentPaymentStatus(s.id, s.groupId)).filter(Boolean);
 
   const totalDebt = statuses.reduce((acc, s) => acc + (Number(s.debtAmount) || 0), 0);
@@ -4700,6 +4984,7 @@ app.post('/api/groups/:id/update', (req, res) => {
   if (routes !== undefined) group.routes = String(routes).trim();
   if (req.body.lat !== undefined) group.lat = req.body.lat === '' || req.body.lat === null ? null : Number(req.body.lat);
   if (req.body.lng !== undefined) group.lng = req.body.lng === '' || req.body.lng === null ? null : Number(req.body.lng);
+  if (req.body.courseId !== undefined) group.courseId = req.body.courseId || null;
 
   db.saveDb(dbData);
   res.json({ success: true, group });

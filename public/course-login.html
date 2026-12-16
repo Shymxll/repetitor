@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kurs Girişi — RepetitorAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-white p-7 rounded-3xl shadow-xl border border-slate-200 space-y-4">
+    <div class="text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl font-extrabold mb-2">K</div>
+      <h1 class="text-lg font-extrabold text-slate-900">Kurs Kabineti</h1>
+      <p class="text-[11px] text-slate-500">Kurs rəhbəri üçün giriş</p>
+    </div>
+
+    <form id="courseLoginForm" class="space-y-3">
+      <div>
+        <label class="block text-[11px] font-bold text-slate-700 mb-1">Nikneym</label>
+        <input id="courseUsername" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-700 mb-1">Şifrə</label>
+        <input id="coursePassword" type="password" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
+      </div>
+      <p id="courseLoginMsg" class="hidden text-[11px] text-rose-600"></p>
+      <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold">Daxil ol</button>
+    </form>
+
+    <p class="text-center text-[11px] text-slate-400">Kurs girişi admin tərəfindən yaradılır.</p>
+  </div>
+
+  <script>
+    document.getElementById('courseLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('courseLoginMsg');
+      msg.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/course/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('courseUsername').value,
+            password: document.getElementById('coursePassword').value
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          msg.innerText = data.message || 'Giriş alınmadı';
+          msg.classList.remove('hidden');
+          return;
+        }
+        localStorage.setItem('course_token', data.token);
+        localStorage.setItem('course_data', JSON.stringify(data.course));
+        location.href = '/course.html';
+      } catch (err) {
+        msg.innerText = 'Xəta: ' + err.message;
+        msg.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

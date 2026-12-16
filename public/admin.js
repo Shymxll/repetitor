@@ -97,6 +97,7 @@ function showAdminDashboard() {
         loadAdminNetwork();
         loadAdminFinance();
       loadBusinessCard();
+      loadAdminCourses();
 
         try {
           const res = await fetch('/api/teachers');
@@ -170,6 +171,7 @@ async function loadAdminData() {
       loadSubAdmins();
       loadAdminFinance();
       loadBusinessCard();
+      loadAdminCourses();
     }
 
     // 2. Müəllimləri gətir
@@ -1421,6 +1423,101 @@ async function loadAdminBackups() {
     `).join('');
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
+  }
+}
+
+async function loadAdminCourses() {
+  const box = document.getElementById('adminCoursesList');
+  if (!box) return;
+
+  try {
+    const res = await fetch('/api/admin/courses');
+    const data = await res.json();
+    const list = data.courses || [];
+
+    box.innerHTML = list.length ? list.map(c => `
+      <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-slate-800">🏫 ${c.name} <span class="text-[10px] text-slate-400">@${c.username}</span></div>
+          <div class="text-[10px] text-slate-500">Haqq: ${c.subscriptionFee} AZN/ay · Sınaq: ${c.trialExpiresAt ? new Date(c.trialExpiresAt).toLocaleDateString('az-AZ') : '—'} · Ödənilib: ${c.subscriptionPaidUntil ? new Date(c.subscriptionPaidUntil).toLocaleDateString('az-AZ') : '—'} · Qalıb: ${c.daysLeft !== null ? c.daysLeft + ' gün' : '—'}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="px-2 py-1 rounded-full text-[10px] font-bold ${c.activeNow ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${c.activeNow ? 'Aktiv' : 'Ödənilməyib'}</span>
+          <button onclick="payCourseAdmin('${c.id}')" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold">Ödəniş qeyd et</button>
+          <button onclick="editCourseAdmin('${c.id}', ${c.subscriptionFee})" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">Haqqı dəyiş</button>
+        </div>
+      </div>`).join('') : '<p class="text-slate-400 text-center py-4">Hələ kurs yoxdur.</p>';
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">Kurslar yüklənmədi.</p>';
+  }
+}
+
+async function createCourseAdmin() {
+  const payload = {
+    name: document.getElementById('newCourseName')?.value || '',
+    username: document.getElementById('newCourseUsername')?.value || '',
+    password: document.getElementById('newCoursePassword')?.value || '',
+    subscriptionFee: Number(document.getElementById('newCourseFee')?.value) || 0,
+    trialDays: Number(document.getElementById('newCourseTrial')?.value) || 0
+  };
+
+  try {
+    const res = await fetch('/api/admin/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Kurs yaradılmadı');
+
+    alert('Kurs yaradıldı. Giriş: /kurs');
+    document.getElementById('newCourseName').value = '';
+    document.getElementById('newCourseUsername').value = '';
+    document.getElementById('newCoursePassword').value = '';
+    loadAdminCourses();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function payCourseAdmin(courseId) {
+  const months = Number(prompt('Neçə ay üçün ödəniş qeyd olunsun? (1-12)', '1'));
+  if (!(months > 0)) return;
+
+  try {
+    const res = await fetch(`/api/admin/courses/${courseId}/pay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ months })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Alınmadı');
+
+    alert(`Ödəniş qeyd olundu: ${data.amount} AZN`);
+    loadAdminCourses();
+    loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function editCourseAdmin(courseId, currentFee) {
+  const value = prompt('Aylıq abunə haqqı (AZN):', String(currentFee || 0));
+  if (value === null) return;
+  const fee = Number(value);
+  if (!(fee >= 0)) return alert('Məbləğ düzgün deyil');
+
+  try {
+    const res = await fetch(`/api/admin/courses/${courseId}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscriptionFee: fee })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yenilənmədi');
+    loadAdminCourses();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
   }
 }
 

@@ -138,6 +138,29 @@ function switchTab(tabId) {
 async function loadTeacherData() {
   await Promise.all([loadGroups(), loadStudents(), loadResults()]);
   loadTeacherNotifs();
+  loadTeacherCoursesSelect();
+}
+
+async function loadTeacherCoursesSelect() {
+  if (!activeTeacher) return;
+
+  try {
+    const res = await fetch(`/api/teacher/courses?teacherId=${activeTeacher.id}`);
+    const data = await res.json();
+    const list = data.courses || [];
+    const wrap = document.getElementById('newGroupCourseWrap');
+    const sel = document.getElementById('modalGroupCourse');
+    if (!wrap || !sel) return;
+
+    if (!list.length) {
+      wrap.classList.add('hidden');
+      return;
+    }
+
+    sel.innerHTML = '<option value="">Şəxsi (kurs yoxdur)</option>' +
+      list.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    wrap.classList.remove('hidden');
+  } catch (e) { /* sus */ }
 }
 
 // -------------------------------------------------------------
@@ -2742,7 +2765,8 @@ async function saveNewGroup() {
       lng: activeTeacher.lng !== undefined ? activeTeacher.lng : null,
       isPublic: !!document.getElementById('modalGroupIsPublic')?.checked,
       paymentMode: document.getElementById('modalGroupPaymentMode')?.value || 'advance',
-      paymentDueDay: Number(document.getElementById('modalGroupDueDay')?.value) || 5
+      paymentDueDay: Number(document.getElementById('modalGroupDueDay')?.value) || 5,
+      courseId: document.getElementById('modalGroupCourse')?.value || null
     })
   });
 
