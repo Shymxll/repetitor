@@ -1091,12 +1091,99 @@ app.post('/api/course/:id/pay-online', async (req, res) => {
 app.post('/api/course/login', (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '').trim();
+
   const course = getCourseList().find(c => String(c.username).toLowerCase() === username && c.active !== false);
-  if (!course || String(course.password) !== password) {
-    return res.status(401).json({ success: false, message: 'Nikneym və ya şifrə yanlışdır' });
+  if (course && String(course.password) === password) {
+    const token = signAuth({ role: 'course', courseId: course.id, username: course.username });
+    return res.json({ success: true, token, course: coursePublic(course) });
   }
-  const token = signAuth({ role: 'course', courseId: course.id, username: course.username });
-  res.json({ success: true, token, course: coursePublic(course) });
+
+  // Kurs işçisi (kassir/köməkçi)
+  const settings = db.getSettings() || {};
+  const staffList = Array.isArray(settings.courseStaff) ? settings.courseStaff : [];
+  const staff = staffList.find(s => String(s.username).toLowerCase() === username && s.active !== false && String(s.password) === password);
+  if (staff) {
+    const owner = getCourseList().find(c => c.id === staff.courseId);
+    if (!owner) return res.status(401).json({ success: false, message: 'Kurs tapılmadı' });
+
+    const token = signAuth({ role: 'course_staff', courseId: owner.id, staffId: staff.id, username: staff.username });
+    return res.json({
+      success: true,
+      token,
+      course: coursePublic(owner),
+      staff: { id: staff.id, name: staff.name, permissions: staff.permissions || [] }
+    });
+  }
+
+  return res.status(401).json({ success: false, message: 'Nikneym və ya şifrə yanlışdır' });
+});
+
+app.get('/api/course/:id/staff', (req, res) => {
+  const settings = db.getSettings() || {};
+  const list = (Array.isArray(settings.courseStaff) ? settings.courseStaff : [])
+    .filter(s => s.courseId === req.params.id)
+    .map(s => ({ id: s.id, name: s.name, username: s.username, permissions: s.permissions || [], active: s.active !== false }));
+  res.json({ success: true, staff: list });
+});
+
+app.post('/api/course/:id/staff', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '').trim();
+  const permissions = Array.isArray(req.body.permissions) ? req.body.permissions : [];
+
+  if (!name || !username) return res.status(400).json({ success: false, message: 'Ad və nikneym tələb olunur' });
+  if (!isStrongPassword(password)) return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+
+  const settings = db.getSettings() || {};
+  const staffList = Array.isArray(settings.courseStaff) ? settings.courseStaff : [];
+  if (staffList.some(s => String(s.username).toLowerCase() === username)) {
+    return res.status(400).json({ success: false, message: 'Bu nikneym artıq işçi kimi mövcuddur' });
+  }
+  if (getCourseList().some(c => String(c.username).toLowerCase() === username)) {
+    return res.status(400).json({ success: false, message: 'Bu nikneym kurs tərəfindən tutulub' });
+  }
+
+  const member = {
+    id: `staff_${Date.now()}`,
+    courseId: req.params.id,
+    name,
+    username,
+    password,
+    permissions,
+    active: true,
+    createdAt: new Date().toISOString()
+  };
+
+  staffList.push(member);
+  db.updateSettings({ courseStaff: staffList });
+  res.json({ success: true, staff: { id: member.id, name, username, permissions } });
+});
+
+app.post('/api/course/:id/staff/:staffId/update', (req, res) => {
+  const settings = db.getSettings() || {};
+  const staffList = Array.isArray(settings.courseStaff) ? settings.courseStaff : [];
+  const member = staffList.find(s => s.courseId === req.params.id && s.id === req.params.staffId);
+  if (!member) return res.status(404).json({ success: false, message: 'İşçi tapılmadı' });
+
+  if (Array.isArray(req.body.permissions)) member.permissions = req.body.permissions;
+  if (req.body.active !== undefined) member.active = !!req.body.active;
+  if (req.body.name !== undefined) member.name = String(req.body.name).trim();
+  if (req.body.password && String(req.body.password).trim()) {
+    if (!isStrongPassword(req.body.password)) return res.status(400).json({ success: false, message: passwordPolicyMessage() });
+    member.password = String(req.body.password).trim();
+  }
+
+  db.updateSettings({ courseStaff: staffList });
+  res.json({ success: true });
+});
+
+app.post('/api/course/:id/staff/:staffId/remove', (req, res) => {
+  const settings = db.getSettings() || {};
+  const staffList = (Array.isArray(settings.courseStaff) ? settings.courseStaff : [])
+    .filter(s => !(s.courseId === req.params.id && s.id === req.params.staffId));
+  db.updateSettings({ courseStaff: staffList });
+  res.json({ success: true });
 });
 
 app.get('/api/course/:id', (req, res) => {

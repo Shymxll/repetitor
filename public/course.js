@@ -1,5 +1,40 @@
 let course = null;
 
+function getStaff() {
+  try {
+    const raw = localStorage.getItem('course_staff');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function isStaff() {
+  return !!getStaff();
+}
+
+function can(perm) {
+  const staff = getStaff();
+  if (!staff) return true;
+  return Array.isArray(staff.permissions) && staff.permissions.includes(perm);
+}
+
+function applyStaffPermissions() {
+  const staff = getStaff();
+  if (!staff) return;
+
+  const hide = (id, show) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', !show);
+  };
+
+  hide('teachersCard', can('teachers_manage'));
+  hide('studentsCard', can('students_view') || can('payments_view'));
+  hide('financeCard', can('finance_view'));
+  hide('staffCard', can('staff_manage'));
+
+  const payBtn = document.getElementById('paySubBtn');
+  if (payBtn) payBtn.classList.add('hidden');
+}
+
 function courseId() {
   return course ? course.id : '';
 }
@@ -13,6 +48,7 @@ function courseFetch(url, options) {
 function logoutCourse() {
   localStorage.removeItem('course_token');
   localStorage.removeItem('course_data');
+  localStorage.removeItem('course_staff');
   location.href = '/course-login';
 }
 
@@ -41,9 +77,11 @@ async function initCourse() {
 
   document.getElementById('courseHeaderName').innerText = course.name;
   renderCourseSubscription();
-  loadCourseTeachers();
-  loadCourseStudents();
-  loadCourseFinance();
+  applyStaffPermissions();
+  if (can('teachers_manage')) loadCourseTeachers();
+  if (can('students_view') || can('payments_view')) loadCourseStudents();
+  if (can('finance_view')) loadCourseFinance();
+  if (can('staff_manage')) loadCourseStaff();
 }
 
 async function loadCourseFinance() {
@@ -171,7 +209,7 @@ function renderCourseSubscription() {
         <div class="text-sm text-slate-500 mt-0.5">Sınaq: ${trial} · Ödənilib: ${until}${course.daysLeft !== null ? ' · Qalıb: ' + course.daysLeft + ' gün' : ''}</div>
       </div>
       <div class="flex flex-col items-end gap-2">
-        <button onclick="payCourseOnline()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-extrabold">💳 Abunəni ödə</button>
+        <button id="paySubBtn" onclick="payCourseOnline()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-extrabold">💳 Abunəni ödə</button>
         <div class="text-[11px] text-slate-400">və ya admin təsdiqi ilə</div>
       </div>
     </div>`;
@@ -209,6 +247,145 @@ async function refreshCourseInfo() {
       renderCourseSubscription();
     }
   } catch (e) { /* sus */ }
+}
+
+const STAFF_PERMS = [
+  { k: 'students_view', l: 'Şagirdləri gör' },
+  { k: 'payments_view', l: 'Ödənişləri gör' },
+  { k: 'payments_record', l: 'Ödəniş qeyd et' },
+  { k: 'finance_view', l: 'Mühasibatı gör' },
+  { k: 'expenses_manage', l: 'Xərc idarə et' },
+  { k: 'teachers_manage', l: 'Müəllimləri idarə et' },
+  { k: 'staff_manage', l: 'İşçiləri idarə et' }
+];
+
+function staffPermLabels(perms) {
+  return (perms || []).map(p => (STAFF_PERMS.find(x => x.k === p) || {}).l || p).join(', ') || '—';
+}
+
+async function loadCourseStaff() {
+  const box = document.getElementById('staffList');
+  if (!box) return;
+
+  try {
+    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
+    const data = await res.json();
+    const list = data.staff || [];
+
+    box.innerHTML = list.length ? list.map(s => `
+      <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-slate-800 text-sm">${esc(s.name)} <span class="text-xs text-slate-400">@${esc(s.username)}</span></div>
+          <div class="text-xs text-slate-500">İcazələr: ${esc(staffPermLabels(s.permissions))}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="copyStaffLink()" class="px-2 py-1 bg-slate-100 rounded-lg text-[10px] font-bold">🔗 Link</button>
+          <button onclick="openStaffPermModal('${s.id}', '${esc(s.name)}', '${esc(s.username)}')" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">✏️ İcazələr</button>
+          <button onclick="removeCourseStaff('${s.id}')" class="px-2 py-1 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">Sil</button>
+        </div>
+      </div>`).join('') : '<p class="text-slate-400 text-center py-3">Hələ işçi yoxdur.</p>';
+  } catch (e) {
+    box.innerHTML = '<p class="text-rose-500">İşçilər yüklənmədi.</p>';
+  }
+}
+
+async function addCourseStaff() {
+  const msg = document.getElementById('staffMsg');
+  msg.classList.add('hidden');
+
+  const permissions = Array.from(document.querySelectorAll('.staffPerm:checked')).map(cb => cb.value);
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/staff`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('staffName').value,
+        username: document.getElementById('staffUsername').value,
+        password: document.getElementById('staffPassword').value,
+        permissions
+      })
+    });
+    const data = await res.json();
+    if (!data.success) {
+      msg.innerText = data.message || 'Yaradılmadı';
+      msg.classList.remove('hidden');
+      return;
+    }
+
+    document.getElementById('staffName').value = '';
+    document.getElementById('staffUsername').value = '';
+    document.getElementById('staffPassword').value = '';
+    alert('İşçi yaradıldı. Giriş linki: https://repetitor.avasu.org/kurs');
+    loadCourseStaff();
+  } catch (e) {
+    msg.innerText = 'Xəta: ' + e.message;
+    msg.classList.remove('hidden');
+  }
+}
+
+function copyStaffLink() {
+  const url = 'https://repetitor.avasu.org/kurs';
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => alert('Link kopyalandı: ' + url)).catch(() => alert(url));
+  } else {
+    alert(url);
+  }
+}
+
+async function removeCourseStaff(staffId) {
+  if (!confirm('İşçi silinsin?')) return;
+  await courseFetch(`/api/course/${encodeURIComponent(courseId())}/staff/${encodeURIComponent(staffId)}/remove`, { method: 'POST', body: '{}' });
+  loadCourseStaff();
+}
+
+async function openStaffPermModal(staffId, name, username) {
+  let staff = null;
+  try {
+    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
+    const data = await res.json();
+    staff = (data.staff || []).find(x => x.id === staffId);
+  } catch (e) { /* sus */ }
+  if (!staff) return alert('İşçi tapılmadı');
+
+  const old = document.getElementById('staffPermModal');
+  if (old) old.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'staffPermModal';
+  wrap.className = 'fixed inset-0 z-[999] bg-slate-900/50 flex items-center justify-center p-4';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3 shadow-2xl border border-slate-200">
+      <div class="text-sm font-extrabold text-slate-900">✏️ ${esc(name)} <span class="text-xs text-slate-400">@${esc(username)}</span></div>
+      <div class="space-y-1.5 text-xs">
+        ${STAFF_PERMS.map(p => `<label class="flex items-center gap-2"><input type="checkbox" class="editStaffPerm" value="${p.k}" ${(staff.permissions || []).includes(p.k) ? 'checked' : ''}> ${p.l}</label>`).join('')}
+      </div>
+      <div class="space-y-1">
+        <label class="text-[11px] font-bold text-slate-600">Yeni şifrə (dəyişmək istəsəniz)</label>
+        <input id="editStaffPassword" placeholder="Boş buraxsanız dəyişməz" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-mono">
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveStaffPerms('${staffId}')" class="flex-1 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Yadda saxla</button>
+        <button onclick="document.getElementById('staffPermModal')?.remove()" class="px-3 py-2 bg-slate-100 rounded-xl text-xs font-bold">Bağla</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+}
+
+async function saveStaffPerms(staffId) {
+  const permissions = Array.from(document.querySelectorAll('.editStaffPerm:checked')).map(cb => cb.value);
+  const password = document.getElementById('editStaffPassword')?.value || '';
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/staff/${encodeURIComponent(staffId)}/update`, {
+      method: 'POST',
+      body: JSON.stringify({ permissions, password })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yadda saxlanmadı');
+    document.getElementById('staffPermModal')?.remove();
+    loadCourseStaff();
+  } catch (e) { alert('Xəta: ' + e.message); }
 }
 
 async function loadCourseTeachers() {
@@ -315,7 +492,7 @@ async function loadCourseStudents() {
           <div class="text-right">
             <div class="text-sm font-extrabold ${(s.paymentStatus && s.paymentStatus.debtAmount > 0) ? 'text-rose-600' : 'text-emerald-600'}">${esc(s.paymentStatus ? s.paymentStatus.statusLabel : '—')}</div>
             ${s.paymentStatus ? `<div class="text-xs text-slate-600 font-semibold">📅 Bu ay: ${s.paymentStatus.monthHeldLessons || 0}/${s.paymentStatus.monthTotalLessons || s.paymentStatus.remainingLessons || 0} bitib · Qalan: ${s.paymentStatus.remainingLessons || 0} dərs · Ödənilib: ${Number(s.paymentStatus.totalAmountPaid || 0).toFixed(2)} AZN</div>` : ''}
-            <button onclick="recordCoursePayment('${s.id}')" class="mt-1 px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">Ödəniş qeyd et</button>
+            ${can('payments_record') ? `<button onclick="recordCoursePayment('${s.id}')" class="mt-1 px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">Ödəniş qeyd et</button>` : ''}
           </div>
         </div>
       </div>`).join('') : '<p class="text-slate-400 text-center py-4">Kurs qrupunda şagird yoxdur.</p>';

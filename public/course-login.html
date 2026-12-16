@@ -92,6 +92,8 @@
 
         localStorage.setItem('course_token', data.token);
         localStorage.setItem('course_data', JSON.stringify(data.course));
+        if (data.staff) localStorage.setItem('course_staff', JSON.stringify(data.staff));
+        else localStorage.removeItem('course_staff');
         location.href = '/course.html';
       } catch (err) {
         msg.innerText = 'Xəta: ' + err.message;
