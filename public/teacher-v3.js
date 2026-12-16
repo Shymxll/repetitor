@@ -183,7 +183,9 @@
                 ? `Dərs sayı ilə: ${pay.perLessonPrice || 10} AZN/dərs`
                 : `Aylıq: ${pay.feeAmount || 80} AZN (${pay.lessonsPerCycle || 8} dərs)`}</div>
               <div class="text-[10px] text-slate-400">Ödənilib: <span class="font-bold text-slate-700">${pay.totalAmountPaid || 0} AZN</span></div>
-              <button onclick="openPaymentModal('${s.id}')" class="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[10px] inline-flex items-center gap-1 border border-indigo-200 transition">💳 Ödəniş</button>
+              ${grp && grp.courseId
+                ? `<button disabled title="Bu qrup kursa aiddir — ödənişi kurs kabinetindən edin" class="px-2 py-0.5 bg-slate-100 text-slate-400 font-bold rounded text-[10px] inline-flex items-center gap-1 border border-slate-200 cursor-not-allowed">🔒 Ödəniş (kurs)</button>`
+                : `<button onclick="openPaymentModal('${s.id}')" class="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[10px] inline-flex items-center gap-1 border border-indigo-200 transition">💳 Ödəniş</button>`}
             </div>
           </td>
           <td class="py-3 px-4">

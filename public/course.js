@@ -200,7 +200,10 @@ async function loadCourseTeachers() {
           <div class="font-bold text-slate-800">${esc(t.name)} <span class="text-[10px] text-slate-400">@${esc(t.username)}</span></div>
           <div class="text-[10px] text-slate-500">${esc(t.subject || '')} · ${t.payType === 'salary' ? 'Maaş: ' + t.payValue + ' AZN' : 'Faiz: ' + t.payValue + '%'}</div>
         </div>
-        <button onclick="removeCourseTeacher('${t.teacherId}')" class="px-2 py-1 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">Çıxar</button>
+        <div class="flex items-center gap-1.5">
+          <button onclick="editCourseTeacher('${t.teacherId}', '${t.username}', '${t.payType}', ${Number(t.payValue) || 0})" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">✏️ Redaktə</button>
+          <button onclick="removeCourseTeacher('${t.teacherId}')" class="px-2 py-1 bg-rose-50 text-rose-600 rounded-lg text-[10px] font-bold">Çıxar</button>
+        </div>
       </div>`).join('') : '<p class="text-slate-400 text-center py-4">Hələ müəllim yoxdur.</p>';
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
@@ -239,6 +242,27 @@ async function addCourseTeacher() {
   }
 }
 
+async function editCourseTeacher(teacherId, username, payType, payValue) {
+  const type = prompt('Ödəniş növü: faiz üçün "percent", maaş üçün "salary" yazın:', payType === 'salary' ? 'salary' : 'percent');
+  if (type === null) return;
+  const value = prompt('Dəyər (faiz % və ya maaş AZN):', String(payValue || 0));
+  if (value === null) return;
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/teachers`, {
+      method: 'POST',
+      body: JSON.stringify({
+        username,
+        payType: type === 'salary' ? 'salary' : 'percent',
+        payValue: Number(value) || 0
+      })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Yenilənmədi');
+    loadCourseTeachers();
+  } catch (e) { alert('Xəta: ' + e.message); }
+}
+
 async function removeCourseTeacher(teacherId) {
   if (!confirm('Müəllim kursdan çıxarılsın?')) return;
   await courseFetch(`/api/course/${encodeURIComponent(courseId())}/teachers/${encodeURIComponent(teacherId)}/remove`, { method: 'POST', body: '{}' });
@@ -264,6 +288,7 @@ async function loadCourseStudents() {
           </div>
           <div class="text-right">
             <div class="text-[10px] font-bold ${(s.paymentStatus && s.paymentStatus.debtAmount > 0) ? 'text-rose-600' : 'text-emerald-600'}">${esc(s.paymentStatus ? s.paymentStatus.statusLabel : '—')}</div>
+            ${s.paymentStatus ? `<div class="text-[10px] text-slate-500">📅 Bu ay: ${s.paymentStatus.monthHeldLessons || 0}/${s.paymentStatus.monthTotalLessons || s.paymentStatus.remainingLessons || 0} bitib · Qalan: ${s.paymentStatus.remainingLessons || 0} dərs · Ödənilib: ${Number(s.paymentStatus.totalAmountPaid || 0).toFixed(2)} AZN</div>` : ''}
             <button onclick="recordCoursePayment('${s.id}')" class="mt-1 px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">Ödəniş qeyd et</button>
           </div>
         </div>
