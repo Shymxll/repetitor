@@ -5162,7 +5162,8 @@ app.get('/api/teacher/finance', (req, res) => {
   const coursePayoutTotal = round2(coursePayouts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
   const income = round2(positives.reduce((a, l) => a + (Number(l.amount) || 0), 0) + coursePayoutTotal);
   const spent = round2(Math.abs(negatives.reduce((a, l) => a + (Number(l.amount) || 0), 0)));
-  const cash = round2(Number((dbData.teachers || []).find(t => t.id === teacherId)?.walletBalance) || (income - spent));
+  const walletBalanceVal = Number((dbData.teachers || []).find(t => t.id === teacherId)?.walletBalance);
+  const cash = round2(Number.isFinite(walletBalanceVal) ? walletBalanceVal : (income - spent - coursePayoutTotal));
 
   const month = new Date().toISOString().slice(0, 7);
   const monthIncome = round2(positives
@@ -5208,7 +5209,7 @@ app.get('/api/teacher/finance', (req, res) => {
 
   const cashIncome = round2(payments
     .filter(p => (p.method || 'cash') !== 'card')
-    .reduce((a, p) => a + (Number(p.amount) || 0), 0));
+    .reduce((a, p) => a + (Number(p.amount) || 0), 0) + coursePayoutTotal);
   const cashSpent = round2(expenses
     .filter(e => (e.payMethod || 'cash') === 'cash')
     .reduce((a, e) => a + (Number(e.amount) || 0), 0));
