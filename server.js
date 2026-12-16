@@ -1029,6 +1029,65 @@ app.post('/api/course/register', (req, res) => {
   res.json({ success: true, token, course: coursePublic(course) });
 });
 
+app.post('/api/course/:id/pay-online', async (req, res) => {
+  const months = Math.min(12, Math.max(1, Number(req.body.months) || 1));
+  const list = getCourseList();
+  const course = list.find(c => c.id === req.params.id);
+  if (!course) return res.status(404).json({ success: false, message: 'Kurs tapılmadı' });
+
+  const settings = db.getSettings() || {};
+  if (!settings.epointEnabled || !settings.epointPublicKey) {
+    return res.status(400).json({
+      success: false,
+      code: 'EPOINT_NOT_CONFIGURED',
+      message: 'Onlayn ödəniş hələ aktiv deyil. Admin Epoint açarını əlavə etməlidir.'
+    });
+  }
+
+  const info = coursePublic(course);
+  const amount = round2((Number(info.monthlyTotal) || 0) * months);
+  if (amount <= 0) {
+    return res.status(400).json({ success: false, message: 'Ödəniləcək məbləğ yoxdur (müəllim sayı 0 ola bilər).' });
+  }
+
+  const orderId = `course_${course.id}_${Date.now()}`;
+
+  if (!db.subscriptionTransactions) db.subscriptionTransactions = [];
+  const dbData = db.getDb();
+  if (!dbData.subscriptionTransactions) dbData.subscriptionTransactions = [];
+  dbData.subscriptionTransactions.unshift({
+    id: orderId,
+    courseId: course.id,
+    teacherId: course.id,
+    teacherName: course.name,
+    amount,
+    months,
+    type: 'course_subscription',
+    status: 'pending',
+    createdAt: new Date().toISOString()
+  });
+  db.saveDb(dbData);
+
+  try {
+    const result = await createEpointPayment(req, {
+      amount,
+      orderId,
+      description: `${course.name} — kurs abunəliyi (${months} ay)`
+    });
+
+    const data = result.data || {};
+    const payUrl = data.redirect_url || data.redirectUrl || data.payment_url || data.url;
+
+    if (!result.ok || !payUrl) {
+      return res.status(502).json({ success: false, message: data.message || data.error || 'Epoint ödəniş linki alınmadı.' });
+    }
+
+    res.json({ success: true, orderId, payUrl, amount });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Epoint xətası: ' + e.message });
+  }
+});
+
 app.post('/api/course/login', (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '').trim();
@@ -5443,7 +5502,20 @@ app.post('/api/epoint/callback', (req, res) => {
     txn.paidAt = new Date().toISOString();
 
     const teacher = (dbData.teachers || []).find(t => t.id === txn.teacherId);
-    if (teacher) {
+
+    if (txn.type === 'course_subscription') {
+      const list = getCourseList();
+      const course = list.find(c => c.id === txn.courseId);
+      if (course) {
+        const baseTs = Math.max(
+          new Date(course.subscriptionPaidUntil || 0).getTime(),
+          new Date(course.trialExpiresAt || 0).getTime(),
+          Date.now()
+        );
+        course.subscriptionPaidUntil = new Date(baseTs + (Number(txn.months) || 1) * 30 * 86400000).toISOString();
+        saveCourseList(list);
+      }
+    } else if (teacher) {
       if (txn.type === 'topup') {
         // Yalnız kassaya balans artırma
         teacher.walletBalance = round2((teacher.walletBalance || 0) + (Number(txn.amount) || 0));

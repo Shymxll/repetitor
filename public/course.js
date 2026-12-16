@@ -167,10 +167,36 @@ function renderCourseSubscription() {
       <div>
         <div class="text-[11px] font-bold text-slate-500 uppercase">Kurs abunəliyi</div>
         <div class="text-xl font-extrabold ${active ? 'text-emerald-700' : 'text-rose-700'}">${active ? 'Aktiv' : 'Bitib / ödənilməyib'}</div>
-        <div class="text-[11px] text-slate-500 mt-1">Aylıq: <b>${course.perTeacherFee || 0} AZN / müəllim × ${course.teacherCount || 0} müəllim = ${course.monthlyTotal || 0} AZN</b> · Sınaq: ${trial} · Ödənilib: ${until}${course.daysLeft !== null ? ' · Qalıb: ' + course.daysLeft + ' gün' : ''}</div>
+        <div class="text-sm text-slate-700 mt-1">Aylıq: <b>${course.perTeacherFee || 0} AZN / müəllim × ${course.teacherCount || 0} müəllim = ${course.monthlyTotal || 0} AZN</b></div>
+        <div class="text-sm text-slate-500 mt-0.5">Sınaq: ${trial} · Ödənilib: ${until}${course.daysLeft !== null ? ' · Qalıb: ' + course.daysLeft + ' gün' : ''}</div>
       </div>
-      <div class="text-[11px] text-slate-400">Abunə ödənişi platforma admini tərəfindən qeyd olunur.</div>
+      <div class="flex flex-col items-end gap-2">
+        <button onclick="payCourseOnline()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-extrabold">💳 Abunəni ödə</button>
+        <div class="text-[11px] text-slate-400">və ya admin təsdiqi ilə</div>
+      </div>
     </div>`;
+}
+
+async function payCourseOnline() {
+  const months = Number(prompt('Neçə ay üçün ödəniş? (1-12)', '1'));
+  if (!(months > 0)) return;
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/pay-online`, {
+      method: 'POST',
+      body: JSON.stringify({ months })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Ödəniş başladılmadı');
+
+    if (data.payUrl) {
+      location.href = data.payUrl;
+      return;
+    }
+    alert('Ödəniş linki alınmadı.');
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
 }
 
 async function refreshCourseInfo() {
@@ -280,16 +306,16 @@ async function loadCourseStudents() {
     const list = data.students || [];
 
     box.innerHTML = list.length ? list.map(s => `
-      <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-        <div class="flex items-center justify-between gap-2">
+      <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="font-bold text-slate-800">${esc(s.name)}</div>
-            <div class="text-[10px] text-slate-500">${esc(s.groupName || '')} · ${esc(s.teacherName || '')}</div>
+            <div class="font-bold text-slate-800 text-sm">${esc(s.name)}</div>
+            <div class="text-xs text-slate-500">${esc(s.groupName || '')} · ${esc(s.teacherName || '')}</div>
           </div>
           <div class="text-right">
-            <div class="text-[10px] font-bold ${(s.paymentStatus && s.paymentStatus.debtAmount > 0) ? 'text-rose-600' : 'text-emerald-600'}">${esc(s.paymentStatus ? s.paymentStatus.statusLabel : '—')}</div>
-            ${s.paymentStatus ? `<div class="text-[10px] text-slate-500">📅 Bu ay: ${s.paymentStatus.monthHeldLessons || 0}/${s.paymentStatus.monthTotalLessons || s.paymentStatus.remainingLessons || 0} bitib · Qalan: ${s.paymentStatus.remainingLessons || 0} dərs · Ödənilib: ${Number(s.paymentStatus.totalAmountPaid || 0).toFixed(2)} AZN</div>` : ''}
-            <button onclick="recordCoursePayment('${s.id}')" class="mt-1 px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold">Ödəniş qeyd et</button>
+            <div class="text-sm font-extrabold ${(s.paymentStatus && s.paymentStatus.debtAmount > 0) ? 'text-rose-600' : 'text-emerald-600'}">${esc(s.paymentStatus ? s.paymentStatus.statusLabel : '—')}</div>
+            ${s.paymentStatus ? `<div class="text-xs text-slate-600 font-semibold">📅 Bu ay: ${s.paymentStatus.monthHeldLessons || 0}/${s.paymentStatus.monthTotalLessons || s.paymentStatus.remainingLessons || 0} bitib · Qalan: ${s.paymentStatus.remainingLessons || 0} dərs · Ödənilib: ${Number(s.paymentStatus.totalAmountPaid || 0).toFixed(2)} AZN</div>` : ''}
+            <button onclick="recordCoursePayment('${s.id}')" class="mt-1 px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">Ödəniş qeyd et</button>
           </div>
         </div>
       </div>`).join('') : '<p class="text-slate-400 text-center py-4">Kurs qrupunda şagird yoxdur.</p>';
