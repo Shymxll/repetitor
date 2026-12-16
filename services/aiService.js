@@ -193,7 +193,7 @@ Yalnız JSON qaytar: {"passages":[{"id":"p1","title":"Başlıq","text":"tam mət
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${orKey}`,
-          'HTTP-Referer': 'https://repetitor.avasu.org',
+          'HTTP-Referer': 'https://repetitorai.com',
           'X-Title': 'RepetitorAI'
         },
         body: JSON.stringify({
@@ -593,7 +593,7 @@ async function analyzeSubmissionWithAI({ assignment, studentAnswers = {}, evalua
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${orKey}`,
-          'HTTP-Referer': 'https://repetitor.avasu.org',
+          'HTTP-Referer': 'https://repetitorai.com',
           'X-Title': 'RepetitorAI'
         },
         body: JSON.stringify({
@@ -1828,7 +1828,7 @@ function generateComprehensiveStudentProfile({ student, submissions = [], assign
 function buildParentWhatsAppMessage({ teacher, student, group, recentSubmission, paymentStatus, baseUrl, rankInfo }) {
   const parentName = student.parentName || "Valideyn";
   const studentName = student.name;
-  const publicBase = String(baseUrl || 'https://repetitor.avasu.org').replace(/\/$/, '');
+  const publicBase = String(baseUrl || 'https://repetitorai.com').replace(/\/$/, '');
   const scoreText = recentSubmission ? `${recentSubmission.score}/${recentSubmission.maxScore} (${recentSubmission.percentage}%)` : "İştirak edilib";
   const moodText = recentSubmission?.psychologicalStatus?.moodLabel || "Normal";
   const rankText = rankInfo && rankInfo.rank ? `\n🏆 Qrupda yeri: ${rankInfo.rank}/${rankInfo.groupSize}` : '';
