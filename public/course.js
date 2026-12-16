@@ -126,13 +126,22 @@ async function loadCourseFinance() {
     const byTeacher = {};
     (f.byTeacher || []).forEach(t => { byTeacher[t.teacherId] = t; });
 
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const paidThisMonth = {};
+    (f.payouts || []).forEach(p => {
+      if (String(p.createdAt || '').slice(0, 7) === monthKey) {
+        paidThisMonth[p.teacherId] = (Number(paidThisMonth[p.teacherId]) || 0) + (Number(p.amount) || 0);
+      }
+    });
+
     const tBox = document.getElementById('cfTeachers');
     if (tBox) {
       tBox.innerHTML = courseTeachers.map(t => {
         const info = byTeacher[t.teacherId] || { income: 0, paid: 0 };
         const suggested = t.payType === 'salary'
-          ? Number(t.payValue) || 0
-          : Math.round((Number(info.income) || 0) * (Number(t.payValue) || 0)) / 100;
+          ? Math.max(0, (Number(t.payValue) || 0) - (Number(paidThisMonth[t.teacherId]) || 0))
+          : Math.max(0, Math.round((Number(info.income) || 0) * (Number(t.payValue) || 0)) / 100 - (Number(info.paid) || 0));
+        const done = suggested <= 0.009;
 
         return `
           <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
@@ -140,9 +149,24 @@ async function loadCourseFinance() {
               <div class="font-bold text-slate-800">${esc(t.name)}</div>
               <div class="text-[10px] text-slate-500">${t.payType === 'salary' ? 'Maaş: ' + t.payValue + ' AZN' : 'Faiz: ' + t.payValue + '%'} · Gəlir: ${money(info.income)} AZN · Ödənilib: ${money(info.paid)} AZN</div>
             </div>
-            <button onclick="payCourseTeacher('${t.teacherId}', ${suggested})" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Ödəniş et (${money(suggested)})</button>
+            ${done
+              ? `<span class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold">✅ Ödənilib</span>`
+              : `<button onclick="payCourseTeacher('${t.teacherId}', ${suggested}, '${esc(t.name)}')" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold">Ödəniş et (${money(suggested)})</button>`}
           </div>`;
       }).join('') || 'Müəllim yoxdur.';
+    }
+
+    const payoutBox = document.getElementById('cfPayouts');
+    if (payoutBox) {
+      const payouts = f.payouts || [];
+      payoutBox.innerHTML = payouts.length ? payouts.map(p => `
+        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          <span class="truncate">${new Date(p.createdAt).toLocaleDateString('az-AZ')} · ${esc(p.teacherName)}${p.note ? ' · ' + esc(p.note) : ''}</span>
+          <span class="flex items-center gap-2 flex-shrink-0">
+            <b class="text-amber-700">${money(p.amount)} AZN</b>
+            <button onclick="deleteCoursePayout('${p.id}')" title="Səhvən yazılıbsa ləğv et" class="text-rose-500 font-bold">×</button>
+          </span>
+        </div>`).join('') : 'Ödəniş yoxdur.';
     }
   } catch (e) { /* sus */ }
 }
@@ -175,11 +199,12 @@ async function deleteCourseExpense(id) {
   loadCourseFinance();
 }
 
-async function payCourseTeacher(teacherId, suggested) {
-  const value = prompt('Müəllimə ödəniləcək məbləğ (AZN):', Number(suggested || 0).toFixed(2));
+async function payCourseTeacher(teacherId, suggested, teacherName) {
+  const value = prompt(`${teacherName || 'Müəllim'}: ödəniləcək məbləğ (AZN):`, Number(suggested || 0).toFixed(2));
   if (value === null) return;
   const amount = Number(value);
   if (!(amount > 0)) return alert('Məbləğ düzgün deyil');
+  if (!confirm(`${teacherName || 'Müəllim'} müəllimə ${amount.toFixed(2)} AZN ödənilsin?\n\nDüzgündürsə OK, səhvdirsə Cancel.`)) return;
 
   try {
     const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/payouts`, {
@@ -391,6 +416,17 @@ async function saveStaffPerms(staffId) {
     if (!data.success) return alert(data.message || 'Yadda saxlanmadı');
     document.getElementById('staffPermModal')?.remove();
     loadCourseStaff();
+  } catch (e) { alert('Xəta: ' + e.message); }
+}
+
+async function deleteCoursePayout(payoutId) {
+  if (!confirm('Bu ödəniş qeydini ləğv edilsin? Müəllimin malıyyəsindən də silinəcək.')) return;
+
+  try {
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/payouts/${encodeURIComponent(payoutId)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Silinmədi');
+    loadCourseFinance();
   } catch (e) { alert('Xəta: ' + e.message); }
 }
 

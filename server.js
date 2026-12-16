@@ -1417,6 +1417,14 @@ app.post('/api/course/:id/payouts', (req, res) => {
   res.json({ success: true });
 });
 
+app.delete('/api/course/:id/payouts/:payoutId', (req, res) => {
+  const settings = db.getSettings() || {};
+  const list = (Array.isArray(settings.coursePayouts) ? settings.coursePayouts : [])
+    .filter(p => !(p.courseId === req.params.id && p.id === req.params.payoutId));
+  db.updateSettings({ coursePayouts: list });
+  res.json({ success: true });
+});
+
 app.post('/api/course/:id/payment', (req, res) => {
   const { studentId, amount, note, lessonsAdded } = req.body;
   const dbData = db.getDb();
