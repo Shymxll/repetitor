@@ -840,6 +840,14 @@ async function addChildByCode() {
 }
 
 let parentChatTarget = null;
+
+// Valideynin hesabı yoxdur: yazışma üçün linkindəki kod göndərilir
+function parentFetch(url, options) {
+  const code = (typeof activeChildCode !== 'undefined' && activeChildCode) || getUrlCode() || '';
+  const headers = Object.assign({}, (options && options.headers) || {}, { 'X-Parent-Code': encodeURIComponent(code) });
+  return fetch(url, Object.assign({}, options || {}, { headers }));
+}
+
 let parentRecorder = null;
 let parentChunks = [];
 let parentMailCache = [];
@@ -921,7 +929,7 @@ async function loadParentChatMessages() {
   if (!box || !parentChatTarget) return;
 
   try {
-    const res = await fetch(`/api/messages?teacherId=${encodeURIComponent(parentChatTarget.teacherId)}&studentId=${encodeURIComponent(parentChatTarget.studentId)}&channel=parent`);
+    const res = await parentFetch(`/api/messages?teacherId=${encodeURIComponent(parentChatTarget.teacherId)}&studentId=${encodeURIComponent(parentChatTarget.studentId)}&channel=parent`);
     const data = await res.json();
     const messages = (data.messages || []).slice(-40);
 
@@ -947,7 +955,7 @@ async function loadParentChatMessages() {
       box.scrollTop = box.scrollHeight;
     }
 
-    await fetch('/api/messages/mark-read', {
+    await parentFetch('/api/messages/mark-read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -978,7 +986,7 @@ async function sendParentChatMessage() {
   if (!text) return;
 
   try {
-    await fetch('/api/messages', {
+    await parentFetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1045,7 +1053,7 @@ async function sendParentVoice(blob) {
     fd.append('senderName', `${parentChatTarget.parentName} (${parentChatTarget.studentName}-in valideyni)`);
     fd.append('channel', 'parent');
 
-    await fetch('/api/messages/voice', { method: 'POST', body: fd });
+    await parentFetch('/api/messages/voice', { method: 'POST', body: fd });
     loadParentChatMessages();
   } catch (e) {
     alert('Səs göndərilmədi: ' + e.message);

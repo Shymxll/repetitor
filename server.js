@@ -262,6 +262,9 @@ const security = require('./services/security')({ db, verifyAuth });
 app.use(security.scrubResponses);
 app.use(security.guard);
 
+// Yazışma, AI, kitabxana icazələri (services/access.js)
+const access = require('./services/access')({ db, verifyAuth, siblingIds: (...a) => getSiblingStudentIds(...a) });
+
 app.post('/api/admin/login', (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
@@ -738,7 +741,7 @@ app.post('/api/teachers/change-password', (req, res) => {
 // -------------------------------------------------------------
 // KİTABXANA — PDF / şəkil materialları
 // -------------------------------------------------------------
-app.get('/api/library', (req, res) => {
+app.get('/api/library', access.roles(['teacher'], true), (req, res) => {
   const teacherId = req.query.teacherId;
   const settings = db.getSettings() || {};
   const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
@@ -746,7 +749,7 @@ app.get('/api/library', (req, res) => {
   res.json({ success: true, items });
 });
 
-app.post('/api/library/upload', upload.array('files', 10), (req, res) => {
+app.post('/api/library/upload', access.roles(['teacher']), upload.array('files', 10), access.roles(['teacher'], true), (req, res) => {
   const { teacherId, subject, title } = req.body;
   if (!teacherId) return res.status(400).json({ success: false, message: 'teacherId tələb olunur' });
   if (!req.files || !req.files.length) return res.status(400).json({ success: false, message: 'Fayl seçilmədi' });
@@ -776,7 +779,7 @@ app.post('/api/library/upload', upload.array('files', 10), (req, res) => {
   res.json({ success: true, items: created });
 });
 
-app.post('/api/library/:id/update', (req, res) => {
+app.post('/api/library/:id/update', access.ownLibraryItem, (req, res) => {
   const settings = db.getSettings() || {};
   const items = Array.isArray(settings.libraryItems) ? settings.libraryItems : [];
   const item = items.find(x => x.id === req.params.id);
@@ -793,7 +796,7 @@ app.post('/api/library/:id/update', (req, res) => {
   res.json({ success: true, item });
 });
 
-app.post('/api/library/:id/cover', upload.single('cover'), (req, res) => {
+app.post('/api/library/:id/cover', access.ownLibraryItem, upload.single('cover'), (req, res) => {
   if (!req.file) return res.status(400).json({ success: false, message: 'Şəkil seçilmədi' });
   const settings = db.getSettings() || {};
   const items = Array.isArray(settings.libraryItems) ? settings.libraryItems : [];
@@ -805,7 +808,7 @@ app.post('/api/library/:id/cover', upload.single('cover'), (req, res) => {
   res.json({ success: true, coverUrl: item.coverUrl });
 });
 
-app.post('/api/library/send', (req, res) => {
+app.post('/api/library/send', access.roles(['teacher'], true), (req, res) => {
   const { teacherId, groupId, libraryId, pages } = req.body;
   if (!teacherId || !groupId || !libraryId) {
     return res.status(400).json({ success: false, message: 'Müəllim, qrup və material tələb olunur' });
@@ -853,7 +856,7 @@ app.get('/api/student/library', (req, res) => {
   res.json({ success: true, items });
 });
 
-app.delete('/api/library/:id', (req, res) => {
+app.delete('/api/library/:id', access.ownLibraryItem, (req, res) => {
   const settings = db.getSettings() || {};
   const items = (Array.isArray(settings.libraryItems) ? settings.libraryItems : [])
     .filter(x => x.id !== req.params.id);
@@ -2099,13 +2102,13 @@ app.delete('/api/students/:id', (req, res) => {
 // -------------------------------------------------------------
 // DƏSTƏK & MÜƏLLİM-ADMİN MÜRACİƏTLƏRİ
 // -------------------------------------------------------------
-app.get('/api/support/tickets', (req, res) => {
+app.get('/api/support/tickets', access.roles(['teacher'], true), (req, res) => {
   const { teacherId } = req.query;
   const tickets = db.getSupportTickets(teacherId);
   res.json({ success: true, tickets });
 });
 
-app.post('/api/support/tickets', (req, res) => {
+app.post('/api/support/tickets', access.roles(['teacher'], true), (req, res) => {
   const { teacherId, teacherName, subject, message } = req.body;
   if (!teacherId || !message) {
     return res.status(400).json({ success: false, message: "Məlumat çatışmır" });
@@ -2114,7 +2117,7 @@ app.post('/api/support/tickets', (req, res) => {
   res.json({ success: true, ticket });
 });
 
-app.post('/api/support/tickets/:id/reply', (req, res) => {
+app.post('/api/support/tickets/:id/reply', access.roles([]), (req, res) => {
   const { replyText } = req.body;
   const ticket = db.replySupportTicket(req.params.id, replyText);
   if (!ticket) return res.status(404).json({ success: false, message: "Sual tapılmadı" });
@@ -2132,7 +2135,7 @@ function paymentAlertDue(payStatus) {
   return new Date().getDate() >= day;
 }
 
-app.get('/api/notifications', (req, res) => {
+app.get('/api/notifications', access.notifications, (req, res) => {
   const { role, id } = req.query; // role: student, teacher, parent, admin
   const dbData = db.getDb();
   const notifications = [];
@@ -2288,7 +2291,7 @@ app.get('/api/notifications', (req, res) => {
 // -------------------------------------------------------------
 // 6. SÜNİ İNTELLEKTLƏ ŞƏKİLDƏN TEST VƏ YA AI İLƏ SUAL TƏRTİBATI
 // -------------------------------------------------------------
-app.post('/api/ai/extract-tasks', upload.single('bookImage'), async (req, res) => {
+app.post('/api/ai/extract-tasks', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {
     const { instruction, subject } = req.body;
     const imagePath = req.file ? req.file.path : null;
@@ -2311,7 +2314,7 @@ app.post('/api/ai/extract-tasks', upload.single('bookImage'), async (req, res) =
 });
 
 // Cavab kartı şəklindən cavabları oxu
-app.post('/api/ai/extract-answer-key', upload.single('bookImage'), async (req, res) => {
+app.post('/api/ai/extract-answer-key', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {
     const imagePath = req.file ? req.file.path : null;
     const result = await ai.extractAnswerKeyFromImage({ imagePath });
@@ -2411,7 +2414,7 @@ function buildStudentTimingContext(dbData, studentId, assignmentId) {
 }
 
 // Şagirdin imtahan davranışı üzrə AI təhlili
-app.post('/api/ai/behavior', async (req, res) => {
+app.post('/api/ai/behavior', access.roles(['teacher']), async (req, res) => {
   try {
     const body = req.body || {};
     let timingContext = '';
@@ -2431,7 +2434,7 @@ app.post('/api/ai/behavior', async (req, res) => {
 });
 
 // Sualların cavablarını AI ilə ikinci mərhələdə yoxla
-app.post('/api/ai/verify', async (req, res) => {
+app.post('/api/ai/verify', access.roles(['teacher']), async (req, res) => {
   try {
     const { questions, passages, subject } = req.body;
     const result = await ai.verifyQuestionsWithAI({
@@ -2447,7 +2450,7 @@ app.post('/api/ai/verify', async (req, res) => {
 });
 
 // Yalnız mətn / passage çıxarma (mövzu şəkilləri üçün)
-app.post('/api/ai/extract-passages', upload.single('bookImage'), async (req, res) => {
+app.post('/api/ai/extract-passages', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {
     const { subject } = req.body;
     const imagePath = req.file ? req.file.path : null;
@@ -2465,7 +2468,7 @@ app.post('/api/ai/extract-passages', upload.single('bookImage'), async (req, res
 });
 
 // AI ilə adi lövhə şəklini rəqəmsal lövhəyə çevir
-app.post('/api/whiteboard/digitize', upload.single('boardImage'), async (req, res) => {
+app.post('/api/whiteboard/digitize', access.roles(['teacher', 'student']), upload.single('boardImage'), async (req, res) => {
   try {
     const imagePath = req.file ? req.file.path : null;
     const result = await ai.digitizeBoardImage({ imagePath });
@@ -2476,7 +2479,7 @@ app.post('/api/whiteboard/digitize', upload.single('boardImage'), async (req, re
 });
 
 // AI şəkildəki rəsmi özü yenidən çəkir (vektor xətlər)
-app.post('/api/whiteboard/redraw', upload.single('boardImage'), async (req, res) => {
+app.post('/api/whiteboard/redraw', access.roles(['teacher', 'student']), upload.single('boardImage'), async (req, res) => {
   try {
     const imagePath = req.file ? req.file.path : null;
     const result = await ai.redrawBoardImage({ imagePath });
@@ -2487,7 +2490,7 @@ app.post('/api/whiteboard/redraw', upload.single('boardImage'), async (req, res)
 });
 
 // AI açarını yoxla (admin üçün)
-app.post('/api/ai/test', async (req, res) => {
+app.post('/api/ai/test', access.roles([]), async (req, res) => {
   const settings = db.getSettings() || {};
   const key = String(settings.geminiApiKey || '').trim();
 
@@ -2607,7 +2610,7 @@ app.post('/api/ai/test', async (req, res) => {
 });
 
 // AI ilə yeni suallar tərtib etmə
-app.post('/api/ai/generate-questions', async (req, res) => {
+app.post('/api/ai/generate-questions', access.roles(['teacher']), async (req, res) => {
   const { topic, count, referenceQuestions } = req.body;
   const questions = await ai.generateAIQuestionsByTopic({ topic, count: Number(count) || 2, referenceQuestions: referenceQuestions || [] });
   res.json({ success: true, questions });
@@ -2616,7 +2619,7 @@ app.post('/api/ai/generate-questions', async (req, res) => {
 // -------------------------------------------------------------
 // 7. TAPŞIRIQ VƏ İMTAHANLAR (ZAMANLA VƏ SƏRBƏST)
 // -------------------------------------------------------------
-app.get('/api/assignments', (req, res) => {
+app.get('/api/assignments', access.roles(['teacher'], true), (req, res) => {
   const { teacherId, groupId } = req.query;
   res.json({ success: true, assignments: db.getAssignments(teacherId, groupId) });
 });
@@ -2767,7 +2770,7 @@ const HELP_FALLBACKS = {
   ]
 };
 
-app.post('/api/help', async (req, res) => {
+app.post('/api/help', rateLimit(60 * 1000, 40), access.help, async (req, res) => {
   const body = req.body || {};
   const question = String(body.question || '').slice(0, 500);
   const role = ['student', 'parent', 'teacher'].includes(body.role) ? body.role : 'teacher';
@@ -2820,7 +2823,7 @@ app.post('/api/help', async (req, res) => {
   } catch (e) { /* kontekst yoxdur */ }
 
   try {
-    const aiAnswer = await ai.generateHelpAnswer({ question, role, context });
+    const aiAnswer = req.aiAllowed && await ai.generateHelpAnswer({ question, role, context });
     if (aiAnswer) return res.json({ success: true, answer: aiAnswer });
   } catch (e) { /* fallback */ }
 
@@ -3188,7 +3191,7 @@ app.post('/api/student/submit', async (req, res) => {
 // -------------------------------------------------------------
 // 9. ÇAT
 // -------------------------------------------------------------
-app.get('/api/messages', (req, res) => {
+app.get('/api/messages', access.messages, (req, res) => {
   const { teacherId, groupId, studentId, channel } = req.query;
   let messages = db.getMessages({ teacherId, groupId, studentId });
 
@@ -3199,7 +3202,7 @@ app.get('/api/messages', (req, res) => {
   res.json({ success: true, messages });
 });
 
-app.post('/api/messages', (req, res) => {
+app.post('/api/messages', access.messages, (req, res) => {
   const { teacherId, groupId, studentId, sender, senderName, text, channel, type, mediaUrl } = req.body;
   const msg = db.addMessage({
     teacherId,
@@ -3213,14 +3216,14 @@ app.post('/api/messages', (req, res) => {
     mediaUrl: mediaUrl || null
   });
 
-  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail', { studentId });
-  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail', { teacherId });
+  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail');
+  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail');
 
   res.json({ success: true, message: msg });
 });
 
 // Səsli mesaj yükləmə
-app.post('/api/messages/voice', upload.single('audio'), (req, res) => {
+app.post('/api/messages/voice', access.known, upload.single('audio'), access.messages, (req, res) => {
   const { teacherId, groupId, studentId, sender, senderName, channel } = req.body;
   if (!req.file) return res.status(400).json({ success: false, message: 'Səs faylı yoxdur' });
 
@@ -3236,8 +3239,8 @@ app.post('/api/messages/voice', upload.single('audio'), (req, res) => {
     mediaUrl: `/uploads/${req.file.filename}`
   });
 
-  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail', { studentId });
-  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail', { teacherId });
+  if (sender !== 'teacher') sseBroadcast('teacher', teacherId, 'mail');
+  if (sender === 'teacher' && studentId) sseBroadcast('student', studentId, 'mail');
 
   res.json({ success: true, message: msg });
 });
@@ -3298,7 +3301,7 @@ app.get('/api/parent/student/:code', (req, res) => {
   });
 });
 
-app.get('/api/reports/whatsapp', (req, res) => {
+app.get('/api/reports/whatsapp', access.roles(['teacher'], true), (req, res) => {
   const { teacherId, studentId } = req.query;
   const teacher = db.getTeacherById(teacherId);
   const student = db.getStudentByCode(studentId);
@@ -3352,14 +3355,14 @@ app.post('/api/payments', (req, res) => {
   res.json({ success: true, payment, paymentStatus });
 });
 
-app.get('/api/payments/status/:studentId', (req, res) => {
+app.get('/api/payments/status/:studentId', access.ownStudent(req => req.params.studentId), (req, res) => {
   const { groupId } = req.query;
   const paymentStatus = db.getStudentPaymentStatus(req.params.studentId, groupId);
   if (!paymentStatus) return res.status(404).json({ success: false, message: "Məlumat tapılmadı" });
   res.json({ success: true, paymentStatus });
 });
 
-app.get('/api/payments/history/:studentId', (req, res) => {
+app.get('/api/payments/history/:studentId', access.ownStudent(req => req.params.studentId), (req, res) => {
   const payments = db.getPayments({ studentId: req.params.studentId });
   res.json({ success: true, payments });
 });
@@ -3534,7 +3537,7 @@ app.get('/api/attend', (req, res) => {
 });
 
 // Mesajları oxunmuş kimi işarələ
-app.post('/api/messages/mark-read', (req, res) => {
+app.post('/api/messages/mark-read', access.messages, (req, res) => {
   const { teacherId, studentId, groupId, channel, onlyIncoming } = req.body;
   const dbData = db.getDb();
   const now = new Date().toISOString();
@@ -5462,7 +5465,7 @@ app.delete('/api/admin/teachers/:id', (req, res) => {
 // -------------------------------------------------------------
 // 21. DƏRS QİYMƏTLƏNDİRMƏSİ (hazırlıq, davranış, qeyd)
 // -------------------------------------------------------------
-app.post('/api/lesson-evaluations', (req, res) => {
+app.post('/api/lesson-evaluations', access.ownStudent(req => (req.body || {}).studentId), (req, res) => {
   const { studentId, groupId, date, readiness, behavior, note } = req.body;
   if (!studentId) return res.status(400).json({ success: false, message: 'Şagird tələb olunur' });
 
@@ -7089,7 +7092,7 @@ app.get('/api/whiteboard/:room', (req, res) => {
   });
 });
 
-app.post('/api/whiteboard/:room', (req, res) => {
+app.post('/api/whiteboard/:room', access.roles(['teacher', 'student']), (req, res) => {
   const room = String(req.params.room || '').slice(0, 80);
   const board = getWhiteboard(room);
   const incoming = Array.isArray(req.body.strokes) ? req.body.strokes : [];
@@ -7129,7 +7132,7 @@ app.post('/api/whiteboard/:room', (req, res) => {
   res.json({ success: true, seq: board.seq });
 });
 
-app.post('/api/whiteboard/:room/clear', (req, res) => {
+app.post('/api/whiteboard/:room/clear', access.roles(['teacher']), (req, res) => {
   const room = String(req.params.room || '').slice(0, 80);
   whiteboards[room] = { seq: 0, strokes: [] };
   res.json({ success: true });

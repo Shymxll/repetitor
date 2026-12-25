@@ -14,6 +14,12 @@
       return localStorage.getItem('student_token') || localStorage.getItem('auth_token');
     }
 
+    // Lövhə: hansı roldan açılıbsa, onun girişi
+    if (path.indexOf('/whiteboard') === 0) {
+      const asStudent = new URLSearchParams(window.location.search).get('role') === 'student';
+      return localStorage.getItem(asStudent ? 'student_token' : 'teacher_token') || localStorage.getItem('auth_token');
+    }
+
     if (path.indexOf('/yonetim') === 0 || path.indexOf('/admin') === 0) {
       return localStorage.getItem('admin_token') || localStorage.getItem('auth_token');
     }
