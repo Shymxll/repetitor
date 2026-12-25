@@ -101,44 +101,132 @@
     return new XMLSerializer().serializeToString(root);
   }
 
-  // Kitab şəklini ağardır: kölgə, arxa loqo və kağız rəngi gedir, qara xətlər qalır
+  // Sürüşən pəncərədə ən böyük (sign 1) və ya ən kiçik (sign -1) qiymət, üfüqi və şaquli
+  function windowMax(src, w, h, r, sign) {
+    const pass = (from, n, m, step, jump) => {
+      const out = new Float32Array(from.length), q = new Int32Array(n);
+      for (let k = 0; k < m; k++) {
+        const o = k * jump;
+        let head = 0, tail = 0;
+        for (let i = 0; i < n + r; i++) {
+          if (i < n) { const v = sign * from[o + i * step]; while (tail > head && sign * from[o + q[tail - 1] * step] <= v) tail--; q[tail++] = i; }
+          const c = i - r;
+          if (c >= 0) { while (q[head] < c - r) head++; out[o + c * step] = from[o + q[head] * step]; }
+        }
+      }
+      return out;
+    };
+    return pass(pass(src, w, h, 1, w), h, w, w, 1);
+  }
+
+  // Kitab şəklindən yalnız mürəkkəbi götürür. Nazik xətt ətrafındakı kağızla müqayisə olunur, ona görə
+  // solğun xətt də tünd çıxır, kölgə və arxa loqo isə (geniş, hamar sahələr) getmir.
+  function boxBlur(src, w, h, r) {
+    const pass = (from, n, m, step, jump) => {
+      const out = new Float32Array(from.length);
+      for (let k = 0; k < m; k++) {
+        const o = k * jump;
+        let sum = 0, cnt = 0;
+        for (let i = 0; i < n + r; i++) {
+          if (i < n) { sum += from[o + i * step]; cnt++; }
+          if (i - 2 * r - 1 >= 0) { sum -= from[o + (i - 2 * r - 1) * step]; cnt--; }
+          if (i - r >= 0) out[o + (i - r) * step] = sum / cnt;
+        }
+      }
+      return out;
+    };
+    return pass(pass(src, w, h, 1, w), h, w, w, 1);
+  }
+
+  function extractInk(raw, w, h, line) {
+    const gray = boxBlur(raw, w, h, Math.max(1, Math.round(line / 7)));
+    const closed = windowMax(windowMax(gray, w, h, line, 1), w, h, line, -1); // nazik xətlər silinmiş kağız
+    // Dolu sahə (qara üz, kiçik kvadrat): bir üzdən geniş olan kölgə bura düşmür
+    const face = line * 9, around = windowMax(windowMax(gray, w, h, face, 1), w, h, face, -1);
+    const even = boxBlur(raw, w, h, Math.max(1, Math.round(line * .5)));
+    let solid = new Float32Array(w * h);
+    for (let i = 0; i < solid.length; i++) solid[i] = Math.min(1, Math.max(0, ((around[i] - even[i]) / Math.max(30, around[i]) - .3) / .1));
+    const gap = Math.max(1, Math.round(line * .2)), core = Math.max(1, Math.round(line * .55));
+    solid = windowMax(windowMax(solid, w, h, gap, 1), w, h, gap, -1); // çap dənələrinin arası dolur
+    solid = windowMax(windowMax(solid, w, h, core, -1), w, h, core, 1); // xətlər çıxır, yalnız dolu sahə qalır
+    const thin = new Float32Array(w * h), ink = new Float32Array(w * h);
+    for (let i = 0; i < ink.length; i++) thin[i] = (closed[i] - gray[i]) / Math.max(30, closed[i]);
+    const grain = boxBlur(thin, w, h, line * 4); // dənəli yerdə (kölgə) hədd qalxır
+    for (let i = 0; i < ink.length; i++) {
+      const from = .075 + Math.max(0, grain[i] - .025) * 1.1;
+      ink[i] = Math.max(Math.min(1, Math.max(0, (thin[i] - from) / .15)), solid[i]);
+    }
+    return ink;
+  }
+
+  // Bir-birinə bağlı mürəkkəb parçaları
+  function pieces(ink, w, h) {
+    const id = new Int32Array(w * h), list = [null], stack = [];
+    for (let s0 = 0; s0 < ink.length; s0++) {
+      if (id[s0] || ink[s0] < .3) continue;
+      const p = { x1: w, y1: h, x2: 0, y2: 0, n: 0, sum: 0 }, k = list.length;
+      list.push(p); stack.push(s0); id[s0] = k;
+      while (stack.length) {
+        const i = stack.pop(), x = i % w, y = (i - x) / w;
+        p.n++; p.sum += ink[i];
+        if (x < p.x1) p.x1 = x; if (x > p.x2) p.x2 = x; if (y < p.y1) p.y1 = y; if (y > p.y2) p.y2 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy, j = ny * w + nx;
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && !id[j] && ink[j] >= .3) { id[j] = k; stack.push(j); }
+        }
+      }
+    }
+    return { id, list };
+  }
+
   function cleanCrop(file, bbox) {
     return new Promise(resolve => {
       const img = new Image();
       img.onerror = () => resolve(null);
       img.onload = () => {
         try {
-          const [ya, xa, yb, xb] = bbox.map(Number), padX = 12, padY = 18, lim = v => Math.max(0, Math.min(1000, v)) / 1000;
+          const [ya, xa, yb, xb] = (bbox || []).map(Number), lim = v => Math.max(0, Math.min(1000, v)) / 1000;
           if (![ya, xa, yb, xb].every(Number.isFinite) || yb <= ya || xb <= xa) return resolve(null);
-          const X = lim(xa - padX) * img.naturalWidth, Y = lim(ya - padY) * img.naturalHeight;
-          const w0 = lim(xb + padX) * img.naturalWidth - X, h0 = lim(yb + padY) * img.naturalHeight - Y;
-          const k = Math.min(3, 1000 / Math.max(w0, h0)), w = Math.max(8, Math.round(w0 * k)), h = Math.max(8, Math.round(h0 * k));
+          const W = img.naturalWidth, H = img.naturalHeight, more = 70; // kəsim dəqiq olmaya bilər, ətrafa da baxılır
+          const X = lim(xa - more) * W, Y = lim(ya - more) * H, w0 = lim(xb + more) * W - X, h0 = lim(yb + more) * H - Y;
+          const k = Math.min(3, 1500 / Math.max(w0, h0)), w = Math.max(8, Math.round(w0 * k)), h = Math.max(8, Math.round(h0 * k));
           const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), cx = cv.getContext('2d', { willReadFrequently: true });
           cx.imageSmoothingQuality = 'high';
           cx.drawImage(img, X, Y, w0, h0, 0, 0, w, h);
           const px = cx.getImageData(0, 0, w, h), d = px.data, gray = new Float32Array(w * h);
           for (let i = 0; i < gray.length; i++) gray[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2];
-          // yerli kağız parlaqlığı: xananın ən açıq tonu, sonra qonşularla genişlənir
-          const s = Math.max(6, Math.round(Math.max(w, h) / 50)), gw = Math.ceil(w / s), gh = Math.ceil(h / s);
-          let bg = new Float32Array(gw * gh);
-          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = Math.floor(y / s) * gw + Math.floor(x / s); if (gray[y * w + x] > bg[j]) bg[j] = gray[y * w + x]; }
-          const pass = (src, n, fn) => { const o = new Float32Array(src.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const v = []; for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) if (y + b >= 0 && y + b < gh && x + a >= 0 && x + a < gw) v.push(src[(y + b) * gw + x + a]); o[y * gw + x] = fn(v); } return o; };
-          bg = pass(pass(bg, 3, v => Math.max(...v)), 3, v => v.reduce((a, b) => a + b, 0) / v.length);
+          const line = Math.max(3, Math.round(k * W / 960 * 3.2));
+          const ink = extractInk(gray, w, h, line), { id, list } = pieces(ink, w, h);
+          // AI-nin göstərdiyi sahə; ona toxunan parça bütöv götürülür, qonşu suallar yox
+          const box = { x1: xa / 1000 * W, y1: ya / 1000 * H, x2: xb / 1000 * W, y2: yb / 1000 * H };
+          const B = { x1: (box.x1 - X) / w0 * w, x2: (box.x2 - X) / w0 * w, y1: (box.y1 - Y) / h0 * h, y2: (box.y2 - Y) / h0 * h };
+          const near = 14 / 1000 * W / w0 * w, minSide = line * 1.3;
           let x1 = w, y1 = h, x2 = 0, y2 = 0;
+          const keep = list.map(p => {
+            if (!p || Math.max(p.x2 - p.x1, p.y2 - p.y1) < minSide || p.sum / p.n < .45) return false;
+            const cxp = (p.x1 + p.x2) / 2, cyp = (p.y1 + p.y2) / 2;
+            const inside = cxp > B.x1 - near && cxp < B.x2 + near && cyp > B.y1 - near / 2 && cyp < B.y2 + near / 2;
+            const ox = Math.min(p.x2, B.x2) - Math.max(p.x1, B.x1), oy = Math.min(p.y2, B.y2) - Math.max(p.y1, B.y1);
+            const share = ox > 0 && oy > 0 ? ox * oy / Math.max(1, (p.x2 - p.x1) * (p.y2 - p.y1)) : 0;
+            if (share < (inside ? .5 : .7) && !(inside && Math.max(p.x2 - p.x1, p.y2 - p.y1) < near * 3)) return false;
+            x1 = Math.min(x1, p.x1); y1 = Math.min(y1, p.y1); x2 = Math.max(x2, p.x2); y2 = Math.max(y2, p.y2);
+            return true;
+          });
+          if (x2 <= x1 || y2 <= y1) return resolve(null);
+          // tutulan parçaların kənarındakı yumşaq piksellər də qalır ki, xətt hamar görünsün
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const gx = Math.min(gw - 1, Math.max(0, x / s - .5)), gy = Math.min(gh - 1, Math.max(0, y / s - .5)), ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
-            const at = (a, b) => bg[Math.min(gh - 1, b) * gw + Math.min(gw - 1, a)];
-            const base = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
-            const v = Math.max(0, Math.min(1, (gray[y * w + x] / Math.max(1, base) - .42) / .28)) * 255, i = (y * w + x) * 4;
-            d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
-            if (v < 90) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+            const i = y * w + x;
+            let on = keep[id[i]];
+            if (!on && !id[i] && ink[i] > 0) for (let dy = -1; dy <= 1 && !on; dy++) for (let dx = -1; dx <= 1 && !on; dx++) { const j = i + dy * w + dx; if (x + dx >= 0 && x + dx < w && j >= 0 && j < id.length && keep[id[j]]) on = true; }
+            const v = on ? Math.round(255 - Math.min(1, ink[i] * 1.25) * 238) : 255;
+            d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
           }
           cx.putImageData(px, 0, 0);
-          if (x2 <= x1 || y2 <= y1) return resolve(cv.toDataURL('image/png'));
-          const m = 10, cw = Math.min(w, x2 + m) - Math.max(0, x1 - m), ch = Math.min(h, y2 + m) - Math.max(0, y1 - m);
-          const out = Object.assign(document.createElement('canvas'), { width: cw, height: ch });
-          out.getContext('2d').drawImage(cv, -Math.max(0, x1 - m), -Math.max(0, y1 - m));
-          resolve(out.toDataURL('image/webp', .9));
+          const m = 14, left = Math.max(0, x1 - m), top = Math.max(0, y1 - m), cw = Math.min(w, x2 + m) - left, ch = Math.min(h, y2 + m) - top;
+          const s = Math.min(1, 1100 / Math.max(cw, ch)), out = Object.assign(document.createElement('canvas'), { width: Math.round(cw * s), height: Math.round(ch * s) }), ox = out.getContext('2d');
+          ox.imageSmoothingQuality = 'high';
+          ox.drawImage(cv, left, top, cw, ch, 0, 0, out.width, out.height);
+          resolve(out.toDataURL('image/webp', .92));
         } catch (e) { resolve(null); }
       };
       img.src = file;
