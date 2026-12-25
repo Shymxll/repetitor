@@ -179,7 +179,7 @@
     return { id, list };
   }
 
-  function cleanCrop(file, bbox) {
+  function cleanCrop(file, bbox, others) {
     return new Promise(resolve => {
       const img = new Image();
       img.onerror = () => resolve(null);
@@ -187,7 +187,7 @@
         try {
           const [ya, xa, yb, xb] = (bbox || []).map(Number), lim = v => Math.max(0, Math.min(1000, v)) / 1000;
           if (![ya, xa, yb, xb].every(Number.isFinite) || yb <= ya || xb <= xa) return resolve(null);
-          const W = img.naturalWidth, H = img.naturalHeight, more = 70; // kəsim dəqiq olmaya bilər, ətrafa da baxılır
+          const W = img.naturalWidth, H = img.naturalHeight, more = 100; // kəsim dəqiq olmaya bilər, ətrafa da baxılır
           const X = lim(xa - more) * W, Y = lim(ya - more) * H, w0 = lim(xb + more) * W - X, h0 = lim(yb + more) * H - Y;
           const k = Math.min(3, 1500 / Math.max(w0, h0)), w = Math.max(8, Math.round(w0 * k)), h = Math.max(8, Math.round(h0 * k));
           const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), cx = cv.getContext('2d', { willReadFrequently: true });
@@ -200,15 +200,30 @@
           // AI-nin göstərdiyi sahə; ona toxunan parça bütöv götürülür, qonşu suallar yox
           const box = { x1: xa / 1000 * W, y1: ya / 1000 * H, x2: xb / 1000 * W, y2: yb / 1000 * H };
           const B = { x1: (box.x1 - X) / w0 * w, x2: (box.x2 - X) / w0 * w, y1: (box.y1 - Y) / h0 * h, y2: (box.y2 - Y) / h0 * h };
-          const near = 14 / 1000 * W / w0 * w, minSide = line * .6;
+          const toBox = b => ({ x1: (b[1] / 1000 * W - X) / w0 * w, x2: (b[3] / 1000 * W - X) / w0 * w, y1: (b[0] / 1000 * H - Y) / h0 * h, y2: (b[2] / 1000 * H - Y) / h0 * h });
+          const rest = (others || []).filter(b => Array.isArray(b) && b.length === 4).map(b => toBox(b.map(Number)));
+          const gap = (b, x, y) => Math.hypot(Math.max(b.x1 - x, 0, x - b.x2), Math.max(b.y1 - y, 0, y - b.y2));
+          const reach = 85 / 1000 * W / w0 * w, minSide = line * .6;
           let x1 = w, y1 = h, x2 = 0, y2 = 0;
-          const keep = list.map(p => {
+          const first = list.map(p => {
             if (!p || Math.max(p.x2 - p.x1, p.y2 - p.y1) < minSide || p.sum / p.n < .45) return false;
             const cxp = (p.x1 + p.x2) / 2, cyp = (p.y1 + p.y2) / 2;
-            const inside = cxp > B.x1 - near && cxp < B.x2 + near && cyp > B.y1 - near / 2 && cyp < B.y2 + near / 2;
-            const ox = Math.min(p.x2, B.x2) - Math.max(p.x1, B.x1), oy = Math.min(p.y2, B.y2) - Math.max(p.y1, B.y1);
-            const share = ox > 0 && oy > 0 ? ox * oy / Math.max(1, (p.x2 - p.x1) * (p.y2 - p.y1)) : 0;
-            if (share < (inside ? .5 : .7) && !(inside && Math.max(p.x2 - p.x1, p.y2 - p.y1) < near * 3)) return false;
+            // AI-nin göstərdiyi yer bir az sürüşə bilər: parça ən yaxın fiqura verilir, qonşu sualın parçası götürülmür
+            const mine = gap(B, cxp, cyp);
+            if (mine > reach || rest.some(o => gap(o, cxp, cyp) < mine)) return false;
+            if (p.x2 - p.x1 > (B.x2 - B.x1) * 1.7 || p.y2 - p.y1 > (B.y2 - B.y1) * 1.7) return false; // səhifə xətti, kölgə
+            if (p.x1 < 2 || p.y1 < 2 || p.x2 > w - 3 || p.y2 > h - 3) return false; // baxılan sahədən kənara çıxan səhifə xətti
+            if (mine > 0 && Math.min(p.x2 - p.x1, p.y2 - p.y1) * 3 < Math.max(p.x2 - p.x1, p.y2 - p.y1) && Math.max(p.x2 - p.x1, p.y2 - p.y1) > reach / 5) return false; // tək xətt
+            return mine > 0 ? 'out' : 'in';
+          });
+          // Çərçivədən kənarda yalnız fiqurun xanası boyda parça və ona bitişik hərf-nömrə qalır, tək ləkələr yox
+          const big = reach / 85 * 24, close = reach / 85 * 20;
+          const solid = list.filter((p, k) => first[k] && Math.max(p.x2 - p.x1, p.y2 - p.y1) >= big);
+          const keep = list.map((p, k) => {
+            if (!first[k]) return false;
+            const side = Math.max(p.x2 - p.x1, p.y2 - p.y1);
+            const by = solid.some(o => o !== p && Math.max(o.x1 - p.x2, p.x1 - o.x2, 0) <= close && Math.max(o.y1 - p.y2, p.y1 - o.y2, 0) <= close);
+            if (first[k] === 'out' && side < big && !by) return false;
             x1 = Math.min(x1, p.x1); y1 = Math.min(y1, p.y1); x2 = Math.max(x2, p.x2); y2 = Math.max(y2, p.y2);
             return true;
           });

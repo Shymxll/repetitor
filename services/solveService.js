@@ -86,7 +86,7 @@ async function callRouter(apiKey, model, prompt, image) {
   if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime_type};base64,${image.data}` } });
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(150000),
-    body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 24000, reasoning: { effort: 'medium' }, usage: { include: true } })
+    body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 16000, reasoning: { effort: 'medium' }, usage: { include: true } })
   });
   if (!res.ok) throw await httpError(res);
   const out = await res.json();
@@ -98,7 +98,14 @@ async function callRouter(apiKey, model, prompt, image) {
 async function askModel(name, keys, prompt, image, questions, temperature) {
   if (name.includes('/')) {
     if (!keys.router) throw new Error('OpenRouter açarı yoxdur');
-    const out = await callRouter(keys.router, name, prompt, image);
+    let out;
+    for (let k = 0; !out; k++) {
+      try { out = await callRouter(keys.router, name, prompt, image); } catch (e) {
+        // balans az olanda eyni anda gedən sorğular bir-birinə mane olur: gözləyib yenə yoxlayırıq
+        if (k >= 3 || ![402, 429, 503].includes(e.status)) throw e;
+        await pause(4000 + k * 4000);
+      }
+    }
     return { found: readAnswers(out.text, questions), cost: out.cost };
   }
   if (!keys.gemini) throw new Error('Gemini açarı yoxdur');
@@ -163,7 +170,7 @@ async function solve({ imagePath, questions, passages, subject }) {
     for (const name of order) {
       if (refused.has(name) || Date.now() >= until) continue;
       try { return (await limited(askModel(name, keys, buildPrompt(list, passages, subject), image, list, t))).found; } catch (e) {
-        last = e;
+        last = last || e;
         console.warn('Həll:', name, e.message);
         refused.add(name);
       }

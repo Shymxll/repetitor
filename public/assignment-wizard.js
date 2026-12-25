@@ -272,11 +272,11 @@
   }
 
   // Fiqur orijinal (kiçildilməmiş) şəkildən kəsilib ağardılır
-  async function cropFigure(q, photoUrl) {
+  async function cropFigure(q, photoUrl, others) {
     const v = q.visual;
     if (v && ((v.headers && v.rows) || (v.type === 'svg' && v.svg))) return;
     if (!q.hasFigure || !Array.isArray(q.bbox) || q.bbox.length !== 4) return;
-    q.cropImage = await FigureDraw.cleanCrop(photoUrl, q.bbox);
+    q.cropImage = await FigureDraw.cleanCrop(photoUrl, q.bbox, others);
     if (q.cropImage) q.questionImage = q.cropImage;
   }
 
@@ -346,7 +346,7 @@
         if (!files.topic.length) (page.data.passages || []).forEach(p => { map[p.id] = addPassage(p); });
         for (const raw of page.data.questions || []) {
           const item = { ...raw, solving: true, id: newId(), points: Number(raw.points) || 10, passageId: map[raw.passageId] || null };
-          await cropFigure(item, q[i].url); // hər fiqur öz səhifəsindən kəsilir
+          await cropFigure(item, q[i].url, (page.data.questions || []).filter(x => x !== raw).map(x => x.bbox)); // hər fiqur öz səhifəsindən kəsilir
           pageOf.set(item.id, q[i]);
           fresh.push(item);
         }
