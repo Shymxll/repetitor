@@ -66,7 +66,7 @@ body.dark-mode #tab-photo { --aw-card:#1e293b; --aw-line:#334155; --aw-ink:#f1f5
 .aw-expl { font-size:13px; color:var(--aw-mute); margin-top:10px; }
 .aw-passage { border:1px solid var(--aw-line); border-radius:12px; padding:12px; margin-top:10px; }
 .aw-passage > div { display:flex; gap:8px; margin-bottom:8px; }
-#passages > summary { cursor:pointer; font-size:14px; font-weight:700; min-height:40px; display:flex; align-items:center; }
+#passages > summary, #awExtra > summary { cursor:pointer; font-size:14px; font-weight:700; min-height:40px; display:flex; align-items:center; }
 
 /* Ayarlar və göndərmə */
 .aw-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 18px; }
@@ -114,3 +114,4 @@ body.dark-mode header .bg-slate-100 { background:#334155 !important; color:#f1f5
 body.dark-mode #teacherTabsNav { background:#0f172a !important; border-color:#334155 !important; }
 body.dark-mode #teacherTabsNav .tab-btn:not(.bg-indigo-600) { color:#cbd5e1 !important; }
 body.dark-mode #currentTeacherNameBadge { color:#a5b4fc !important; }
+#awExtra .aw-group { border-top:0; padding:8px 0; }

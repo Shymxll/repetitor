@@ -106,11 +106,12 @@
         <label class="aw-drop aw-btn sec small">${add}<input type="file" accept="image/*" multiple data-files="${kind}" ${busy ? 'disabled' : ''}></label></div>
         <div class="aw-thumbs">${files[kind].map(f => `<div class="aw-thumb ${f.state}"><img src="${f.url}" alt="${esc(f.file.name)}">
           ${busy ? '' : `<button type="button" data-aw="unfile" data-v="${f.id}" aria-label="Şəkli sil">×</button>`}
-          <small>${f.state === 'ok' ? 'Oxundu' : f.state === 'err' ? 'Oxunmadı' : 'Gözləyir'}</small></div>`).join('')}</div></div>`;
+          <small>${f.state === 'ok' ? 'Oxundu' : f.state === 'err' ? 'Oxunmadı' : busy ? 'Oxunur' : 'Gözləyir'}</small></div>`).join('')}</div></div>`;
     };
     const waiting = Object.values(files).flat().filter(f => f.state !== 'ok').length;
     return `<h2>Şəkilləri əlavə edin</h2><p class="aw-lead">AI sualları şəkildən oxuyacaq. Düz çəkilmiş, işıqlı şəkil daha dəqiq oxunur.</p>
-      <div id="awSubjectSlot"></div>${group('question')}${group('topic')}${group('key')}
+      <div id="awSubjectSlot"></div>${group('question')}
+      <details class="aw-group" ${files.topic.length || files.key.length || W.extraOpen ? 'open' : ''} id="awExtra"><summary>Əlavə: mətn səhifəsi və cavab kartı</summary>${group('topic')}${group('key')}</details>
       <div class="aw-actions"><button type="button" class="aw-btn sec" data-aw="manual" ${busy ? 'disabled' : ''}>Şəkilsiz, özüm yazıram</button>
       <div>${W.questions.length ? `<button type="button" class="aw-btn sec" data-aw="step" data-v="2" ${busy ? 'disabled' : ''}>Suallara keç (${W.questions.length})</button>` : ''}
       <button type="button" class="aw-btn" data-aw="read" ${busy || !waiting ? 'disabled' : ''}><span id="awBusy">${busy ? esc(busy) : 'Sualları oxu'}</span></button></div></div>`;
@@ -125,7 +126,7 @@
     }
     const tools = q.figureState === 'drawing' ? '<span class="aw-expl">Fiqur çəkilir...</span>'
       : q.figure ? `<button type="button" class="aw-link" data-aw="compare" data-v="${esc(q.id)}">Çəkilmişlə şəkli müqayisə et</button>`
-        : q.cropImage ? `<button type="button" class="aw-link" data-aw="draw" data-v="${esc(q.id)}">Fiquru kodla çəkdir</button>${q.figureState === 'failed' ? ' <span class="aw-expl">Çəkmək alınmadı, təmizlənmiş şəkil qaldı.</span>' : ''}` : '';
+        : q.cropImage ? `<button type="button" class="aw-link" data-aw="draw" data-v="${esc(q.id)}">Fiquru kodla çəkdir</button>${q.figureState === 'failed' ? ` <span class="aw-expl">${q.figureBusy ? 'AI hazırda yüklüdür, bir az sonra yenidən basın.' : 'Çəkmək alınmadı, təmizlənmiş şəkil qaldı.'}</span>` : ''}` : '';
     return window.renderQuestionVisualHTML(q) + tools;
   }
 
@@ -146,6 +147,8 @@
       ${q.explanation ? `<p class="aw-expl"><b>İzah:</b> ${rich(q.explanation)}</p>` : ''}</article>`;
   }
 
+  const undrawn = () => W.questions.filter(q => q.cropImage && !q.figure && q.figureState !== 'drawing');
+
   function checkView() {
     const bad = missing();
     const good = W.questions.filter(q => !bad.includes(q));
@@ -154,7 +157,8 @@
         ${W.passages.map((p, i) => `<div class="aw-passage"><div><input type="text" data-ptitle="${i}" value="${esc(p.title)}" placeholder="Mətnin adı" aria-label="Mətnin adı"><button type="button" class="aw-btn sec small" data-aw="delpassage" data-v="${i}">Sil</button></div>
           <textarea rows="5" data-ptext="${i}" placeholder="Mətni bura yazın" aria-label="Mətn">${esc(p.text)}</textarea></div>`).join('')}
         <p style="margin-top:10px"><button type="button" class="aw-btn sec small" data-aw="addpassage">Mətn əlavə et</button></p></details>
-      ${bad.length ? `<p class="aw-sec bad">Cavab gözləyən: ${bad.length}</p>${bad.map(questionCard).join('')}` : ''}
+      ${undrawn().length > 1 ? `<p style="margin-top:10px"><button type="button" class="aw-btn sec small" data-aw="drawall">Bütün fiqurları kodla çəkdir (${undrawn().length})</button></p>` : ''}
+      ${bad.length ? `<p class="aw-sec bad">Yoxlama gözləyən: ${bad.length}</p>${bad.map(questionCard).join('')}` : ''}
       ${good.length ? `<p class="aw-sec">Hazır: ${good.length}</p>${good.map(questionCard).join('')}` : ''}
       ${W.questions.length ? '' : '<p class="aw-empty">Şəkildən oxuyun və ya sualı özünüz yazın.</p>'}
       <div class="aw-actions"><button type="button" class="aw-btn sec" data-aw="step" data-v="1">Geri</button>
@@ -269,11 +273,12 @@
       const blob = await (await fetch(q.cropImage)).blob();
       fd.append('bookImage', new File([blob], 'fiqur.' + (blob.type.split('/')[1] || 'png'), { type: blob.type }));
       const data = await (await fetch('/api/ai/draw-figure', { method: 'POST', body: fd })).json();
-      if (!data.success || !window.renderQuestionVisualHTML({ visual: data.figure }).includes('<svg')) throw new Error('bos');
+      if (!data.success || !window.renderQuestionVisualHTML({ visual: data.figure }).includes('<svg')) throw new Error(data.busy ? 'busy' : 'bos');
       q.figure = data.figure;
       q.figureState = 'check';
     } catch (e) {
       q.figureState = 'failed';
+      q.figureBusy = e.message === 'busy';
     }
     autosave();
     refresh(q);
@@ -284,6 +289,10 @@
   }
 
   async function readPhotos() {
+    if (!files.question.length && !W.questions.length && files.topic.length && confirm('Şəkillər "Mətn səhifələri" bölməsindədir. Onlarda suallar da var?')) {
+      files.question = files.topic.map(f => ({ ...f, state: 'new' }));
+      files.topic = [];
+    }
     const todo = kind => files[kind].filter(f => f.state !== 'ok');
     const q = todo('question'), t = todo('topic'), k = todo('key');
     const started = Date.now();
@@ -325,11 +334,12 @@
       W.keyEntries = (W.keyEntries || []).concat(entries);
       const applied = applyKey(W.questions, W.keyEntries);
 
-      if (fresh.length && W.passages.length && !applied) {
+      const withText = fresh.filter(x => x.passageId);
+      if (withText.length && !applied) {
         busy = 'Cavablar yoxlanır';
         const res = await fetch('/api/ai/verify', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ questions: fresh.map(({ questionImage, cropImage, figure, ...x }) => x), passages: W.passages, subject: ($('aiSubject').value || 'Ümumi').trim() })
+          body: JSON.stringify({ questions: withText.map(({ questionImage, cropImage, figure, ...x }) => x), passages: W.passages, subject: ($('aiSubject').value || 'Ümumi').trim() })
         }).then(r => r.json()).catch(() => null);
         ((res && res.success && res.questions) || []).forEach(v => {
           const mine = fresh.find(x => x.id === v.id);
@@ -341,8 +351,9 @@
       const none = q.length && !fresh.length;
       if (failed) message = { type: 'bad', text: `${failed} şəkil oxunmadı. Oxunanlar yadda qaldı, "Sualları oxu" düyməsi yalnız qalanları yenidən yoxlayır.` };
       else if (none) message = { type: 'bad', text: 'Bu şəkillərdə sual tapılmadı. Daha aydın şəkil yoxlayın.' };
-      else message = { type: 'ok', text: fresh.length ? `${fresh.length} sual oxundu.` : 'Şəkillər oxundu.' };
-      if (!failed && !none && W.questions.length) W.step = 2;
+      else message = { type: 'ok', text: fresh.length ? `${fresh.length} sual oxundu.` : t.length ? 'Mətn oxundu. İndi sual şəkli əlavə edin və ya sualları özünüz yazın.' : 'Şəkillər oxundu.' };
+      if (!fresh.length && t.length) W.passagesOpen = true;
+      if (!failed && !none && (W.questions.length || t.length)) W.step = 2;
       drawAll(fresh);
     } catch (e) {
       message = { type: 'bad', text: 'Oxumaq alınmadı: ' + e.message };
@@ -370,7 +381,7 @@
       timeMode: W.timeMode, timeLimitMinutes: W.timeMode === 'timed' ? Math.max(1, Number(W.minutes) || 30) : 0,
       // "draft" qrupu heç bir şagirdə uyğun gəlmir, ona görə qaralama görünmür
       groupId: draft ? 'draft' : W.groupId, isDraft: draft, passages,
-      questions: W.questions.map(({ cropImage, figure, figureState, blank, ...q }) => ({ ...q, passageId: map[q.passageId] || null, createdAt: q.createdAt || new Date().toISOString() }))
+      questions: W.questions.map(({ cropImage, figure, figureState, figureBusy, sure, blank, ...q }) => ({ ...q, passageId: map[q.passageId] || null, createdAt: q.createdAt || new Date().toISOString() }))
     };
     const url = W.editing && mode !== 'new' ? `/api/assignments/${W.editing.id}/update` : '/api/assignments';
 
@@ -457,6 +468,7 @@
       case 'manual': case 'add': return addManual();
       case 'answer': Object.assign(q, { correctAnswer: el.dataset.key, needsReview: false, checked: true }); autosave(); return render();
       case 'draw': drawFigure(q); return;
+      case 'drawall': drawAll(undrawn()); return;
       case 'compare': q.figureState = 'check'; return render();
       case 'usedraw': Object.assign(q, { visual: q.figure, questionImage: null, figureState: 'drawn' }); autosave(); return render();
       case 'useimage': Object.assign(q, { visual: null, questionImage: q.cropImage, figureState: 'image' }); autosave(); return render();
@@ -535,7 +547,7 @@
     tab.addEventListener('click', onClick);
     tab.addEventListener('input', onInput);
     tab.addEventListener('change', onChange);
-    tab.addEventListener('toggle', e => { if (e.target.id === 'passages') W.passagesOpen = e.target.open; }, true);
+    tab.addEventListener('toggle', e => { if (e.target.id === 'passages') W.passagesOpen = e.target.open; if (e.target.id === 'awExtra') W.extraOpen = e.target.open; }, true);
     render();
   });
   const load = window.loadTeacherData;

@@ -44,7 +44,7 @@ function normalizeQuestions(questions) {
       type: q.type || 'multiple_choice',
       options,
       correctAnswer: ca || null,
-      needsReview: !valid
+      needsReview: !valid || q.sure === false
     };
   });
 }
@@ -687,6 +687,42 @@ const GEMINI_MODELS = [
 ];
 
 let geminiModelCache = { key: null, models: [] };
+let lastGoodModel = '';
+
+// Modelləri növbə ilə sınayır: xəta gəlsə dərhal, 20 saniyə cavab gəlməsə paralel olaraq növbətiyə keçir.
+// Axırıncı dəfə işləyən model birinci yoxlanır.
+async function tryModels(apiKey, call, waitMs = 20000) {
+  const all = await resolveGeminiModels(apiKey);
+  const list = [...new Set([lastGoodModel, ...all].filter(m => all.includes(m)))].slice(0, 6);
+  return new Promise((resolve, reject) => {
+    let next = 0, running = 0, done = false, lastError = null, timer = null;
+    const start = () => {
+      clearTimeout(timer);
+      if (done) return;
+      if (next >= list.length) {
+        if (!running) { done = true; reject(lastError || new Error('AI modeli tapılmadı')); }
+        return;
+      }
+      const model = list[next++];
+      running++;
+      timer = setTimeout(start, waitMs);
+      call(model).then(result => {
+        running--;
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        lastGoodModel = model;
+        resolve(result);
+      }, err => {
+        running--;
+        lastError = err;
+        console.warn(`${model}: ${err.message}`);
+        start();
+      });
+    };
+    start();
+  });
+}
 
 // API-dən mövcud generateContent modellərini götür (model adları dəyişəndə kod dəyişməyə ehtiyac qalmasın)
 async function resolveGeminiModels(apiKey) {
@@ -707,7 +743,7 @@ async function resolveGeminiModels(apiKey) {
       const names = (data.models || [])
         .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
         .map(m => String(m.name || '').replace(/^models\//, ''))
-        .filter(n => n.startsWith('gemini') && !/(embedding|image|imagen|tts|live|audio|vision)/i.test(n))
+        .filter(n => n.startsWith('gemini') && !/(embedding|image|imagen|tts|live|audio|vision|robotics|computer|customtools)/i.test(n))
         .filter(n => !/gemini-2\.\d/.test(n));
 
       const versionOf = (n) => {
@@ -782,6 +818,8 @@ Hər sual üçün:
 - visual: table obyekti (yalnız cədvəl varsa, yoxdursa null)
 - options: variantlar [ {key: "A", text: "..."}, ... ] — ƏGƏR variantlar şəkil içindədirsə (kub açılışları və s.), text-i boş saxla, yalnız hərfləri ver. Uydurma mətn YAZMA.
 - correctAnswer: düzgün variant hərfi (A, B, C, D və ya E) — MÜTLƏQ doldurulmalıdır, boş buraxma.
+- sure: true YALNIZ o halda ki, qaydanı tapıb sualda verilən BÜTÜN nümunə sətirlərdə yoxlamısan (və ya cavab şəkildə yazılıb). Təxmin edirsənsə, false yaz. Düzgün "false" yanlış "true"-dan yaxşıdır.
+- Əməl işarəsini (➡, ⇨, ●, ▰, ✝, ❖, ✱, ★ və s.) olduğu kimi, ən yaxın Unicode işarəsi ilə yaz. Onu heç vaxt "-", "+" və ya başqa sualın işarəsi ilə əvəz etmə.
 - True/False suallarında variantlar mütləq A) True, B) False olsun və correctAnswer "A" və ya "B" yaz.
 - TRUE/FALSE QAYDASI: ifadə yalnız o zaman True sayılır ki, onun BÜTÜN hissələri mətndə AÇIQ şəkildə təsdiqlənsin. Əgər ifadəyə mətndə olmayan yer, zaman, səbəb və ya şərt əlavə olunubsa (məsələn, kitabın adını “həmin yerdə qalarkən” kimi təqdim edirsə) — cavab False-dir. Şübhə varsa False seç.
 - explanation: qanunauyğunluq və izah
@@ -850,29 +888,7 @@ Yalnız JSON formatında cavab ver:
     return parsed;
   };
 
-  // Ən sürətli 2 modeli paralel yarışdır (ilk cavab verən qalib gəlir!)
-  const modelsToTry = await resolveGeminiModels(apiKey);
-  const primary = modelsToTry[0] || GEMINI_MODELS[0];
-  const secondary = modelsToTry[1] || GEMINI_MODELS[1];
-
-  try {
-    return await Promise.any([
-      callSingleModel(primary, 25000),
-      callSingleModel(secondary, 25000)
-    ]);
-  } catch (raceErr) {
-    console.warn("İlk paralel yarış uğursuz oldu, ehtiyat modellər sınanır...");
-    const fallbackModels = modelsToTry.slice(2);
-    let lastError = raceErr;
-    for (const model of fallbackModels) {
-      try {
-        return await callSingleModel(model, 25000);
-      } catch (err) {
-        lastError = err;
-      }
-    }
-    throw lastError || new Error("Bütün Gemini modelləri uğursuz oldu");
-  }
+  return tryModels(apiKey, model => callSingleModel(model, 90000));
 }
 
 /**
@@ -903,7 +919,10 @@ QAYDA 1: Sualda cədvəl və ya operator (●, ■, ▲, ⭐, *) varsa, cədvəl
 
 QAYDA 2: Sualda fiqur, kub, açılış, həndəsi şəkil, qrafik və ya sxem varsa — onu YENİDƏN ÇƏKMƏ, SVG yazma. Yalnız "hasFigure": true və "bbox" ver. "bbox" yalnız fiquru və şəkil şəklində olan variantları əhatə edir, sualın nömrəsi, mətni və qonşu suallar ora düşmür.
 
-Hər sual üçün: id ("q35"), header ("Sual 35"), points (10), text, hasFigure (true/false), bbox ([ymin,xmin,ymax,xmax] 0-1000), visual (yoxdursa null), options [{key,text}], correctAnswer (A/B/C/D/E — mütləq doldur), explanation.
+Hər sual üçün: id ("q35"), header ("Sual 35"), points (10), text, hasFigure (true/false), bbox ([ymin,xmin,ymax,xmax] 0-1000), visual (yoxdursa null), options [{key,text}], correctAnswer (A/B/C/D/E — mütləq doldur), sure, explanation.
+- sure: true YALNIZ o halda ki, qaydanı tapıb sualda verilən BÜTÜN nümunə sətirlərdə yoxlamısan (və ya cavab şəkildə yazılıb). Təxmin edirsənsə, false yaz. Düzgün "false" yanlış "true"-dan yaxşıdır.
+- Əməl işarəsini (➡, ⇨, ●, ▰, ✝, ❖, ✱, ★ və s.) olduğu kimi, ən yaxın Unicode işarəsi ilə yaz. Onu heç vaxt "-", "+" və ya başqa sualın işarəsi ilə əvəz etmə.
+
 
 QAYDA 3: Əgər variantların özü şəkil içindədirsə (məs: kub açılışları A-E kimi çəkilibsə), variant mətnini UYDURMA. Yalnız hərfləri ver: options: [{"key":"A","text":""},{"key":"B","text":""},...]. Şəkil artıq bütün variantları göstərir.
 
@@ -1884,6 +1903,7 @@ module.exports = {
   generateFunQuestions,
   generateHelpAnswer,
   resolveGeminiModels,
+  tryModels,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,
   generateAIQuestionsByTopic,

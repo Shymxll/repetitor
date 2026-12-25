@@ -108,10 +108,10 @@
       img.onerror = () => resolve(null);
       img.onload = () => {
         try {
-          const [ya, xa, yb, xb] = bbox.map(Number), pad = 8, lim = v => Math.max(0, Math.min(1000, v)) / 1000;
+          const [ya, xa, yb, xb] = bbox.map(Number), padX = 12, padY = 18, lim = v => Math.max(0, Math.min(1000, v)) / 1000;
           if (![ya, xa, yb, xb].every(Number.isFinite) || yb <= ya || xb <= xa) return resolve(null);
-          const X = lim(xa - pad) * img.naturalWidth, Y = lim(ya - pad) * img.naturalHeight;
-          const w0 = lim(xb + pad) * img.naturalWidth - X, h0 = lim(yb + pad) * img.naturalHeight - Y;
+          const X = lim(xa - padX) * img.naturalWidth, Y = lim(ya - padY) * img.naturalHeight;
+          const w0 = lim(xb + padX) * img.naturalWidth - X, h0 = lim(yb + padY) * img.naturalHeight - Y;
           const k = Math.min(3, 1000 / Math.max(w0, h0)), w = Math.max(8, Math.round(w0 * k)), h = Math.max(8, Math.round(h0 * k));
           const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), cx = cv.getContext('2d', { willReadFrequently: true });
           cx.imageSmoothingQuality = 'high';

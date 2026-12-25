@@ -22,7 +22,7 @@ Yalnız line, polyline, polygon, rect, circle, ellipse, path, text işlət. Xət
 
 C) Fiquru dəqiq oxuya bilmirsənsə: {"type":"none"}
 
-Sualın nömrəsini və mətnini yazma. Yalnız JSON qaytar.`;
+Kənarda kəsilib qalan qonşu sualın hissəsini, səhifə başlığını, sualın nömrəsini və mətnini yazma. Yalnız JSON qaytar.`;
 
 function parse(text) {
   const s = String(text || '');
@@ -33,8 +33,8 @@ function parse(text) {
 }
 
 async function post(url, headers, body) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(45000) });
-  if (!res.ok) throw new Error('AI cavabı ' + res.status);
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+  if (!res.ok) throw Object.assign(new Error('AI cavabı ' + res.status), { status: res.status });
   return res.json();
 }
 
@@ -46,12 +46,15 @@ async function describeFigure({ imagePath }) {
   const mime = /\.png$/i.test(imagePath) ? 'image/png' : /\.webp$/i.test(imagePath) ? 'image/webp' : 'image/jpeg';
 
   const viaGemini = async () => {
-    const [model] = await ai.resolveGeminiModels(gemini);
+    return ai.tryModels(gemini, async model => {
     const out = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gemini)}`, {}, {
       contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: mime, data } }] }],
       generationConfig: { temperature: 0, response_mime_type: 'application/json' }
     });
-    return parse(((out.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join(''));
+    const figure = parse(((out.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join(''));
+    if (!figure) throw new Error('fiqur təsvir edilmədi');
+    return figure;
+    });
   };
   const viaRouter = async () => {
     const out = await post('https://openrouter.ai/api/v1/chat/completions', { Authorization: `Bearer ${router}` }, {
@@ -63,14 +66,17 @@ async function describeFigure({ imagePath }) {
   };
 
   const order = settings.aiVisionProvider === 'claude' ? [router && viaRouter, gemini && viaGemini] : [gemini && viaGemini, router && viaRouter];
+  let last = null;
   for (const run of order.filter(Boolean)) {
     try {
       const figure = await run();
       if (figure) return figure;
     } catch (e) {
+      last = e;
       console.warn('Fiqur oxunmadı:', e.message);
     }
   }
+  if (last) throw last;
   return null;
 }
 

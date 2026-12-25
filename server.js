@@ -2322,7 +2322,8 @@ app.post('/api/ai/draw-figure', access.roles(['teacher']), upload.single('bookIm
     const figure = await require('./services/figureService').describeFigure({ imagePath: req.file.path });
     res.json(figure ? { success: true, figure } : { success: false, message: 'Fiqur çəkilmədi' });
   } catch (e) {
-    res.status(500).json({ success: false, message: 'Fiqur xətası: ' + e.message });
+    const busy = e.status === 429 || e.status === 503;
+    res.status(busy ? 503 : 500).json({ success: false, busy, message: busy ? 'AI hazırda çox yüklüdür (' + e.status + ')' : 'Fiqur xətası: ' + e.message });
   } finally {
     require('fs').unlink(req.file.path, () => {}); // kəsilmiş şəkil serverdə qalmır
   }
