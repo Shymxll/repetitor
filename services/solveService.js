@@ -141,6 +141,8 @@ function decide(votes, first) {
 }
 
 const SOLVERS = [ai.BACKUP_MODEL, 'gemini']; // əvvəl birinci, alınmasa növbəti
+// Kub və fiqurlar: müqayisədə 5 kubun 5-ni də düz həll edən bu olub (sualı təxminən 2 sent)
+const FIGURE_SOLVER = 'anthropic/claude-sonnet-5.6';
 
 function readImage(imagePath) {
   return imagePath ? {
@@ -163,7 +165,14 @@ async function solve({ imagePath, questions, passages, subject }) {
   const limited = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('vaxt bitdi')), Math.max(1000, until - Date.now())))]);
   const solvers = SOLVERS.filter(n => n.includes('/') ? keys.router : keys.gemini);
   if (!solvers.length) throw new Error('AI açarı yoxdur');
-  if (questions.some(q => q.hasFigure)) solvers.reverse(); // kub və fiqurlarda Gemini bir az yaxşıdır
+  if (keys.router && questions.some(q => q.hasFigure)) {
+    try {
+      const { found } = await limited(askModel(FIGURE_SOLVER, keys, buildPrompt(questions, passages, subject), image, questions, 0));
+      if (questions.every(q => found[q.id])) {
+        return questions.map(q => ({ id: q.id, correctAnswer: found[q.id].answer, explanation: found[q.id].explanation, unsure: !found[q.id].sure }));
+      }
+    } catch (e) { console.warn('Fiqur həlli:', FIGURE_SOLVER, e.message); }
+  }
   const refused = new Set(); // imtina edən AI bu sorğuda bir daha yoxlanmır
   const ask = async (list, t, order = solvers) => {
     let last;
