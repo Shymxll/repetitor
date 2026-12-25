@@ -278,7 +278,8 @@ app.post('/api/admin/login', (req, res) => {
       success: true,
       message: 'Admin girişi uğurludur!',
       token: signAuth({ role: 'admin', id: 'super', username: superUser, permissions: ['*'] }),
-      permissions: ['*']
+      permissions: ['*'],
+      adminPath: process.env.ADMIN_PATH || '/admin'
     });
   }
 
@@ -290,7 +291,8 @@ app.post('/api/admin/login', (req, res) => {
       success: true,
       message: 'Admin girişi uğurludur!',
       token: signAuth({ role: 'admin', id: sub.id, username: sub.username, permissions: sub.permissions || [] }),
-      permissions: sub.permissions || []
+      permissions: sub.permissions || [],
+      adminPath: process.env.ADMIN_PATH || '/admin'
     });
   }
 
@@ -7376,13 +7378,10 @@ if (ADMIN_SECRET_PATH) {
 }
 
 app.get('/api/health', (req, res) => {
-  const s = db.getSettings() || {};
   res.json({
     success: true,
     version: 'v3.1-2026-12-01',
     storage: typeof db.getStorageMode === 'function' ? db.getStorageMode() : 'json',
-    adminUsername: s.superAdminUsername || 'admin',
-    envAdminUser: process.env.ADMIN_USERNAME || null,
     uptimeSeconds: Math.round(process.uptime()),
     startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString()
   });
