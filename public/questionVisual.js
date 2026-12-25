@@ -9,7 +9,7 @@ function parseVisualFromQuestion(q) {
   if (!q) return null;
 
   // 1. Əgər birbaşa visual obyekti varsa (cədvəl və ya SVG)
-  if (q.visual && ((q.visual.headers && q.visual.rows) || (q.visual.type === 'svg' && q.visual.svg))) {
+  if (q.visual && ((q.visual.headers && q.visual.rows) || (q.visual.type === 'svg' && q.visual.svg) || (q.visual.type === 'cubes' && q.visual.rows))) {
     return q.visual;
   }
 
@@ -75,23 +75,25 @@ function renderQuestionVisualHTML(q) {
 
   // Əgər təmiz vektor qrafika (SVG və ya Cədvəl) varsa, yalnız onu göstər
   if (visual) {
-    if (visual.type === 'svg' && visual.svg) {
+    if (visual.type === 'cubes' || (visual.type === 'svg' && visual.svg)) {
+      const drawing = visual.type === 'cubes' ? FigureDraw.cubes(visual) : FigureDraw.cleanSvg(visual.svg);
       return `
         <div class="my-2">
           <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm overflow-x-auto flex justify-center">
             <div class="w-full max-w-lg [&_svg]:w-full [&_svg]:h-auto">
-              ${visual.svg}
+              ${drawing}
             </div>
           </div>
         </div>
       `;
     }
 
-    const symbol = visual.symbol || '●';
-    const headers = visual.headers || [];
-    const leftHeaders = visual.leftHeaders || [];
-    const rows = visual.rows || [];
-    const equation = visual.equation || '';
+    const safe = v => FigureDraw.esc(v);
+    const symbol = safe(visual.symbol || '●');
+    const headers = (visual.headers || []).map(safe);
+    const leftHeaders = (visual.leftHeaders || []).map(safe);
+    const rows = (visual.rows || []).map(r => (Array.isArray(r) ? r : []).map(safe));
+    const equation = safe(visual.equation || '');
 
     return `
       <div class="my-2 inline-block max-w-full">
@@ -145,7 +147,7 @@ function renderQuestionVisualHTML(q) {
     return `
       <div class="my-2">
         <div class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm inline-block max-w-full">
-          <img src="${q.questionImage}" alt="${q.header || 'Sual şəkli'}" class="max-h-72 w-auto object-contain rounded-lg mx-auto">
+          <img src="${FigureDraw.esc(q.questionImage)}" alt="${FigureDraw.esc(q.header || 'Sual şəkli')}" class="max-h-72 w-auto object-contain rounded-lg mx-auto">
         </div>
       </div>
     `;

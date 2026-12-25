@@ -3,10 +3,7 @@ let currentGroups = [];
 let currentStudents = [];
 let teacherAssignments = [];
 let teacherResults = [];
-let detectedPhotoQuestions = [];
-let rightPanelQuestions = [];
 let editingQuestionId = null;
-let currentExtractedImage = null;
 let currentChatTarget = { type: 'group', id: null, name: '' };
 
 function getAuthTokenRole() {
@@ -42,7 +39,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  setupImageUploadEvents();
 });
 
 // -------------------------------------------------------------
@@ -167,7 +163,6 @@ async function loadTeacherCoursesSelect() {
 // KİTAB VƏ TAPŞIRIQ RƏFİ
 // -------------------------------------------------------------
 let libraryItems = [];
-let editingAssignmentId = null;
 
 async function loadLibrary() {
   if (!activeTeacher) return;
@@ -768,7 +763,7 @@ function renderAssignmentRows(list) {
   return list.map(a => `
     <div class="p-3 rounded-2xl border border-slate-200 bg-white space-y-2">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="font-bold text-slate-800 text-xs">📘 ${a.title || 'Tapşırıq'}</span>
+        <span class="font-bold text-slate-800 text-xs">📘 ${a.title || 'Tapşırıq'}${a.isDraft ? ' (qaralama)' : ''}</span>
         <span class="text-[10px] text-slate-500">${a.subject || ''} · ${(a.questions || []).length} sual · ${(a.passages || []).length} mətn</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
@@ -895,9 +890,7 @@ async function createAssignmentFromPdf(libraryId) {
     const pdf = await pdfjsLib.getDocument(item.url).promise;
     if (to > pdf.numPages) return alert(`PDF-də cəmi ${pdf.numPages} səhifə var.`);
 
-    questionUploadFiles = [];
-    topicUploadFiles = [];
-    answerKeyFiles = [];
+    const pages = [];
 
     for (let p = from; p <= to; p++) {
       const page = await pdf.getPage(p);
@@ -909,14 +902,10 @@ async function createAssignmentFromPdf(libraryId) {
       await page.render({ canvasContext: ctx, viewport }).promise;
 
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-      questionUploadFiles.push(new File([blob], `pdf_page_${p}.jpg`, { type: 'image/jpeg' }));
+      pages.push(new File([blob], `pdf_page_${p}.jpg`, { type: 'image/jpeg' }));
     }
 
-    const previewEl = document.getElementById('questionPreview');
-    if (previewEl) previewEl.innerText = `${questionUploadFiles.length} səhifə PDF-dən seçildi: ${from}-${to}`;
-
-    switchTab('tab-photo');
-    await createQuestionsFromUploads();
+    startAssignmentFromFiles(pages);
   } catch (e) {
     alert('PDF emalı xətası: ' + e.message);
   }
@@ -927,13 +916,19 @@ async function sendLibraryAssignmentToGroup(id) {
   const groupId = select ? select.value : '';
   if (!groupId) return alert('Əvvəlcə qrup seçin.');
 
+  const asg = (teacherAssignments || []).find(a => a.id === id);
+  if (!asg) return alert('Tapşırıq tapılmadı.');
   if (!confirm('Bu tapşırıq seçilmiş qrupa göndərilsin?')) return;
 
+  // Başqa qrupda olan tapşırıq oradan götürülmür, yeni qrup üçün surəti yaranır
+  const copy = asg.groupId && asg.groupId !== groupId && !asg.isDraft;
+  const { title, category, topic, subject, instructions, timeMode, timeLimitMinutes, questions, passages } = asg;
+
   try {
-    const res = await fetch(`/api/assignments/${id}/update`, {
+    const res = await fetch(copy ? '/api/assignments' : `/api/assignments/${id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupId })
+      body: JSON.stringify(copy ? { teacherId: activeTeacher.id, groupId, title, category, topic, subject, instructions, timeMode, timeLimitMinutes, questions, passages } : { groupId })
     });
     const data = await res.json();
     if (!data.success) return alert(data.message || 'Göndərilmədi');
@@ -948,24 +943,6 @@ async function sendLibraryAssignmentToGroup(id) {
 
 function escAttrLibrary(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function useLibraryAssignment(id) {
-  const asg = (teacherAssignments || []).find(a => a.id === id);
-  if (!asg) return;
-
-  editingAssignmentId = id;
-  assignmentPassages = (asg.passages || []).map(p => ({ title: p.title || 'Mətn', text: p.text || '' }));
-  rightPanelQuestions = (asg.questions || []).map(q => ({ ...q }));
-
-  const subjectEl = document.getElementById('aiSubject');
-  if (subjectEl) subjectEl.value = asg.subject || subjectEl.value;
-  const titleEl = document.getElementById('assignmentTitleInput');
-  if (titleEl) titleEl.value = asg.title || catalogTitle(asg);
-
-  switchTab('tab-photo');
-  if (typeof renderPassageBlocks === 'function') renderPassageBlocks();
-  if (typeof renderRightPanelQuestions === 'function') renderRightPanelQuestions();
 }
 
 function catalogTitle(asg) {
@@ -995,7 +972,7 @@ function renderLibrary() {
     return `
       <details class="p-3 rounded-2xl border border-slate-200 bg-slate-50">
         <summary class="cursor-pointer flex items-center justify-between gap-2 flex-wrap">
-          <span class="font-bold text-slate-800">📘 ${a.title || 'Tapşırıq'}</span>
+          <span class="font-bold text-slate-800">📘 ${a.title || 'Tapşırıq'}${a.isDraft ? ' (qaralama)' : ''}</span>
           <span class="text-[10px] text-slate-500">${a.subject || ''} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString('az-AZ') : ''} · ${questions.length} sual · ${passages.length} mətn</span>
         </summary>
         <div class="mt-2 space-y-2">
@@ -1022,33 +999,8 @@ function renderLibrary() {
 // -------------------------------------------------------------
 // 3. ŞƏKİLDƏN SUALLARI OXU (CHECKBOX SİYAHISI) VƏ AI TƏRTİBATI
 // -------------------------------------------------------------
-function setupImageUploadEvents() {
-  const input = document.getElementById('bookImageInput');
-  const preview = document.getElementById('imagePreview');
-  const placeholder = document.getElementById('uploadPlaceholder');
-
-  if (!input) return;
-  input.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Yeni şəkil seçiləndə əvvəlki aşkarlanmış siyahını təmizlə
-      detectedPhotoQuestions = [];
-      const box = document.getElementById('detectedQuestionsBox');
-      if (box) box.classList.add('hidden');
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        preview.src = event.target.result;
-        preview.classList.remove('hidden');
-        placeholder.classList.add('hidden');
-      };
-      reader.readAsDataURL(file);
-    }
-  });
-}
-
 // Şəkli yükləmədən əvvəl ölçüsünü optimallaşdırır (sürətli AI skanı üçün)
-function compressImageForUpload(file, maxDim = 1100) {
+function compressImageForUpload(file, maxDim = 1800) {
   return new Promise((resolve) => {
     if (!file || !file.type.startsWith('image/')) {
       resolve(file);
@@ -1059,7 +1011,7 @@ function compressImageForUpload(file, maxDim = 1100) {
     img.onload = () => {
       URL.revokeObjectURL(url);
       let { width, height } = img;
-      if (width <= maxDim && height <= maxDim && file.size < 350 * 1024) {
+      if (width <= maxDim && height <= maxDim && file.size < 900 * 1024) {
         resolve(file);
         return;
       }
@@ -1081,7 +1033,7 @@ function compressImageForUpload(file, maxDim = 1100) {
         } else {
           resolve(file);
         }
-      }, 'image/jpeg', 0.72);
+      }, 'image/jpeg', 0.85);
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -1091,742 +1043,12 @@ function compressImageForUpload(file, maxDim = 1100) {
   });
 }
 
-// DÜYMƏ 1: FOTODAN BÜTÜN SUALLARI OXU
-let topicUploadFiles = [];
-let questionUploadFiles = [];
-let answerKeyFiles = [];
-
-function handleAnswerKeyFiles(input) {
-  answerKeyFiles = Array.from(input.files || []);
-  const el = document.getElementById('answerKeyPreview');
-  if (el) {
-    el.innerText = answerKeyFiles.length
-      ? `${answerKeyFiles.length} cavab kartı seçildi`
-      : '';
-  }
-}
-
 function questionNumber(q) {
   const text = `${q.header || ''} ${q.text || ''}`;
   const sub = text.match(/(\d+\.\d+)/);
   if (sub) return sub[1];
   const n = (q.header || '').match(/(\d+)/) || (q.text || '').match(/^\s*(\d+)/);
   return n ? n[1] : '';
-}
-
-function applyAnswerKeyToQuestions(questions, entries) {
-  let applied = 0;
-
-  entries.forEach(entry => {
-    const target = questions.find(q => questionNumber(q) === String(entry.number));
-    if (!target) return;
-
-    let ans = String(entry.answer || '').trim().toUpperCase();
-    if (ans === 'TRUE' || ans === 'T') ans = 'A';
-    if (ans === 'FALSE' || ans === 'F') ans = 'B';
-    if (!/^[A-E]$/.test(ans)) return;
-
-    const opts = target.options || [];
-    if (opts.length > 0 && !opts.some(o => o.key === ans)) return;
-
-    target.correctAnswer = ans;
-    target.needsReview = false;
-    target.answerFromKey = true;
-    applied++;
-  });
-
-  return applied;
-}
-
-function handleTopicFiles(input) {
-  topicUploadFiles = Array.from(input.files || []);
-  const el = document.getElementById('topicPreview');
-  if (el) {
-    el.innerText = topicUploadFiles.length
-      ? `${topicUploadFiles.length} şəkil seçildi: ${topicUploadFiles.map(f => f.name).join(', ')}`
-      : '';
-  }
-}
-
-function handleQuestionFiles(input) {
-  questionUploadFiles = Array.from(input.files || []);
-  const el = document.getElementById('questionPreview');
-  if (el) {
-    el.innerText = questionUploadFiles.length
-      ? `${questionUploadFiles.length} şəkil seçildi: ${questionUploadFiles.map(f => f.name).join(', ')}`
-      : '';
-  }
-}
-
-async function extractFromImageFile(file, instruction) {
-  const fd = new FormData();
-  const optimized = await compressImageForUpload(file);
-  fd.append('bookImage', optimized);
-  fd.append('instruction', instruction);
-  fd.append('subject', (document.getElementById('aiSubject')?.value || 'Ümumi').trim());
-
-  const res = await fetch('/api/ai/extract-tasks', { method: 'POST', body: fd });
-  return res.json();
-}
-
-async function createQuestionsFromUploads() {
-  if (questionUploadFiles.length === 0) {
-    alert('Ən azı bir sual şəkli yükləyin.');
-    return;
-  }
-
-  const btn = document.getElementById('btnCreateFromUploads');
-  const original = btn ? btn.innerHTML : '';
-  let aiCountdown = null;
-
-  if (btn) {
-    const totalImgs = topicUploadFiles.length + questionUploadFiles.length + answerKeyFiles.length;
-    let secondsLeft = Math.max(15, totalImgs * 12);
-
-    btn.disabled = true;
-    btn.innerHTML = `<span>⏳ AI oxuyur... təxmini ${secondsLeft} san</span>`;
-    aiCountdown = setInterval(() => {
-      secondsLeft = Math.max(0, secondsLeft - 1);
-      btn.innerHTML = `<span>⏳ AI oxuyur... təxmini ${secondsLeft} san</span>`;
-    }, 1000);
-  }
-
-  try {
-    const allPassages = [];
-    let allQuestions = [];
-    let firstImage = '';
-
-    // 1) Mövzu / mətn şəkilləri — paralel
-    const topicResults = await Promise.all(topicUploadFiles.map(async (file) => {
-      const fd = new FormData();
-      const optimized = await compressImageForUpload(file);
-      fd.append('bookImage', optimized);
-      fd.append('subject', (document.getElementById('aiSubject')?.value || 'Ümumi').trim());
-
-      try {
-        const res = await fetch('/api/ai/extract-passages', { method: 'POST', body: fd });
-        return await res.json();
-      } catch (e) {
-        return { success: false };
-      }
-    }));
-
-    topicResults.forEach(data => {
-      if (!data || !data.success) return;
-      (data.passages || []).forEach(p => {
-        const text = String(p.text || '').trim();
-        if (text.length > 20) {
-          allPassages.push({ title: p.title || `Mətn ${allPassages.length + 1}`, text });
-        }
-      });
-      if (!firstImage && data.imageUrl) firstImage = data.imageUrl;
-    });
-
-    // 2) Sual şəkilləri — paralel
-    const questionResults = await Promise.all(questionUploadFiles.map(file =>
-      extractFromImageFile(file, 'Bütün sualları tək-tək çıxar').catch(() => ({ success: false }))
-    ));
-
-    questionResults.forEach(data => {
-      if (data && data.success && data.data && Array.isArray(data.data.questions)) {
-        if (data.data.isDemoMode) return;
-        data.data.questions.forEach(q => allQuestions.push(q));
-        if (!firstImage && data.imageUrl) firstImage = data.imageUrl;
-      }
-    });
-
-    const demoFailures = questionResults.filter(d => !d || !d.success || (d.data && d.data.isDemoMode)).length;
-
-    // 3) Cavab kartı varsa — cavabları oradan götür
-    let keyApplied = 0;
-
-    if (answerKeyFiles.length > 0 && allQuestions.length > 0) {
-      const keyResults = await Promise.all(answerKeyFiles.map(async (file) => {
-        try {
-          const fd = new FormData();
-          fd.append('bookImage', await compressImageForUpload(file));
-          const res = await fetch('/api/ai/extract-answer-key', { method: 'POST', body: fd });
-          const data = await res.json();
-          return data.success ? (data.answers || []) : [];
-        } catch (e) {
-          return [];
-        }
-      }));
-
-      const entries = keyResults.flat();
-      if (entries.length > 0) keyApplied = applyAnswerKeyToQuestions(allQuestions, entries);
-    }
-
-    // 4) Cavabları mətnə əsasən ikinci mərhələdə yoxla (cavab kartı yoxdursa)
-    if (allPassages.length > 0 && keyApplied === 0) {
-      try {
-        const verifyRes = await fetch('/api/ai/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            questions: allQuestions,
-            passages: allPassages,
-            subject: (document.getElementById('aiSubject')?.value || 'Ümumi').trim()
-          })
-        });
-        const verifyData = await verifyRes.json();
-
-        if (verifyData.success && Array.isArray(verifyData.questions)) {
-          allQuestions = verifyData.questions;
-        }
-      } catch (e) {
-        console.warn('Cavab yoxlaması alınmadı:', e.message);
-      }
-    }
-
-    if (allQuestions.length === 0) {
-      alert(demoFailures > 0
-        ? 'AI cavab vermədi (açar yoxdur, kvota bitib və ya şəkil oxunmur). Zəhmət olmasa admin paneldə AI açarını yoxlayın.'
-        : 'Suallar tapılmadı. Şəkillərin aydın olduğuna əmin olun.');
-      return;
-    }
-
-    allQuestions = allQuestions.map((q, i) => ({
-      ...q,
-      id: q.id || `q_${Date.now()}_${i + 1}`
-    }));
-
-    if (allPassages.length === 1) {
-      allQuestions.forEach(q => { if (!q.passageId) q.passageId = 'p1'; });
-    }
-
-    assignmentPassages = allPassages;
-    detectedPhotoQuestions = allQuestions;
-    currentExtractedImage = firstImage;
-
-    renderPassageBlocks();
-    renderDetectedCheckboxes();
-    renderRightPanelQuestions();
-
-    const box = document.getElementById('detectedQuestionsBox');
-    if (box) {
-      box.classList.remove('hidden');
-      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  } catch (e) {
-    alert('Xəta: ' + e.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      if (aiCountdown) clearInterval(aiCountdown);
-      btn.innerHTML = original;
-    }
-    if (window.lucide) lucide.createIcons();
-  }
-}
-
-async function extractAllQuestionsFromPhoto() {
-  const btn = document.getElementById('btnExtract');
-  const fileInput = document.getElementById('bookImageInput');
-  const subject = document.getElementById('aiSubject').value;
-
-  btn.disabled = true;
-  btn.innerHTML = `<span class="badge-pulse">⏳ Şəkildəki Bütün Suallar Oxunur...</span>`;
-
-  try {
-    const formData = new FormData();
-    if (fileInput.files[0]) {
-      const optimizedFile = await compressImageForUpload(fileInput.files[0]);
-      formData.append('bookImage', optimizedFile);
-    }
-    formData.append('instruction', "Bütün sualları tək-tək çıxar");
-    formData.append('subject', subject);
-
-    const res = await fetch('/api/ai/extract-tasks', {
-      method: 'POST',
-      body: formData
-    });
-
-    const data = await res.json();
-    if (data.success && data.data && data.data.questions) {
-      detectedPhotoQuestions = data.data.questions;
-      currentExtractedImage = data.imageUrl;
-
-      if (Array.isArray(data.data.passages) && data.data.passages.length > 0) {
-        assignmentPassages = data.data.passages.map((p, i) => ({
-          title: p.title || `Mətn ${i + 1}`,
-          text: p.text || ''
-        }));
-        renderPassageBlocks();
-        renderRightPanelQuestions();
-      }
-
-      window.currentDemoNotice = data.data.isDemoMode ? data.data.demoMessage : null;
-      renderDetectedCheckboxes();
-    } else {
-      alert("Sualları çıxarmaq mümkün olmadı: " + (data.message || ''));
-    }
-  } catch (e) {
-    alert("Xəta baş verdi: " + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `<i data-lucide="scan" class="w-4 h-4 mr-2"></i><span>1. Fotodan Sualları Oxu (Siyahı Çıxar)</span>`;
-    if (window.lucide) lucide.createIcons();
-  }
-}
-
-function renderDetectedCheckboxes() {
-  const box = document.getElementById('detectedQuestionsBox');
-  const container = document.getElementById('detectedCheckboxesContainer');
-  box.classList.remove('hidden');
-
-  const noticeHtml = window.currentDemoNotice ? `
-    <div class="p-2.5 mb-2 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 font-medium leading-relaxed">
-      ${window.currentDemoNotice}
-    </div>
-  ` : '';
-
-  container.innerHTML = noticeHtml + detectedPhotoQuestions.map((q, idx) => `
-    <label class="flex items-start p-2 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer transition space-x-2">
-      <input type="checkbox" name="detectedQ" value="${q.id}" checked class="mt-0.5 text-indigo-600 rounded">
-      <div class="flex-1 min-w-0">
-        <span class="font-bold text-slate-800 text-xs block">${q.header || 'Sual #' + (idx + 1)} (${q.points || 10} Bal) ${q.needsReview ? '<span class="text-rose-600">⚠️ cavab yoxdur</span>' : ''}</span>
-        <span class="text-[11px] text-slate-500 truncate block">${q.text.split('\n')[0]}</span>
-      </div>
-    </label>
-  `).join('');
-}
-
-function toggleSelectAllDetected() {
-  const checkboxes = document.querySelectorAll('input[name="detectedQ"]');
-  const allChecked = Array.from(checkboxes).every(cb => cb.checked);
-  checkboxes.forEach(cb => cb.checked = !allChecked);
-}
-
-function cropQuestionImageFromSource(imageUrl, bbox) {
-  return new Promise((resolve) => {
-    if (!imageUrl || !Array.isArray(bbox) || bbox.length !== 4) {
-      resolve(null);
-      return;
-    }
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const [ymin, xmin, ymax, xmax] = bbox.map(Number);
-        if ([ymin, xmin, ymax, xmax].some(isNaN) || ymax <= ymin || xmax <= xmin) {
-          resolve(null);
-          return;
-        }
-        const pad = 12;
-        const y1 = Math.max(0, ymin - pad) / 1000 * img.naturalHeight;
-        const x1 = Math.max(0, xmin - pad) / 1000 * img.naturalWidth;
-        const y2 = Math.min(1000, ymax + pad) / 1000 * img.naturalHeight;
-        const x2 = Math.min(1000, xmax + pad) / 1000 * img.naturalWidth;
-        const w = Math.max(10, Math.round(x2 - x1));
-        const h = Math.max(10, Math.round(y2 - y1));
-
-        const canvas = document.createElement('canvas');
-        const scale = w > 900 ? 900 / w : 1;
-        canvas.width = Math.round(w * scale);
-        canvas.height = Math.round(h * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, x1, y1, w, h, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.90));
-      } catch (e) {
-        console.warn("Şəkil kəsmə xətası:", e);
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = imageUrl;
-  });
-}
-
-async function addSelectedDetectedToRightPanel() {
-  const checkedIds = Array.from(document.querySelectorAll('input[name="detectedQ"]:checked')).map(cb => cb.value);
-  if (checkedIds.length === 0) {
-    alert("Zəhmət olmasa ən azı bir sual seçin!");
-    return;
-  }
-
-  const selectedQs = detectedPhotoQuestions.filter(q => checkedIds.includes(q.id));
-  
-  // Asan cədvəllər vektor kimi çəkilir (şəkilsiz), çətin fiqurlar isə kitabdan orijinal rənglə kəsilir
-  for (const sq of selectedQs) {
-    if (!rightPanelQuestions.find(rq => rq.id === sq.id)) {
-      const qCopy = JSON.parse(JSON.stringify(sq));
-      if (!qCopy.points) qCopy.points = 10;
-      if (!qCopy.correctAnswer && qCopy.options && qCopy.options.length > 0) {
-        qCopy.correctAnswer = qCopy.options[0].key;
-      }
-
-      const hasVectorVisual = (qCopy.visual && ((qCopy.visual.headers && qCopy.visual.rows) || (qCopy.visual.type === 'svg' && qCopy.visual.svg)));
-      const needsImage = !hasVectorVisual && (qCopy.hasFigure || qCopy.bbox || /açılış|kub|fiqur|şəkil|sxem/i.test(qCopy.text || ''));
-      if (currentExtractedImage && needsImage && !qCopy.questionImage) {
-        if (Array.isArray(qCopy.bbox) && qCopy.bbox.length === 4) {
-          const cropped = await cropQuestionImageFromSource(currentExtractedImage, qCopy.bbox);
-          if (cropped) qCopy.questionImage = cropped;
-        }
-      }
-
-      rightPanelQuestions.push(qCopy);
-    }
-  }
-
-  renderRightPanelQuestions();
-}
-
-// DÜYMƏ 2: AI İLƏ YENİ SUALLAR TƏRTİB ET
-async function generateAiNewQuestions() {
-  const btn = document.getElementById('btnAiGen');
-  const subject = document.getElementById('aiSubject').value;
-
-  btn.disabled = true;
-  btn.innerHTML = `<span class="badge-pulse">⏳ AI Yeni Suallar Tərtib Edir...</span>`;
-
-  // Əgər əvvəlcə kitabdan suallar oxudulubsa (və ya sağ paneldə varsa), onları mövzu nümunəsi kimi göndər
-  const refSource = detectedPhotoQuestions.length > 0 ? detectedPhotoQuestions : rightPanelQuestions;
-  const referenceQuestions = refSource.slice(0, 4).map(q => ({
-    text: q.text,
-    visualType: q.visual ? q.visual.type : null
-  }));
-
-  try {
-    const res = await fetch('/api/ai/generate-questions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: subject, count: 2, referenceQuestions })
-    });
-
-    const data = await res.json();
-    if (data.success && data.questions) {
-      data.questions.forEach(q => rightPanelQuestions.push(q));
-      renderRightPanelQuestions();
-      alert(`🎉 Süni İntellekt tərəfindən ${data.questions.length} ədəd yeni sual tərtib olundu və sağ panelə əlavə edildi!`);
-    }
-  } catch (e) {
-    alert("AI xətası: " + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 mr-2"></i><span>2. AI ilə Yeni Suallar Tərtib Et</span>`;
-    if (window.lucide) lucide.createIcons();
-  }
-}
-
-// SAĞ PANELDƏKİ SUALLARI GÖSTƏRMƏK (REDAKTƏ VƏ SİLMƏ DÜYMƏLƏRİ İLƏ)
-function setQuestionPassage(questionId, passageId) {
-  const q = rightPanelQuestions.find(x => x.id === questionId);
-  if (q) q.passageId = passageId || null;
-}
-
-function renderRightPanelQuestions() {
-  const container = document.getElementById('questionsContainer');
-  const totalBadge = document.getElementById('totalQuestionsBadge');
-  const publishActions = document.getElementById('publishActions');
-
-  totalBadge.innerText = `${rightPanelQuestions.length} sual`;
-
-  if (rightPanelQuestions.length === 0) {
-    container.innerHTML = `
-      <div class="py-16 text-center text-slate-400">
-        <i data-lucide="file-question" class="w-12 h-12 mx-auto mb-2 text-slate-300"></i>
-        <p class="text-sm font-medium">Hələ ki sağ panelə sual əlavə olunmayıb</p>
-        <p class="text-xs text-slate-400 mt-1">Soldan fotodan sualları oxuyun və ya AI ilə tərtib edin.</p>
-      </div>
-    `;
-    publishActions.classList.add('hidden');
-    if (window.lucide) lucide.createIcons();
-    return;
-  }
-
-  publishActions.classList.remove('hidden');
-
-  container.innerHTML = rightPanelQuestions.map((q, idx) => {
-    // Visual (cədvəl/fiqur/kəsilmiş şəkil) varsa ayrıca render et, yoxsa mətnin özünü göstər
-    const hasVisual = q.visual && q.visual.headers && q.visual.rows;
-    const cleanText = hasVisual && window.getCleanQuestionText ? window.getCleanQuestionText(q) : q.text;
-    const visualHtml = window.renderQuestionVisualHTML ? window.renderQuestionVisualHTML(q) : '';
-
-    return `
-    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 hover:border-indigo-300 transition space-y-2.5">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center space-x-2">
-          <span class="text-xs font-bold bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-lg">${q.header || 'Sual #' + (idx + 1)}</span>
-          <span class="text-[11px] font-semibold text-slate-500">${q.points || 10} Bal</span>
-        </div>
-        
-        <!-- REDAKTƏ VƏ SİLMƏ DÜYMƏLƏRİ -->
-        <div class="flex items-center space-x-1.5">
-          <button type="button" onclick="openEditQuestionModal('${q.id}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 transition flex items-center space-x-1 shadow-sm">
-            <span>✏️ Redaktə</span>
-          </button>
-          <button type="button" onclick="deleteRightPanelQuestion('${q.id}')" class="p-1 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-lg transition" title="Sualı Sil">
-            🗑️
-          </button>
-        </div>
-      </div>
-
-      ${assignmentPassages.length ? `
-        <select onchange="setQuestionPassage('${q.id}', this.value)" class="text-[11px] px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 font-bold">
-          <option value="">— mətn seçin —</option>
-          ${assignmentPassages.map((p, pi) => `<option value="p${pi + 1}" ${q.passageId === 'p' + (pi + 1) ? 'selected' : ''}>📖 ${escPassage(p.title || 'Mətn ' + (pi + 1))}</option>`).join('')}
-        </select>
-      ` : ''}
-
-      <p class="text-xs font-semibold text-slate-800 whitespace-pre-line leading-relaxed">${cleanText}</p>
-
-      ${visualHtml}
-
-      ${q.options && q.options.length ? `
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
-          ${q.options.map(opt => `
-            <div class="text-[11px] p-2 rounded-lg border ${opt.key === q.correctAnswer ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold' : 'bg-white border-slate-200 text-slate-600'}">
-              <span class="font-bold mr-1">${opt.key})</span> ${opt.text}
-            </div>
-          `).join('')}
-        </div>
-      ` : `
-        <div class="text-[11px] bg-white p-2 rounded border border-slate-200 text-slate-600 font-mono">
-          <strong class="text-indigo-600">Düzgün Cavab:</strong> ${q.correctAnswer}
-        </div>
-      `}
-
-      ${q.explanation ? `
-        <div class="text-[11px] text-slate-600 bg-amber-50/70 p-2 rounded-xl border border-amber-200 flex items-start">
-          <span class="font-bold text-amber-800 mr-1.5">💡 İzah:</span> ${q.explanation}
-        </div>
-      ` : ''}
-    </div>
-  `}).join('');
-
-  if (window.lucide) lucide.createIcons();
-}
-
-function deleteRightPanelQuestion(qId) {
-  rightPanelQuestions = rightPanelQuestions.filter(q => q.id !== qId);
-  renderRightPanelQuestions();
-}
-
-function openEditQuestionModal(qId) {
-  editingQuestionId = qId;
-  const q = rightPanelQuestions.find(x => x.id === qId);
-  if (!q) return;
-
-  document.getElementById('editQHeader').value = q.header || '';
-  document.getElementById('editQText').value = q.text || '';
-  document.getElementById('editQCorrect').value = q.correctAnswer || '';
-  document.getElementById('editQPoints').value = q.points || 10;
-  document.getElementById('editQExplanation').value = q.explanation || '';
-
-  const optsEl = document.getElementById('editQOptions');
-  if (optsEl) {
-    optsEl.value = (q.options || []).map(o => `${o.key}) ${o.text}`).join('\n');
-  }
-
-  document.getElementById('editQuestionModal').classList.remove('hidden');
-}
-
-function closeEditQuestionModal() {
-  document.getElementById('editQuestionModal').classList.add('hidden');
-}
-
-function saveEditedQuestion() {
-  const q = rightPanelQuestions.find(x => x.id === editingQuestionId);
-  if (!q) return;
-
-  q.header = document.getElementById('editQHeader').value.trim();
-  q.text = document.getElementById('editQText').value.trim();
-  q.correctAnswer = document.getElementById('editQCorrect').value.trim().toUpperCase();
-  q.points = Number(document.getElementById('editQPoints').value) || 10;
-  q.explanation = document.getElementById('editQExplanation').value.trim();
-
-  const optsEl = document.getElementById('editQOptions');
-  if (optsEl) {
-    const parsed = optsEl.value.split('\n')
-      .map(line => line.trim())
-      .filter(Boolean)
-      .map(line => {
-        const m = line.match(/^([A-Ea-e])\s*[).:-]\s*(.*)$/);
-        return m ? { key: m[1].toUpperCase(), text: m[2].trim() } : null;
-      })
-      .filter(Boolean);
-
-    if (parsed.length > 0) q.options = parsed;
-  }
-
-  q.needsReview = !(Array.isArray(q.options) && q.options.length > 0
-    ? q.options.some(o => o.key === q.correctAnswer)
-    : !!q.correctAnswer);
-
-  closeEditQuestionModal();
-  renderRightPanelQuestions();
-}
-
-function addManualQuestion() {
-  const id = `manual_${Date.now()}`;
-  rightPanelQuestions.push({
-    id,
-    header: `Sual ${rightPanelQuestions.length + 1}`,
-    text: '',
-    options: [
-      { key: 'A', text: '' },
-      { key: 'B', text: '' },
-      { key: 'C', text: '' },
-      { key: 'D', text: '' },
-      { key: 'E', text: '' }
-    ],
-    correctAnswer: null,
-    points: 10,
-    explanation: '',
-    needsReview: true
-  });
-
-  renderRightPanelQuestions();
-  openEditQuestionModal(id);
-}
-
-function toggleTimeLimitInput() {
-  const mode = document.querySelector('input[name="assignmentTimeMode"]:checked').value;
-  const box = document.getElementById('timeLimitBox');
-  if (mode === 'timed') {
-    box.classList.remove('hidden');
-  } else {
-    box.classList.add('hidden');
-  }
-}
-
-let assignmentPassages = [];
-
-function escPassage(v) {
-  return String(v == null ? '' : v)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function addPassageBlock() {
-  assignmentPassages.push({ title: '', text: '' });
-  renderPassageBlocks();
-  renderRightPanelQuestions();
-}
-
-function removePassageBlock(index) {
-  assignmentPassages.splice(index, 1);
-  renderPassageBlocks();
-  renderRightPanelQuestions();
-}
-
-function updatePassageTitle(index, value) {
-  if (assignmentPassages[index]) assignmentPassages[index].title = value;
-}
-
-function updatePassageText(index, value) {
-  if (assignmentPassages[index]) assignmentPassages[index].text = value;
-}
-
-function renderPassageBlocks() {
-  const box = document.getElementById('passagesContainer');
-  if (!box) return;
-
-  box.innerHTML = assignmentPassages.map((p, i) => `
-    <div class="p-2 bg-white rounded-xl border border-amber-200 space-y-1">
-      <div class="flex items-center gap-1">
-        <input value="${escPassage(p.title)}" oninput="updatePassageTitle(${i}, this.value)" placeholder="Mətn adı (məs. Passage 1)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold">
-        <button type="button" onclick="removePassageBlock(${i})" class="px-2 py-1 text-rose-600 font-bold">✕</button>
-      </div>
-      <textarea rows="4" oninput="updatePassageText(${i}, this.value)" placeholder="Mətni buraya yapışdırın..." class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-[11px]">${escPassage(p.text)}</textarea>
-    </div>
-  `).join('');
-}
-
-async function publishAssignment() {
-  const targetGroupId = document.getElementById('targetGroupSelect').value;
-  if (!targetGroupId) {
-    alert("Zəhmət olmasa hədəf qrupu seçin!");
-    return;
-  }
-
-  if (rightPanelQuestions.length === 0) {
-    alert("Göndərmək üçün sual yoxdur!");
-    return;
-  }
-
-  const timeMode = document.querySelector('input[name="assignmentTimeMode"]:checked').value;
-  const timeLimitMinutes = Number(document.getElementById('assignmentMinutesInput').value) || 5;
-  const topic = document.getElementById('aiSubject').value;
-  const categoryEl = document.querySelector('input[name="assignmentCategory"]:checked');
-  const category = categoryEl ? categoryEl.value : 'exam';
-  const customTitle = (document.getElementById('assignmentTitleInput')?.value || '').trim();
-  const defaultSuffix = category === 'homework' ? 'Gündəlik Tapşırıq' : 'Sınaq İmtahanı';
-  const finalTitle = customTitle || `${topic} — ${defaultSuffix}`;
-
-  const cleanPassages = assignmentPassages
-    .filter(p => String(p.text || '').trim())
-    .map((p, i) => ({
-      id: `p${i + 1}`,
-      title: String(p.title || '').trim() || `Mətn ${i + 1}`,
-      text: String(p.text || '').trim()
-    }));
-
-  const questionsPayload = rightPanelQuestions.map(q => ({
-    ...q,
-    passageId: q.passageId || (cleanPassages.length === 1 ? cleanPassages[0].id : null),
-    createdAt: q.createdAt || new Date().toISOString()
-  }));
-
-  const missingAnswers = questionsPayload.filter(q => q.needsReview || !q.correctAnswer);
-
-  if (missingAnswers.length > 0) {
-    const list = missingAnswers.map(q => q.header || q.id).join(', ');
-    alert(`⚠️ ${missingAnswers.length} sualın düzgün cavabı yoxdur: ${list}.\nZəhmət olmasa "Redaktə" ilə düzgün cavabı seçin, sonra yenidən göndərin.`);
-    return;
-  }
-
-  try {
-    const editingId = editingAssignmentId;
-    const res = await fetch(editingId ? `/api/assignments/${editingId}/update` : '/api/assignments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        teacherId: activeTeacher.id,
-        groupId: targetGroupId,
-        title: finalTitle,
-        category,
-        topic,
-        timeMode,
-        timeLimitMinutes: timeMode === 'timed' ? timeLimitMinutes : 0,
-        questions: questionsPayload,
-        passages: cleanPassages,
-        sourceImage: currentExtractedImage
-      })
-    });
-
-    const data = await res.json();
-    if (data.success) {
-      if (editingId) {
-        editingAssignmentId = null;
-        alert('✅ Tapşırıq yeniləndi.');
-        loadLibrary();
-        switchTab('tab-library');
-        return;
-      }
-      const catLabel = category === 'homework' ? 'Gündəlik tapşırıq' : 'İmtahan';
-      alert(`🎉 ${catLabel} ("${finalTitle}") uğurla yaradıldı və qrupa göndərildi!\nVaxt Rejimi: ${timeMode === 'timed' ? timeLimitMinutes + ' dəqiqəlik taymerlə' : 'Sərbəst'}`);
-      if (document.getElementById('assignmentTitleInput')) document.getElementById('assignmentTitleInput').value = '';
-      rightPanelQuestions = [];
-      assignmentPassages = [];
-      renderPassageBlocks();
-      renderRightPanelQuestions();
-      switchTab('tab-groups');
-    } else {
-      alert(data.message || 'Tapşırıq yaradıla bilmədi.');
-      if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem('auth_token');
-        sessionStorage.removeItem('repetitor_teacher');
-        alert('Sessiya bitib və ya icazə yoxdur. Zəhmət olmasa yenidən daxil olun.');
-        setTimeout(() => window.location.reload(), 600);
-      }
-    }
-  } catch (e) {
-    alert("Xəta: " + e.message);
-  }
 }
 
 // -------------------------------------------------------------
@@ -2145,13 +1367,14 @@ async function loadResults() {
 function renderAssignmentStatusCards(counts) {
   const container = document.getElementById('assignmentsStatusList');
   if (!container) return;
+  const sentAssignments = teacherAssignments.filter(a => !a.isDraft);
 
-  if (teacherAssignments.length === 0) {
+  if (sentAssignments.length === 0) {
     container.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Hələ tapşırıq yaradılmayıb. "Fotodan Test Yarat" bölməsindən ilk tapşırığı göndərin.</p>`;
     return;
   }
 
-  container.innerHTML = teacherAssignments.map(asg => {
+  container.innerHTML = sentAssignments.map(asg => {
     const c = counts[asg.id] || { expected: 0, submitted: 0, status: 'pending' };
     const meta = ASSIGNMENT_STATUS_META[c.status];
     const created = asg.createdAt
@@ -2186,6 +1409,7 @@ function renderResultsTable(counts) {
   if (!tbody) return;
 
   const visibleAssignments = teacherAssignments.filter(asg => {
+    if (asg.isDraft) return false;
     if (resultsStatusFilter === 'all') return true;
     return counts[asg.id] && counts[asg.id].status === resultsStatusFilter;
   });
@@ -3590,7 +2814,7 @@ async function addQuestionExplanation(subId, questionId) {
   if (!item) return;
 
   const existing = item.submission.explanations ? item.submission.explanations[questionId] : '';
-  const text = prompt('Səhv cavab üçün izah (yalnız bu şagird görəcək):', existing || '');
+  const text = prompt('Səhv cavab üçün izah (yalnız bu sualı səhv edən şagirdlər görəcək):', existing || '');
   if (text === null) return;
 
   try {

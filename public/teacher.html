@@ -46,6 +46,7 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
   </script>
+  <link rel="stylesheet" href="assignment-wizard.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
 
@@ -227,182 +228,11 @@
     <!-- 2. MÜƏLLİMİN ƏSAS İŞ MƏKANI -->
     <div id="teacherWorkspace" class="hidden space-y-6">
 
-      <!-- TAB 1: TAPŞIRIQ YARAT (FOTODAN SEÇİM VƏ YA AI İLƏ TƏRTİB) -->
+      <!-- TAB 1: TAPŞIRIQ YARAT (assignment-wizard.js çəkir) -->
       <section id="tab-photo" class="tab-content">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          <!-- SOL PANEL: ŞƏKİL YÜKLƏMƏ VƏ 2 DÜYMƏLİ İDARƏ -->
-          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h2 class="text-base font-bold text-slate-900 flex items-center">
-                <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 mr-2"></span>
-                Dərslik / Test Səhifəsi
-              </h2>
-              <span class="text-xs font-semibold bg-violet-50 text-violet-700 px-2.5 py-1 rounded-full border border-violet-100 flex items-center">
-                <i data-lucide="sparkles" class="w-3 h-3 mr-1 text-violet-500"></i> Çoxfunksiyalı
-              </span>
-            </div>
-
-            <!-- MÖVZULAR (MƏTN SƏHİFƏLƏRİ) -->
-            <div class="border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-2xl p-4 text-center bg-amber-50/40 cursor-pointer transition relative">
-              <input type="file" id="topicImagesInput" accept="image/*" multiple onchange="handleTopicFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-amber-600 text-lg">📖</div>
-              <p class="text-xs font-bold text-slate-800">Mövzuları yüklə</p>
-              <p class="text-[10px] text-slate-500">Mətn / reading səhifələri (bir neçə şəkil ola bilər)</p>
-              <div id="topicPreview" class="text-[10px] text-amber-800 font-semibold mt-1"></div>
-            </div>
-
-            <!-- SUALLAR -->
-            <div class="border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-2xl p-4 text-center bg-indigo-50/40 cursor-pointer transition relative">
-              <input type="file" id="questionImagesInput" accept="image/*" multiple onchange="handleQuestionFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-indigo-600 text-lg">❓</div>
-              <p class="text-xs font-bold text-slate-800">Sualları yüklə</p>
-              <p class="text-[10px] text-slate-500">Test / sual səhifələri (bir neçə şəkil ola bilər)</p>
-              <div id="questionPreview" class="text-[10px] text-indigo-800 font-semibold mt-1"></div>
-            </div>
-
-            <!-- CAVAB KARTI (varsa) -->
-            <div class="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-2xl p-4 text-center bg-emerald-50/40 cursor-pointer transition relative">
-              <input type="file" id="answerKeyImagesInput" accept="image/*" multiple onchange="handleAnswerKeyFiles(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-              <div class="w-10 h-10 mx-auto mb-1 rounded-xl bg-white shadow-sm flex items-center justify-center text-emerald-600 text-lg">🔑</div>
-              <p class="text-xs font-bold text-slate-800">Cavab kartı (varsa)</p>
-              <p class="text-[10px] text-slate-500">Cavab açarı şəkli — AI cavabları buradan götürəcək</p>
-              <div id="answerKeyPreview" class="text-[10px] text-emerald-800 font-semibold mt-1"></div>
-            </div>
-
-            <div class="space-y-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Mövzu / Fənn:</label>
-                <input type="text" id="aiSubject" value="Məntiq (Cədvəllər)" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold">
-              </div>
-
-              <!-- MƏTN / PASSAJ (əl ilə düzəliş) -->
-              <div class="p-3 bg-amber-50/60 rounded-2xl border border-amber-200 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-amber-900">📖 Mətn / Passaj</span>
-                  <button type="button" onclick="addPassageBlock()" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[11px] font-bold">+ Mətn əlavə et</button>
-                </div>
-                <div id="passagesContainer" class="space-y-2"></div>
-                <p class="text-[10px] text-amber-800/70">AI mətni yuxarıdaki şəkillərdən çıxarır; burada düzəliş edə bilərsən.</p>
-              </div>
-
-              <!-- ƏSAS DÜYMƏ -->
-              <button type="button" id="btnCreateFromUploads" onclick="createQuestionsFromUploads()" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center justify-center space-x-2 transition">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                <span>✨ Sual yarat (AI)</span>
-              </button>
-            </div>
-
-            <!-- FOTODAN AŞKAR EDİLƏN SUALLARIN SİYAHISI (CHECKBOX İLƏ SEÇİM) -->
-            <div id="detectedQuestionsBox" class="hidden p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-900 flex items-center">
-                  <i data-lucide="check-square" class="w-3.5 h-3.5 mr-1 text-indigo-600"></i> Şəkildə Tapılan Suallar:
-                </span>
-                <button type="button" onclick="toggleSelectAllDetected()" class="text-[11px] font-bold text-indigo-600 hover:underline">
-                  Hamısını Seç
-                </button>
-              </div>
-              <div id="detectedCheckboxesContainer" class="max-h-48 overflow-y-auto space-y-1.5 text-xs pr-1">
-                <!-- Checkboxlar JS ilə doldurulacaq -->
-              </div>
-              <button type="button" onclick="addSelectedDetectedToRightPanel()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center space-x-1">
-                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                <span>Seçilmişləri Sağ Panelə Əlavə Et</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- SAĞ PANEL: SEÇİLMİŞ TESTLƏR, REDAKTƏ/SİLMƏ VƏ ZAMAN AYARI -->
-          <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h3 class="text-base font-bold text-slate-900" id="previewTitle">Tərtib Edilmiş İmtahan Testləri</h3>
-                  <p class="text-xs text-slate-500" id="previewSubtitle">Fotodan və ya AI-dan əlavə edilən məsələlər buradadır. Hər birini redaktə edə və ya silə bilərsiniz.</p>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button type="button" onclick="addManualQuestion()" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold">+ Sual</button>
-                  <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100" id="totalQuestionsBadge">
-                    0 sual
-                  </span>
-                </div>
-              </div>
-
-              <!-- Suallar siyahısı -->
-              <div id="questionsContainer" class="mt-4 space-y-4 max-h-[440px] overflow-y-auto pr-2">
-                <div class="py-16 text-center text-slate-400">
-                  <i data-lucide="file-question" class="w-12 h-12 mx-auto mb-2 text-slate-300"></i>
-                  <p class="text-sm font-medium">Hələ ki sağ panelə sual əlavə olunmayıb</p>
-                  <p class="text-xs text-slate-400 mt-1">Soldan "Fotodan Sualları Oxu" və ya "AI ilə Tərtib Et" düymələrindən istifadə edin.</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- AŞAĞI: BAŞLIQ, NÖV, ZAMAN REJİMİ VƏ QRUPA GÖNDƏR -->
-            <div id="publishActions" class="hidden pt-4 border-t border-slate-200 space-y-3 mt-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
-                <div>
-                  <label class="block font-bold text-slate-800 mb-1">Başlıq (İmtahan / Tapşırıq adı):</label>
-                  <input type="text" id="assignmentTitleInput" placeholder="Məs: Məntiq — Kublar və ya Ev Tapşırığı #1" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-
-                <div>
-                  <label class="block font-bold text-slate-800 mb-1">Tapşırığın Növü:</label>
-                  <div class="flex items-center space-x-3 pt-1.5">
-                    <label class="flex items-center space-x-1.5 cursor-pointer">
-                      <input type="radio" name="assignmentCategory" value="exam" checked class="text-indigo-600">
-                      <span class="text-xs text-slate-700 font-bold">🎓 İmtahan</span>
-                    </label>
-                    <label class="flex items-center space-x-1.5 cursor-pointer">
-                      <input type="radio" name="assignmentCategory" value="homework" class="text-indigo-600">
-                      <span class="text-xs text-slate-700 font-bold text-emerald-700">📝 Gündəlik Tapşırıq</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
-                <div>
-                  <label class="block font-bold text-slate-800 mb-1">Hədəf Qrup:</label>
-                  <select id="targetGroupSelect" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <!-- JS ilə doldurulacaq -->
-                  </select>
-                </div>
-
-                <!-- ZAMAN REJİMİ SEÇİMİ (ZAMANLA VƏ YA SƏRBƏST) -->
-                <div>
-                  <label class="block font-bold text-slate-800 mb-1">İmtahan Vaxtı Rejimi:</label>
-                  <div class="flex items-center space-x-3 pt-1">
-                    <label class="flex items-center space-x-1.5 cursor-pointer">
-                      <input type="radio" name="assignmentTimeMode" value="free" checked onchange="toggleTimeLimitInput()" class="text-indigo-600">
-                      <span class="text-xs text-slate-700 font-medium">Sərbəst (Vaxtsız)</span>
-                    </label>
-                    <label class="flex items-center space-x-1.5 cursor-pointer">
-                      <input type="radio" name="assignmentTimeMode" value="timed" onchange="toggleTimeLimitInput()" class="text-indigo-600">
-                      <span class="text-xs text-slate-700 font-bold text-indigo-700">⏱️ Zamanla</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Əgər zamanla seçilərsə dəqiqə girişi -->
-              <div id="timeLimitBox" class="hidden p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-center justify-between text-xs">
-                <span class="font-bold text-indigo-950">Şagirdə verilən müddət (Dəqiqə ilə):</span>
-                <div class="flex items-center space-x-2">
-                  <input type="number" id="assignmentMinutesInput" value="5" min="1" max="120" class="w-20 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-center">
-                  <span class="font-bold text-slate-600">dəqiqə</span>
-                </div>
-              </div>
-
-              <button onclick="publishAssignment()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-100 flex items-center justify-center space-x-2 transition">
-                <i data-lucide="send" class="w-4 h-4"></i>
-                <span>İmtahanı Təsdiqlə və Qrupa Göndər</span>
-              </button>
-            </div>
-
-          </div>
-        </div>
+        <nav id="awSteps" class="aw-steps" aria-label="Addımlar"></nav>
+        <div id="awRoot"></div>
+        <label id="awSubjectBox" class="aw-field" hidden><span>Fənn və mövzu</span><input type="text" id="aiSubject" placeholder="Məs: Riyaziyyat, kəsrlər"></label>
       </section>
 
       <!-- TAB 2: QRUPLAR VƏ ŞAGİRDLƏR -->
@@ -1310,10 +1140,12 @@
 
   <script src="i18n.js"></script>
   <script src="auth-client.js"></script>
+  <script src="figure-draw.js"></script>
   <script src="questionVisual.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script src="teacher.js"></script>
   <script src="teacher-v3.js"></script>
+  <script src="assignment-wizard.js"></script>
   <script src="/ai-helper.js"></script>
   <script src="/no-autofill.js"></script>
 </body>

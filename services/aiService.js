@@ -778,7 +778,7 @@ Hər sual üçün:
 - points: 10
 - text: Sualın aydın təlimat mətni
 - hasFigure: true (əgər kub, açılış, həndəsi fiqur, qrafik varsa) və ya false (cədvəl və ya sırf mətn sualıdırsa)
-- bbox: [ymin, xmin, ymax, xmax] — 0-dan 1000-ə qədər normallaşdırılmış koordinatlarla BU SUALIN (nömrəsi, fiquru və bütün A/B/C/D/E şəkil variantları daxil olmaqla) şəkildəki yerləşmə düzbucaqlısı.
+- bbox: [ymin, xmin, ymax, xmax] — 0-dan 1000-ə qədər normallaşdırılmış koordinatlarla bu sualın YALNIZ FİQURUNUN düzbucaqlısı. Şəkil şəklində olan A/B/C/D/E variantları da daxildir, sualın nömrəsi, mətni və qonşu suallar daxil deyil.
 - visual: table obyekti (yalnız cədvəl varsa, yoxdursa null)
 - options: variantlar [ {key: "A", text: "..."}, ... ] — ƏGƏR variantlar şəkil içindədirsə (kub açılışları və s.), text-i boş saxla, yalnız hərfləri ver. Uydurma mətn YAZMA.
 - correctAnswer: düzgün variant hərfi (A, B, C, D və ya E) — MÜTLƏQ doldurulmalıdır, boş buraxma.
@@ -901,7 +901,7 @@ Müəllim təlimatı: "${instruction || 'Bütün sualları ayrıca çıxar'}". F
 QAYDA 1: Sualda cədvəl və ya operator (●, ■, ▲, ⭐, *) varsa, cədvəli mətnlə yazma; "visual" obyektinə çevir:
 "visual": {"type":"table","symbol":"●","headers":["32","43","57"],"leftHeaders":["2","4","5"],"rows":[["7","",""],["","11","7"],["10","","?"]],"equation":""}
 
-QAYDA 2: Sualda fiqur, kub, açılış, həndəsi şəkil, qrafik və ya sxem varsa — onu YENİDƏN ÇƏKMƏ, SVG yazma. Yalnız "hasFigure": true və "bbox" ver; sistem həmin hissəni orijinal şəkildən kəsib istifadə edəcək.
+QAYDA 2: Sualda fiqur, kub, açılış, həndəsi şəkil, qrafik və ya sxem varsa — onu YENİDƏN ÇƏKMƏ, SVG yazma. Yalnız "hasFigure": true və "bbox" ver. "bbox" yalnız fiquru və şəkil şəklində olan variantları əhatə edir, sualın nömrəsi, mətni və qonşu suallar ora düşmür.
 
 Hər sual üçün: id ("q35"), header ("Sual 35"), points (10), text, hasFigure (true/false), bbox ([ymin,xmin,ymax,xmax] 0-1000), visual (yoxdursa null), options [{key,text}], correctAnswer (A/B/C/D/E — mütləq doldur), explanation.
 

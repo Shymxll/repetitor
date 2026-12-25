@@ -189,5 +189,31 @@ module.exports = function createAccess({ db, verifyAuth, siblingIds }) {
     next();
   }
 
-  return { known, messages, roles, ownStudent, studentRecord, ownGroup, onlineRoom, ownLibraryItem, notifications, help };
+  // Şagird və valideynə: qaralama getmir, düzgün cavab yalnız nəticə açıqlanandan sonra gedir
+  // Müəllimin şərhi yalnız həmin sualı səhv edən şagirdə gedir
+  function ownNotes(a, sub) {
+    const notes = {};
+    if (sub) (a.questions || []).forEach(q => {
+      const text = (a.explanations || {})[q.id];
+      const right = String((sub.answers || {})[q.id] || '').trim().toUpperCase() === String(q.correctAnswer || '').trim().toUpperCase();
+      if (text && !right) notes[q.id] = text;
+    });
+    return notes;
+  }
+
+  function forStudent(list, subs) {
+    return (list || []).filter(a => !a.isDraft).map(a => a.resultsPublished ? { ...a, explanations: ownNotes(a, (subs || []).find(s => s.assignmentId === a.id)) } : {
+      ...a,
+      questions: (a.questions || []).map(({ correctAnswer, explanation, answerFromKey, aiConfidence, needsReview, checked, ...q }) => q),
+      explanations: undefined
+    });
+  }
+
+  // Açıqlanmamış nəticə: bal və düzgün cavab göstərilmir
+  function hiddenResult(sub) {
+    const { id, assignmentId, studentId, submittedAt, updatedAt, answers, handwritingImages, durationMinutes } = sub;
+    return { id, assignmentId, studentId, submittedAt, updatedAt, answers, handwritingImages, durationMinutes, resultsPublished: false };
+  }
+
+  return { known, forStudent, hiddenResult, messages, roles, ownStudent, studentRecord, ownGroup, onlineRoom, ownLibraryItem, notifications, help };
 };

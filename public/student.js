@@ -637,17 +637,6 @@ function handleHandwritingPhoto(qId, input) {
     reader.onload = (e) => {
       handwritingStorage[qId] = e.target.result;
       document.getElementById(`hw_badge_${qId}`).classList.remove('hidden');
-
-      const q = activeAssignment.questions.find(x => x.id === qId);
-      if (q && q.correctAnswer) {
-        if (q.type === 'multiple_choice') {
-          const radio = document.querySelector(`input[name="q_${qId}"][value="${q.correctAnswer}"]`);
-          if (radio) radio.checked = true;
-        } else {
-          const inp = document.getElementById(`input_q_${qId}`);
-          if (inp) inp.value = q.correctAnswer;
-        }
-      }
     };
     reader.readAsDataURL(file);
   }
@@ -724,17 +713,6 @@ function saveCanvasDrawing() {
 
   handwritingStorage[currentQuestionForCanvas] = dataUrl;
   document.getElementById(`hw_badge_${currentQuestionForCanvas}`).classList.remove('hidden');
-
-  const q = activeAssignment.questions.find(x => x.id === currentQuestionForCanvas);
-  if (q && q.correctAnswer) {
-    if (q.type === 'multiple_choice') {
-      const radio = document.querySelector(`input[name="q_${q.id}"][value="${q.correctAnswer}"]`);
-      if (radio) radio.checked = true;
-    } else {
-      const inp = document.getElementById(`input_q_${q.id}`);
-      if (inp) inp.value = q.correctAnswer;
-    }
-  }
 
   closeCanvasModal();
 }

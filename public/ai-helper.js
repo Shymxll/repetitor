@@ -6,7 +6,8 @@
 
   const btn = document.createElement('button');
   btn.id = 'aiHelperBtn';
-  btn.innerHTML = '🤖 Köməkçi';
+  btn.innerHTML = '🤖<span class="hidden lg:inline"> Köməkçi</span>';
+  btn.setAttribute('aria-label', 'Köməkçi');
   btn.className = 'fixed bottom-4 right-4 z-[9998] px-4 py-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-2xl';
   document.body.appendChild(btn);
 

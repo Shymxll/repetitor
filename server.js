@@ -361,7 +361,7 @@ app.post('/api/student/login', (req, res) => {
       teacher: teacher || { id: rec.teacherId, name: "Müəllim", subject: "Fənn" },
       group: group || { id: rec.groupId, name: "Qrup" },
       paymentStatus: db.getStudentPaymentStatus(rec.id, rec.groupId),
-      assignments: asgs || [],
+      assignments: access.forStudent(asgs, rawSubs),
       submissions: subs
     };
   });
@@ -2314,6 +2314,18 @@ app.post('/api/ai/extract-tasks', access.roles(['teacher']), upload.single('book
 });
 
 // Cavab kartı şəklindən cavabları oxu
+app.post('/api/ai/draw-figure', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ success: false, message: 'Şəkil yoxdur' });
+  try {
+    const figure = await require('./services/figureService').describeFigure({ imagePath: req.file.path });
+    res.json(figure ? { success: true, figure } : { success: false, message: 'Fiqur çəkilmədi' });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Fiqur xətası: ' + e.message });
+  } finally {
+    require('fs').unlink(req.file.path, () => {}); // kəsilmiş şəkil serverdə qalmır
+  }
+});
+
 app.post('/api/ai/extract-answer-key', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {
     const imagePath = req.file ? req.file.path : null;
@@ -2626,16 +2638,23 @@ app.get('/api/assignments', access.roles(['teacher'], true), (req, res) => {
   res.json({ success: true, assignments: db.getAssignments(teacherId, groupId) });
 });
 
+// Qrupa yalnız hər sualının cavabı olan tapşırıq göndərilir
+const lacksAnswer = questions => !Array.isArray(questions) || !questions.length || questions.some(q => !q || q.needsReview || !q.correctAnswer);
+
 app.post('/api/assignments', (req, res) => {
+  const isDraft = !!req.body.isDraft;
+  if (!isDraft && lacksAnswer(req.body.questions)) return res.status(400).json({ success: false, message: 'Bəzi sualların düzgün cavabı yoxdur.' });
   const { teacherId, groupId, title, category, topic, instructions, deadline, questions, timeMode, timeLimitMinutes, sourceImage, passages } = req.body;
 
   const newAsg = {
     id: `asg_${Date.now()}`,
     teacherId,
-    groupId: groupId || "",
+    groupId: isDraft ? 'draft' : (groupId || ""),
+    isDraft,
     title,
     category: category || 'exam',
     topic: topic || "Ümumi",
+    subject: String(req.body.subject || topic || '').trim(),
     instructions: instructions || "Sualları diqqətlə cavablandırın.",
     deadline: deadline || new Date(Date.now() + 86400000 * 2).toISOString(),
     timeMode: timeMode || "free", // "free" və ya "timed"
@@ -2672,7 +2691,11 @@ app.post('/api/assignments/:id/update', (req, res) => {
   const asg = (dbData.assignments || []).find(a => a.id === req.params.id);
   if (!asg) return res.status(404).json({ success: false, message: 'Tapşırıq tapılmadı' });
 
-  const { title, subject, topic, passages, questions, category, timeMode, timeLimitMinutes } = req.body;
+  const { title, subject, topic, passages, questions, category, timeMode, timeLimitMinutes, groupId } = req.body;
+  const isDraft = req.body.isDraft !== undefined ? !!req.body.isDraft : (!!asg.isDraft && !groupId);
+  if (!isDraft && (questions !== undefined || groupId !== undefined) && lacksAnswer(questions !== undefined ? questions : asg.questions)) {
+    return res.status(400).json({ success: false, message: 'Bəzi sualların düzgün cavabı yoxdur. Əvvəlcə redaktə edin.' });
+  }
   if (title !== undefined && String(title).trim()) asg.title = String(title).trim();
   if (subject !== undefined) asg.subject = String(subject).trim();
   if (topic !== undefined) asg.topic = String(topic).trim();
@@ -2681,10 +2704,16 @@ app.post('/api/assignments/:id/update', (req, res) => {
   if (timeLimitMinutes !== undefined) asg.timeLimitMinutes = Number(timeLimitMinutes) || 0;
   if (Array.isArray(passages)) asg.passages = passages;
   if (Array.isArray(questions)) asg.questions = questions;
-  if (req.body.groupId !== undefined) {
-    asg.groupId = req.body.groupId || null;
+  const nextGroup = isDraft ? 'draft' : (groupId !== undefined ? (groupId || null) : asg.groupId);
+  if ((nextGroup || null) !== (asg.groupId || null)) {
+    asg.groupId = nextGroup;
     asg.resultsPublished = false;
   }
+  if (asg.isDraft && !isDraft) {
+    asg.createdAt = new Date().toISOString(); // şagird üçün yeni tapşırıqdır
+    asg.deadline = new Date(Date.now() + 86400000 * 2).toISOString();
+  }
+  asg.isDraft = isDraft;
   asg.updatedAt = new Date().toISOString();
 
   db.saveDb(dbData);
@@ -3018,7 +3047,7 @@ app.post('/api/ai/fun-fact', (req, res) => {
   res.json({ success: true, text: fact });
 });
 
-app.get('/api/teacher/submissions', (req, res) => {
+app.get('/api/teacher/submissions', access.roles(['teacher'], true), (req, res) => {
   const { teacherId } = req.query;
   if (!teacherId) return res.json({ success: true, submissions: [] });
   const submissions = db.getSubmissionsByTeacher(teacherId);
@@ -3033,6 +3062,10 @@ app.post('/api/teacher/submissions/:id/explain', (req, res) => {
   const dbData = db.getDb();
   const sub = (dbData.submissions || []).find(s => s.id === req.params.id);
   if (!sub) return res.status(404).json({ success: false, message: 'Cavab tapılmadı' });
+
+  const owner = (dbData.assignments || []).find(a => a.id === sub.assignmentId);
+  const user = verifyAuth((req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (user && user.role === 'teacher' && owner && owner.teacherId !== user.id) return res.status(403).json({ success: false, message: 'Bu cavab sizə aid deyil' });
 
   if (!sub.explanations) sub.explanations = {};
   sub.explanations[questionId] = String(text || '').slice(0, 1000);
@@ -3185,7 +3218,7 @@ app.post('/api/student/submit', async (req, res) => {
   res.json({
     success: true,
     resultsPublished: !!assignment.resultsPublished,
-    submission: savedSub,
+    submission: assignment.resultsPublished ? savedSub : access.hiddenResult(savedSub),
     evaluation: assignment.resultsPublished ? evaluation : null
   });
 });
@@ -3296,7 +3329,7 @@ app.get('/api/parent/student/:code', (req, res) => {
     teacher,
     group,
     submissions,
-    assignments,
+    assignments: access.forStudent(assignments, submissions),
     attendance,
     paymentStatus,
     aiStudentProfile
