@@ -2466,6 +2466,23 @@ app.post('/api/ai/verify', access.roles(['teacher']), async (req, res) => {
   }
 });
 
+// Sualları həll edib düzgün cavabı təyin et
+app.post('/api/ai/solve', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
+  try {
+    const read = v => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+    const questions = read(req.body.questions).filter(q => q && q.id).slice(0, 6);
+    if (!questions.length) return res.status(400).json({ success: false, message: 'Sual yoxdur' });
+    const answers = await require('./services/solveService').solve({
+      imagePath: req.file ? req.file.path : null, questions, passages: read(req.body.passages), subject: String(req.body.subject || '').slice(0, 100)
+    });
+    res.json({ success: true, answers });
+  } catch (e) {
+    res.status(e.status === 429 || e.status === 503 ? 503 : 500).json({ success: false, message: 'Həll xətası: ' + e.message });
+  } finally {
+    if (req.file) require('fs').unlink(req.file.path, () => {});
+  }
+});
+
 // Yalnız mətn / passage çıxarma (mövzu şəkilləri üçün)
 app.post('/api/ai/extract-passages', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {

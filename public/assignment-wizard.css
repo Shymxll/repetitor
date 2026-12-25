@@ -63,6 +63,7 @@ body.dark-mode #tab-photo { --aw-card:#1e293b; --aw-line:#334155; --aw-ink:#f1f5
 .aw-opt:hover { border-color:var(--aw-brand); }
 .aw-opt[aria-pressed="true"] { background:var(--aw-ok-soft); border-color:var(--aw-ok); color:var(--aw-ok); font-weight:700; }
 .aw-ask { font-size:13px; font-weight:700; color:var(--aw-bad); margin-top:10px; }
+.aw-warn { font-size:13px; font-weight:700; margin-top:10px; padding:8px 12px; border-radius:10px; background:#fef3c7; color:#78350f; }
 .aw-expl { font-size:13px; color:var(--aw-mute); margin-top:10px; }
 .aw-passage { border:1px solid var(--aw-line); border-radius:12px; padding:12px; margin-top:10px; }
 .aw-passage > div { display:flex; gap:8px; margin-bottom:8px; }

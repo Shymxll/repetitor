@@ -204,7 +204,7 @@ module.exports = function createAccess({ db, verifyAuth, siblingIds }) {
   function forStudent(list, subs) {
     return (list || []).filter(a => !a.isDraft).map(a => a.resultsPublished ? { ...a, explanations: ownNotes(a, (subs || []).find(s => s.assignmentId === a.id)) } : {
       ...a,
-      questions: (a.questions || []).map(({ correctAnswer, explanation, answerFromKey, aiConfidence, needsReview, checked, ...q }) => q),
+      questions: (a.questions || []).map(({ correctAnswer, explanation, answerFromKey, aiConfidence, aiUnsure, needsReview, checked, ...q }) => q),
       explanations: undefined
     });
   }

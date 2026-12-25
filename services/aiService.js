@@ -44,7 +44,8 @@ function normalizeQuestions(questions) {
       type: q.type || 'multiple_choice',
       options,
       correctAnswer: ca || null,
-      needsReview: !valid || q.sure === false
+      needsReview: !valid,
+      aiUnsure: q.sure === false
     };
   });
 }
@@ -691,9 +692,9 @@ let lastGoodModel = '';
 
 // Modelləri növbə ilə sınayır: xəta gəlsə dərhal, 20 saniyə cavab gəlməsə paralel olaraq növbətiyə keçir.
 // Axırıncı dəfə işləyən model birinci yoxlanır.
-async function tryModels(apiKey, call, waitMs = 20000) {
-  const all = await resolveGeminiModels(apiKey);
-  const list = [...new Set([lastGoodModel, ...all].filter(m => all.includes(m)))].slice(0, 6);
+async function tryModels(apiKey, call, waitMs = 20000, models = null) {
+  const all = models || await resolveGeminiModels(apiKey);
+  const list = [...new Set([...(models ? [] : [lastGoodModel]), ...all].filter(m => all.includes(m)))].slice(0, 6);
   return new Promise((resolve, reject) => {
     let next = 0, running = 0, done = false, lastError = null, timer = null;
     const start = () => {
@@ -711,7 +712,7 @@ async function tryModels(apiKey, call, waitMs = 20000) {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        lastGoodModel = model;
+        if (!models) lastGoodModel = model;
         resolve(result);
       }, err => {
         running--;

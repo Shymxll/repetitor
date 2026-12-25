@@ -21,12 +21,14 @@
   let editingId = null;
   let seq = 0;
   let subjectBox = null;
+  const pageOf = new Map(); // sual hansı şəkildən oxunub
 
   const newId = () => `q_${Date.now()}_${++seq}`;
   const isMissing = q => {
     if (!String(q.text || '').trim() && !q.questionImage && !q.visual) return 'Sualın mətni boşdur';
     if (q.figureState === 'check') return 'Çəkilmiş fiquru yoxlayın';
     const opts = q.options || [];
+    if (q.solving && !q.correctAnswer) return 'AI bu sualı həll edir';
     if (!q.correctAnswer || q.needsReview) return 'Düzgün cavabı seçin';
     if (opts.length && !opts.some(o => o.key === q.correctAnswer)) return 'Düzgün cavabı seçin';
     return '';
@@ -63,7 +65,11 @@
     const saved = await draftStore('readonly', s => s.get(activeTeacher.id));
     if (!saved || hasWork()) return;
     W = Object.assign(empty(), saved);
-    W.questions.forEach(q => { if (q.figureState === 'drawing') q.figureState = 'failed'; });
+    W.questions.forEach(q => {
+      if (q.figureState === 'drawing') q.figureState = 'failed';
+      if (q.solving) { q.solving = false; q.aiUnsure = true; }
+      if (q.needsReview && q.correctAnswer) { q.needsReview = false; q.aiUnsure = true; }
+    });
     if (saved.subject) $('aiSubject').value = saved.subject;
     message = { type: 'info', text: 'Yarımçıq qalmış tapşırığınız açıldı.', reset: true };
     render();
@@ -143,7 +149,7 @@
       <p class="aw-q-text">${rich(text)}</p>${figureView(q)}
       ${opts.length ? `<div class="aw-opts">${opts.map(o => `<button type="button" class="aw-opt" data-aw="answer" data-v="${esc(q.id)}" data-key="${esc(o.key)}" aria-pressed="${!why && o.key === q.correctAnswer}"><b>${esc(o.key)})</b><span>${rich(o.text)}</span></button>`).join('')}</div>`
         : (q.correctAnswer ? `<p class="aw-expl"><b>Cavab:</b> ${esc(q.correctAnswer)}</p>` : '')}
-      ${why ? `<p class="aw-ask">${why}${opts.length && why.startsWith('Düzgün') ? ': doğru variantın üstünə basın' : ''}${q.needsReview && q.correctAnswer ? ` (AI ${esc(q.correctAnswer)} deyir, amma əmin deyil)` : ''}</p>` : ''}
+      ${why ? `<p class="aw-ask">${why}${opts.length && why.startsWith('Düzgün') ? ': doğru variantın üstünə basın' : ''}</p>` : q.solving ? '<p class="aw-expl">AI cavabı yoxlayır...</p>' : q.aiUnsure ? '<p class="aw-warn">AI bu cavabda tərəddüd edir, bir baxın.</p>' : ''}
       ${q.explanation ? `<p class="aw-expl"><b>İzah:</b> ${rich(q.explanation)}</p>` : ''}</article>`;
   }
 
@@ -151,14 +157,18 @@
 
   function checkView() {
     const bad = missing();
-    const good = W.questions.filter(q => !bad.includes(q));
-    return `<h2>Sualları yoxlayın</h2><p class="aw-lead">${W.questions.length ? `Cəmi ${W.questions.length} sual. Cavabı dəyişmək üçün variantın üstünə basın.` : 'Hələ sual yoxdur.'}</p>
+    const doubt = W.questions.filter(q => !bad.includes(q) && q.aiUnsure && !q.solving);
+    const good = W.questions.filter(q => !bad.includes(q) && !doubt.includes(q));
+    const left = W.questions.filter(q => q.solving).length;
+    return `<h2>Sualları yoxlayın</h2><p class="aw-lead">${W.questions.length ? `Cəmi ${W.questions.length} sual. Cavabları AI qoyub, dəyişmək üçün variantın üstünə basın.` : 'Hələ sual yoxdur.'}</p>
+      ${left ? `<div class="aw-note"><span>AI sualları həll edir: ${left} sual qalıb. Bu vaxt baxa bilərsiniz.</span></div>` : ''}
       <details id="passages" ${W.passagesOpen ? 'open' : ''}><summary>Mətnlər (${W.passages.length})</summary>
         ${W.passages.map((p, i) => `<div class="aw-passage"><div><input type="text" data-ptitle="${i}" value="${esc(p.title)}" placeholder="Mətnin adı" aria-label="Mətnin adı"><button type="button" class="aw-btn sec small" data-aw="delpassage" data-v="${i}">Sil</button></div>
           <textarea rows="5" data-ptext="${i}" placeholder="Mətni bura yazın" aria-label="Mətn">${esc(p.text)}</textarea></div>`).join('')}
         <p style="margin-top:10px"><button type="button" class="aw-btn sec small" data-aw="addpassage">Mətn əlavə et</button></p></details>
       ${undrawn().length > 1 ? `<p style="margin-top:10px"><button type="button" class="aw-btn sec small" data-aw="drawall">Bütün fiqurları kodla çəkdir (${undrawn().length})</button></p>` : ''}
-      ${bad.length ? `<p class="aw-sec bad">Yoxlama gözləyən: ${bad.length}</p>${bad.map(questionCard).join('')}` : ''}
+      ${bad.length ? `<p class="aw-sec bad">Cavabsız: ${bad.length}. Cavab seçilməsə, tapşırığa düşməyəcək.</p>${bad.map(questionCard).join('')}` : ''}
+      ${doubt.length ? `<p class="aw-sec">AI tərəddüd edib, bir baxın: ${doubt.length}</p>${doubt.map(questionCard).join('')}` : ''}
       ${good.length ? `<p class="aw-sec">Hazır: ${good.length}</p>${good.map(questionCard).join('')}` : ''}
       ${W.questions.length ? '' : '<p class="aw-empty">Şəkildən oxuyun və ya sualı özünüz yazın.</p>'}
       <div class="aw-actions"><button type="button" class="aw-btn sec" data-aw="step" data-v="1">Geri</button>
@@ -184,25 +194,32 @@
     const group = groups().find(g => g.id === W.groupId);
     const fix = [];
     if (!W.questions.length) fix.push(['Sual yoxdur.', 1, 'Şəkil əlavə et']);
-    if (bad) fix.push([`${bad} sual hazır deyil.`, 2, 'Suallara bax']);
+    const left = W.questions.filter(q => q.solving).length;
+    const doubt = W.questions.filter(q => q.aiUnsure && !q.solving).length;
+    if (left) fix.push([`AI ${left} sualı hələ həll edir.`, 2, 'Suallara bax']);
+    else if (bad && bad === W.questions.length) fix.push(['Cavabı olan sual yoxdur.', 2, 'Suallara bax']);
+    const ready = W.questions.filter(q => !isMissing(q));
+    const old = W.editing && !W.editing.draft; // göndərilmiş tapşırıqdan sual səssizcə çıxmasın
     if (!group) fix.push(['Qrup seçilməyib.', 3, 'Qrup seç']);
-    const points = W.questions.reduce((a, q) => a + (Number(q.points) || 10), 0);
+    const points = ready.reduce((a, q) => a + (Number(q.points) || 10), 0);
     const rows = [['Ad', W.title.trim() || defaultTitle()], ['Növ', W.category === 'homework' ? 'Gündəlik tapşırıq' : 'İmtahan'], ['Qrup', group ? group.name : '—'],
-      ['Sual', `${W.questions.length} sual, ${points} bal`], ['Vaxt', W.timeMode === 'timed' ? `${W.minutes} dəqiqə` : 'Məhdudiyyət yoxdur']];
+      ['Sual', `${ready.length} sual, ${points} bal`], ['Vaxt', W.timeMode === 'timed' ? `${W.minutes} dəqiqə` : 'Məhdudiyyət yoxdur']];
     const off = busy ? 'disabled' : '';
     return `<h2>Son baxış</h2><p class="aw-lead">Hər şey düzdürsə, qrupa göndərin.</p>
       ${fix.map(([t, s, l]) => `<div class="aw-note bad"><span>${t}</span><button type="button" data-aw="step" data-v="${s}">${l}</button></div>`).join('')}
+      ${!left && bad && ready.length ? `<div class="aw-note bad"><span>${old ? `Cavabsız sual: ${bad}. Dəyişikliyi saxlamaq üçün cavabını seçin.` : `Cavabsız sual: ${bad}. Tapşırığa düşməyəcək, sizdə qalacaq.`}</span><button type="button" data-aw="step" data-v="2">Suallara bax</button></div>` : ''}
+      ${!left && doubt ? `<div class="aw-note"><span>AI ${doubt} cavabda tərəddüd edib. Göndərməyə mane olmur.</span><button type="button" data-aw="step" data-v="2">Bax</button></div>` : ''}
       <dl class="aw-sum">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
       <div class="aw-actions"><button type="button" class="aw-btn sec" data-aw="step" data-v="3" ${off}>Geri</button><div>
       ${W.editing && !W.editing.draft
-        ? `<button type="button" class="aw-btn sec" data-aw="send" data-v="new" ${off || fix.length ? 'disabled' : ''}>Yeni tapşırıq kimi göndər</button><button type="button" class="aw-btn" data-aw="send" data-v="update" ${off || fix.length ? 'disabled' : ''}>Dəyişikliyi yadda saxla</button>`
+        ? `<button type="button" class="aw-btn sec" data-aw="send" data-v="new" ${off || fix.length ? 'disabled' : ''}>Yeni tapşırıq kimi göndər</button><button type="button" class="aw-btn" data-aw="send" data-v="update" ${off || fix.length || bad ? 'disabled' : ''}>Dəyişikliyi yadda saxla</button>`
         : `<button type="button" class="aw-btn sec" data-aw="send" data-v="draft" ${off || !W.questions.length ? 'disabled' : ''}>Qaralama saxla</button><button type="button" class="aw-btn" data-aw="send" data-v="publish" ${off || fix.length ? 'disabled' : ''}>${busy ? esc(busy) : 'Qrupa göndər'}</button>`}
       </div></div>`;
   }
 
   function doneView() {
     return `<div class="aw-empty"><h2 style="color:var(--aw-ink)">${esc(sent.head)}</h2><p style="margin:6px 0 18px">${esc(sent.text)}</p>
-      <button type="button" class="aw-btn" data-aw="reset">Yeni tapşırıq yarat</button> <button type="button" class="aw-btn sec" data-aw="library">Tapşırıq rəfinə bax</button></div>`;
+      ${W.questions.length ? `<button type="button" class="aw-btn" data-aw="step" data-v="2">Qalan suallara bax (${W.questions.length})</button> ` : ''}<button type="button" class="aw-btn ${W.questions.length ? 'sec' : ''}" data-aw="reset">Yeni tapşırıq yarat</button> <button type="button" class="aw-btn sec" data-aw="library">Tapşırıq rəfinə bax</button></div>`;
   }
 
   // ---------- Şəkildən oxuma ----------
@@ -242,7 +259,7 @@
       if (ans === 'FALSE' || ans === 'F') ans = 'B';
       const opts = same[0].options || [];
       if (!/^[A-E]$/.test(ans) || (opts.length && !opts.some(o => o.key === ans))) return;
-      Object.assign(same[0], { correctAnswer: ans, needsReview: false, answerFromKey: true });
+      Object.assign(same[0], { correctAnswer: ans, needsReview: false, aiUnsure: false, answerFromKey: true });
       applied++;
     });
     return applied;
@@ -322,8 +339,9 @@
         const map = {};
         if (!files.topic.length) (page.data.passages || []).forEach(p => { map[p.id] = addPassage(p); });
         for (const raw of page.data.questions || []) {
-          const item = { ...raw, id: newId(), points: Number(raw.points) || 10, passageId: map[raw.passageId] || null };
+          const item = { ...raw, solving: true, id: newId(), points: Number(raw.points) || 10, passageId: map[raw.passageId] || null };
           await cropFigure(item, q[i].url); // hər fiqur öz səhifəsindən kəsilir
+          pageOf.set(item.id, q[i]);
           fresh.push(item);
         }
       }
@@ -332,20 +350,7 @@
 
       const entries = keys.filter(Boolean).flatMap(d => d.answers || []);
       W.keyEntries = (W.keyEntries || []).concat(entries);
-      const applied = applyKey(W.questions, W.keyEntries);
-
-      const withText = fresh.filter(x => x.passageId);
-      if (withText.length && !applied) {
-        busy = 'Cavablar yoxlanır';
-        const res = await fetch('/api/ai/verify', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ questions: withText.map(({ questionImage, cropImage, figure, ...x }) => x), passages: W.passages, subject: ($('aiSubject').value || 'Ümumi').trim() })
-        }).then(r => r.json()).catch(() => null);
-        ((res && res.success && res.questions) || []).forEach(v => {
-          const mine = fresh.find(x => x.id === v.id);
-          if (mine) Object.assign(mine, { correctAnswer: v.correctAnswer, needsReview: v.needsReview });
-        });
-      }
+      applyKey(W.questions, W.keyEntries);
 
       const failed = [...q, ...t, ...k].filter(f => f.state === 'err').length;
       const none = q.length && !fresh.length;
@@ -354,7 +359,7 @@
       else message = { type: 'ok', text: fresh.length ? `${fresh.length} sual oxundu.` : t.length ? 'Mətn oxundu. İndi sual şəkli əlavə edin və ya sualları özünüz yazın.' : 'Şəkillər oxundu.' };
       if (!fresh.length && t.length) W.passagesOpen = true;
       if (!failed && !none && (W.questions.length || t.length)) W.step = 2;
-      drawAll(fresh);
+      solveAll(fresh);
     } catch (e) {
       message = { type: 'bad', text: 'Oxumaq alınmadı: ' + e.message };
     } finally {
@@ -365,9 +370,52 @@
     }
   }
 
+  // AI hər sualı özü həll edir və cavabı yerinə qoyur. Müəllimin və cavab kartının cavabına toxunmur.
+  async function solveAll(list) {
+    const jobs = [], byPage = new Map();
+    list.forEach(q => {
+      if (q.answerFromKey || q.checked) { q.solving = false; return; }
+      if (q.cropImage) return jobs.push({ qs: [q], crop: q.cropImage }); // fiqurlu sual öz yaxın şəkli ilə
+      const page = pageOf.get(q.id);
+      if (!byPage.has(page)) byPage.set(page, []);
+      byPage.get(page).push(q);
+    });
+    byPage.forEach((qs, page) => { for (let i = 0; i < qs.length; i += 3) jobs.push({ qs: qs.slice(i, i + 3), page }); });
+    const subject = ($('aiSubject').value || 'Ümumi').trim();
+    const texts = W.passages.map((p, i) => ({ id: `p${i + 1}`, title: p.title, text: p.text }));
+    const run = async job => {
+      let answers = [];
+      try {
+        const fd = new FormData();
+        if (job.crop) {
+          const blob = await (await fetch(job.crop)).blob();
+          fd.append('bookImage', new File([blob], 'fiqur.' + (blob.type.split('/')[1] || 'png'), { type: blob.type }));
+        } else if (job.page) fd.append('bookImage', await compressImageForUpload(job.page.file));
+        fd.append('subject', subject);
+        fd.append('questions', JSON.stringify(job.qs.map(({ id, header, text, options, visual, passageId, correctAnswer }) => ({ id, header, text, options, visual, passageId, correctAnswer }))));
+        fd.append('passages', JSON.stringify(texts.filter(p => job.qs.some(q => q.passageId === p.id))));
+        const data = await (await fetch('/api/ai/solve', { method: 'POST', body: fd })).json();
+        if (data.success) answers = data.answers || [];
+      } catch (e) { console.warn('Həll alınmadı', e); }
+      job.qs.forEach(q => {
+        q.solving = false;
+        pageOf.delete(q.id);
+        if (q.checked) return; // müəllim artıq özü seçib
+        const a = answers.find(x => x.id === q.id);
+        if (a && a.correctAnswer) Object.assign(q, { correctAnswer: a.correctAnswer, explanation: a.explanation || q.explanation, aiUnsure: !!a.unsure, needsReview: false });
+        else q.aiUnsure = true;
+      });
+      autosave();
+      job.qs.filter(q => W.questions.includes(q)).forEach(refresh);
+    };
+    await Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await run(jobs.shift()); }));
+  }
+
   // ---------- Göndərmə ----------
   async function send(mode) {
     const draft = mode === 'draft';
+    const rest = draft || mode === 'update' ? [] : missing(); // cavabsız suallar göndərilmir, müəllimdə qalır
+    const texts = W.passages;
     const passages = [];
     const map = {};
     W.passages.forEach((p, i) => {
@@ -381,7 +429,7 @@
       timeMode: W.timeMode, timeLimitMinutes: W.timeMode === 'timed' ? Math.max(1, Number(W.minutes) || 30) : 0,
       // "draft" qrupu heç bir şagirdə uyğun gəlmir, ona görə qaralama görünmür
       groupId: draft ? 'draft' : W.groupId, isDraft: draft, passages,
-      questions: W.questions.map(({ cropImage, figure, figureState, figureBusy, sure, blank, ...q }) => ({ ...q, passageId: map[q.passageId] || null, createdAt: q.createdAt || new Date().toISOString() }))
+      questions: W.questions.filter(q => !rest.includes(q)).map(({ cropImage, figure, figureState, figureBusy, sure, blank, solving, ...q }) => ({ ...q, passageId: map[q.passageId] || null, createdAt: q.createdAt || new Date().toISOString() }))
     };
     const url = W.editing && mode !== 'new' ? `/api/assignments/${W.editing.id}/update` : '/api/assignments';
 
@@ -394,10 +442,11 @@
       if (!data.success) throw new Error(res.status === 401 ? 'giriş vaxtı bitib. Yenidən daxil olun, sual və ayarlar yadda qalıb.' : (data.message || 'server cavab vermədi'));
       const group = groups().find(g => g.id === W.groupId);
       reset(true);
+      if (rest.length) { Object.assign(W, { questions: rest, passages: texts, step: 2 }); autosave(); }
       message = null;
       sent = draft ? { head: 'Qaralama saxlanıldı', text: 'Şagirdlər onu görmür. Tapşırıq rəfindən açıb davam edə bilərsiniz.' }
         : mode === 'update' ? { head: 'Dəyişiklik yadda saxlanıldı', text: body.title }
-          : { head: 'Tapşırıq göndərildi', text: `${body.title}, qrup: ${group ? group.name : ''}` };
+          : { head: 'Tapşırıq göndərildi', text: `${body.title}, ${body.questions.length} sual, qrup: ${group ? group.name : ''}.${rest.length ? ` Cavabsız ${rest.length} sual göndərilmədi, sizdə qaldı.` : ''}` };
       if (typeof loadResults === 'function') loadResults();
     } catch (e) {
       message = { type: 'bad', text: 'Alınmadı: ' + e.message };
@@ -442,6 +491,8 @@
     q.options = $('editQOptions').value.split('\n').map(line => line.trim().match(/^([A-Ea-e])\s*[).:-]\s*(.*)$/)).filter(Boolean)
       .map(m => ({ key: m[1].toUpperCase(), text: m[2].trim() })).filter(o => o.text || !wasBlank);
     q.needsReview = false;
+    q.aiUnsure = false;
+    q.checked = true;
     q.checked = true; // müəllimin cavabını cavab kartı dəyişmir
     if (q.text) delete q.blank;
     closeEditQuestionModal();
@@ -466,7 +517,7 @@
       case 'unfile': Object.keys(files).forEach(k => { files[k] = files[k].filter(f => f.id !== v || URL.revokeObjectURL(f.url)); }); return render();
       case 'read': return readPhotos();
       case 'manual': case 'add': return addManual();
-      case 'answer': Object.assign(q, { correctAnswer: el.dataset.key, needsReview: false, checked: true }); autosave(); return render();
+      case 'answer': Object.assign(q, { correctAnswer: el.dataset.key, needsReview: false, aiUnsure: false, checked: true }); autosave(); return render();
       case 'draw': drawFigure(q); return;
       case 'drawall': drawAll(undrawn()); return;
       case 'compare': q.figureState = 'check'; return render();
@@ -477,8 +528,8 @@
       case 'addpassage': W.passages.push({ title: '', text: '' }); W.passagesOpen = true; return render();
       case 'delpassage': return removePassage(Number(v));
       case 'send': return send(v);
-      case 'library': reset(); return switchTab('tab-library');
-      case 'reset': if (sent || !hasWork() || W.editing || confirm('Yarımçıq tapşırıq silinsin?')) reset(); return;
+      case 'library': if (W.questions.length) { sent = null; render(); } else reset(); return switchTab('tab-library');
+      case 'reset': if (!hasWork() || W.editing || confirm('Yarımçıq tapşırıq silinsin?')) reset(); return;
     }
   }
   function removePassage(i) {
