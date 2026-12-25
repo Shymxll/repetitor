@@ -35,28 +35,86 @@ function cleanAnswer(q, raw) {
   return options.some(o => o.key === key) ? key : null;
 }
 
-async function askGemini(apiKey, models, prompt, image, questions, temperature) {
-  return ai.tryModels(apiKey, async model => {
-    const parts = [{ text: prompt }];
-    if (image) parts.push({ inline_data: image });
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature, response_mime_type: 'application/json' } })
-    });
-    if (!res.ok) throw Object.assign(new Error('AI cavabı ' + res.status), { status: res.status });
-    const out = await res.json();
-    const text = ((out.candidates || [])[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-    const parsed = JSON.parse(text.replace(/```(json)?/gi, '').trim());
-    const answers = Array.isArray(parsed) ? parsed : parsed.answers;
-    const found = {};
-    questions.forEach(q => {
-      const a = (answers || []).find(x => x && String(x.id) === String(q.id));
-      const answer = a && cleanAnswer(q, a.answer);
-      if (answer) found[q.id] = { answer, sure: a.sure === true, explanation: String(a.explanation || '').trim().slice(0, 1200) };
-    });
-    if (!Object.keys(found).length) throw new Error('cavab tapılmadı');
-    return found;
-  }, 45000, models);
+function readAnswers(text, questions) {
+  const clean = String(text || '').replace(/```(json)?/gi, '').trim();
+  const from = clean.search(/[{[]/), to = Math.max(clean.lastIndexOf('}'), clean.lastIndexOf(']'));
+  const parsed = JSON.parse(clean.slice(from, to + 1));
+  const answers = Array.isArray(parsed) ? parsed : parsed.answers;
+  const found = {};
+  questions.forEach(q => {
+    const a = (answers || []).find(x => x && String(x.id) === String(q.id));
+    const answer = a && cleanAnswer(q, a.answer);
+    if (answer) found[q.id] = { answer, sure: a.sure === true, explanation: String(a.explanation || '').trim().slice(0, 1200) };
+  });
+  if (!Object.keys(found).length) throw new Error('cavab tapılmadı');
+  return found;
+}
+
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+// Eyni anda çox sorğu getməsin deyə növbə (Gemini-nin dəqiqəlik limiti var)
+let active = 0;
+const waiting = [];
+async function inTurn(work) {
+  if (active >= 3) await new Promise(r => waiting.push(r));
+  active++;
+  try { return await work(); } finally { active--; const next = waiting.shift(); if (next) next(); }
+}
+
+async function httpError(res) {
+  const body = await res.text().catch(() => '');
+  const wait = body.match(/"retryDelay":\s*"(\d+)/);
+  const daily = /PerDay/i.test(body);
+  console.warn('AI həll xətası', res.status, body.replace(/\s+/g, ' ').slice(0, 300));
+  return Object.assign(new Error('AI cavabı ' + res.status + (daily ? ' (günlük limit)' : '')), { status: res.status, wait: wait ? Number(wait[1]) : 0, daily });
+}
+
+async function callGemini(apiKey, model, prompt, image, temperature) {
+  const parts = [{ text: prompt }];
+  if (image) parts.push({ inline_data: image });
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature, response_mime_type: 'application/json' } })
+  });
+  if (!res.ok) throw await httpError(res);
+  const out = await res.json();
+  return { text: ((out.candidates || [])[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''), cost: 0 };
+}
+
+async function callRouter(apiKey, model, prompt, image) {
+  const content = [{ type: 'text', text: prompt }];
+  if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime_type};base64,${image.data}` } });
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(150000),
+    body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 16000, reasoning: { effort: 'medium' }, usage: { include: true } })
+  });
+  if (!res.ok) throw await httpError(res);
+  const out = await res.json();
+  if (out.error) throw Object.assign(new Error(String(out.error.message || 'OpenRouter xətası').slice(0, 200)), { status: Number(out.error.code) || 500 });
+  return { text: out.choices?.[0]?.message?.content || '', cost: Number(out.usage?.cost) || 0 };
+}
+
+// Adında "/" olan model OpenRouter-dədir ("anthropic/..."), qalanı Gemini-nin özüdür ("gemini" = ən yeni flash)
+async function askModel(name, keys, prompt, image, questions, temperature) {
+  if (name.includes('/')) {
+    if (!keys.router) throw new Error('OpenRouter açarı yoxdur');
+    const out = await callRouter(keys.router, name, prompt, image);
+    return { found: readAnswers(out.text, questions), cost: out.cost };
+  }
+  if (!keys.gemini) throw new Error('Gemini açarı yoxdur');
+  const all = await ai.resolveGeminiModels(keys.gemini);
+  const list = name === 'gemini' ? [...all.filter(m => !/lite/i.test(m)), ...all.filter(m => /lite/i.test(m))] : [name]; // həll üçün güclü model öndə
+  const once = () => ai.tryModels(keys.gemini, async model => {
+    const out = await callGemini(keys.gemini, model, prompt, image, temperature);
+    return { found: readAnswers(out.text, questions), cost: 0 };
+  }, 45000, list);
+  return inTurn(async () => {
+    try { return await once(); } catch (e) {
+      if (e.status !== 429 || e.daily) throw e;
+      await pause(Math.min(45, e.wait || 25) * 1000); // dəqiqəlik limit: gözləyib bir dəfə də yoxlayırıq
+      return once();
+    }
+  });
 }
 
 // votes: həllərin cavabları; first: şəkil oxunanda deyilən cavab (yalnız bərabərlikdə səs verir)
@@ -75,17 +133,39 @@ function decide(votes, first) {
   };
 }
 
-async function solve({ imagePath, questions, passages, subject }) {
-  const settings = db.getSettings() || {};
-  const apiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
-  if (!apiKey) throw new Error('Gemini açarı yoxdur');
-  const image = imagePath ? {
+const SOLVERS = ['gemini', 'anthropic/claude-sonnet-5.6']; // əvvəl birinci, alınmasa növbəti
+
+function readImage(imagePath) {
+  return imagePath ? {
     mime_type: /\.png$/i.test(imagePath) ? 'image/png' : /\.webp$/i.test(imagePath) ? 'image/webp' : 'image/jpeg',
     data: fs.readFileSync(imagePath).toString('base64')
   } : null;
-  const all = await ai.resolveGeminiModels(apiKey);
-  const models = [...all.filter(m => !/lite/i.test(m)), ...all.filter(m => /lite/i.test(m))]; // həll üçün güclü model öndə
-  const ask = (list, t) => askGemini(apiKey, models, buildPrompt(list, passages, subject), image, list, t);
+}
+
+function readKeys() {
+  const settings = db.getSettings() || {};
+  return {
+    gemini: settings.geminiApiKey || process.env.GEMINI_API_KEY || '',
+    router: settings.openrouterApiKey || process.env.OPENROUTER_API_KEY || ''
+  };
+}
+
+async function solve({ imagePath, questions, passages, subject }) {
+  const keys = readKeys(), image = readImage(imagePath);
+  const solvers = SOLVERS.filter(n => n.includes('/') ? keys.router : keys.gemini);
+  if (!solvers.length) throw new Error('AI açarı yoxdur');
+  let from = 0; // imtina edən AI bu sorğuda bir daha yoxlanmır
+  const ask = async (list, t) => {
+    let last;
+    for (let k = from; k < solvers.length; k++) {
+      try { return (await askModel(solvers[k], keys, buildPrompt(list, passages, subject), image, list, t)).found; } catch (e) {
+        last = e;
+        console.warn('Həll:', solvers[k], e.message);
+        from = Math.max(from, k + 1);
+      }
+    }
+    throw last || new Error('AI cavab vermədi');
+  };
 
   const runs = await Promise.allSettled([ask(questions, 0), ask(questions, .7)]);
   const good = runs.filter(r => r.status === 'fulfilled').map(r => r.value);
@@ -104,4 +184,11 @@ async function solve({ imagePath, questions, passages, subject }) {
   });
 }
 
-module.exports = { solve, decide, cleanAnswer };
+// Admin üçün: bir modeli bir dəfə sınayır, qiymətini də qaytarır
+async function trySolver({ imagePath, questions, subject, model }) {
+  const started = Date.now();
+  const out = await askModel(model, readKeys(), buildPrompt(questions, [], subject), readImage(imagePath), questions, 0);
+  return { answers: out.found, cost: out.cost, seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+module.exports = { solve, trySolver, decide, cleanAnswer };

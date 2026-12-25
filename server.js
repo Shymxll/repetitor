@@ -2483,6 +2483,20 @@ app.post('/api/ai/solve', access.roles(['teacher']), upload.single('bookImage'),
   }
 });
 
+// Admin: AI modellərini eyni suallarda müqayisə et
+app.post('/api/ai/solve-test', access.roles([]), upload.single('bookImage'), async (req, res) => {
+  try {
+    const questions = JSON.parse(req.body.questions || '[]').filter(q => q && q.id).slice(0, 6);
+    const model = String(req.body.model || '');
+    if (!questions.length || !/^[\w./:-]{3,80}$/.test(model)) return res.status(400).json({ success: false, message: 'Sual və ya model yoxdur' });
+    res.json({ success: true, ...await require('./services/solveService').trySolver({ imagePath: req.file ? req.file.path : null, questions, model, subject: String(req.body.subject || '').slice(0, 100) }) });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  } finally {
+    if (req.file) require('fs').unlink(req.file.path, () => {});
+  }
+});
+
 // Yalnız mətn / passage çıxarma (mövzu şəkilləri üçün)
 app.post('/api/ai/extract-passages', access.roles(['teacher']), upload.single('bookImage'), async (req, res) => {
   try {
