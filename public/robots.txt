@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /uploads/
+Disallow: /parent.html
+
+Sitemap: https://repetitorai.com/sitemap.xml

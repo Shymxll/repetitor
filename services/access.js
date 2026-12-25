@@ -113,6 +113,40 @@ module.exports = function createAccess({ db, verifyAuth, siblingIds }) {
     };
   }
 
+  // Şagirdin qeydi: öz müəllimi, şagirdin özü və ya valideyni
+  function studentRecord(pick) {
+    return (req, res, next) => {
+      const who = actor(req);
+      if (!who) return deny(res, 401, 'Giriş tələb olunur.');
+      const id = pick(req);
+      const student = (db.getDb().students || []).find(s => s.id === id);
+      const ok = who.role === 'admin' || (who.role === 'teacher' ? !!student && student.teacherId === who.teacherId : who.ids.includes(id));
+      if (!ok) return deny(res, 403, 'Bu məlumat sizə aid deyil.');
+      next();
+    };
+  }
+
+  function ownGroup(pick) {
+    return (req, res, next) => {
+      const user = userOf(req);
+      if (!user) return deny(res, 401, 'Müəllim girişi tələb olunur.');
+      if (user.role === 'admin') return next();
+      const group = (db.getDb().groups || []).find(g => g.id === pick(req));
+      if (user.role !== 'teacher' || !group || group.teacherId !== user.id) return deny(res, 403, 'Bu qrup sizə aid deyil.');
+      next();
+    };
+  }
+
+  // Online otaq: müəllim öz qrupuna moderator, şagird iştirakçı kimi girir
+  function onlineRoom(req, res, next) {
+    const user = userOf(req);
+    const student = user && user.role === 'student';
+    return (student ? studentRecord(q => (q.body || {}).studentId) : ownGroup(q => (q.body || {}).groupId))(req, res, () => {
+      req.body.role = student ? 'student' : 'teacher';
+      next();
+    });
+  }
+
   function ownLibraryItem(req, res, next) {
     const user = userOf(req);
     if (!user) return deny(res, 401, 'Müəllim girişi tələb olunur.');
@@ -155,5 +189,5 @@ module.exports = function createAccess({ db, verifyAuth, siblingIds }) {
     next();
   }
 
-  return { known, messages, roles, ownStudent, ownLibraryItem, notifications, help };
+  return { known, messages, roles, ownStudent, studentRecord, ownGroup, onlineRoom, ownLibraryItem, notifications, help };
 };

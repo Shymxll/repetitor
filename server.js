@@ -2345,7 +2345,9 @@ function computeGroupMonthStats(group, nowDate = new Date()) {
     .filter(s => s && s.startedAt && new Date(s.startedAt).getTime() >= fromTs && new Date(s.startedAt).getTime() <= monthEnd.getTime())
     .length;
 
-  const inLesson = !!(group.onlineClassActive || group.lessonStartedAt);
+  // Bitirilməsi unudulan dərs günlərlə "dərs gedir" görünməsin
+  const startedTs = group.lessonStartedAt ? new Date(group.lessonStartedAt).getTime() : 0;
+  const inLesson = startedTs > 0 && !group.lessonEndedAt && nowDate.getTime() - startedTs < 6 * 60 * 60 * 1000;
 
   return { monthTotalLessons: total, monthHeldLessons: held, inLesson };
 }
@@ -3105,7 +3107,7 @@ app.post('/api/groups/:id/online-class', (req, res) => {
   res.json({ success: true, group: { ...group, studentCount: count } });
 });
 
-app.post('/api/attendance/online-join', (req, res) => {
+app.post('/api/attendance/online-join', access.studentRecord(req => (req.body || {}).studentId), (req, res) => {
   const { groupId, studentId } = req.body;
   if (!groupId || !studentId) return res.status(400).json({ success: false });
   const today = new Date().toISOString().slice(0, 10);
@@ -3446,7 +3448,7 @@ app.post('/api/attendance/mark', (req, res) => {
 });
 
 // Qrupun bir günkü davamiyyəti
-app.get('/api/attendance/:groupId/:date', (req, res) => {
+app.get('/api/attendance/:groupId/:date', access.ownGroup(req => req.params.groupId), (req, res) => {
   const { groupId, date } = req.params;
   const records = db.getAttendance(groupId, date);
   res.json({ success: true, records });
@@ -3593,7 +3595,7 @@ app.get('/api/parent/unread-messages', (req, res) => {
 });
 
 // QR token əldə et
-app.get('/api/attendance/qr-token/:groupId/:date', (req, res) => {
+app.get('/api/attendance/qr-token/:groupId/:date', access.ownGroup(req => req.params.groupId), (req, res) => {
   const { groupId, date } = req.params;
   const token = getAttendToken(groupId, date);
   const url = `${req.protocol}://${req.get('host')}/api/attend?g=${groupId}&d=${date}&t=${token}`;
@@ -3796,7 +3798,7 @@ function getSelfCheckinSignature(studentId, groupId, date) {
 }
 
 // Şagird "Mən sinifdəyəm" düyməsi ilə QR kod yaradır
-app.post('/api/attendance/self-token', (req, res) => {
+app.post('/api/attendance/self-token', access.studentRecord(req => (req.body || {}).studentId), (req, res) => {
   const { studentId, groupId, date } = req.body;
   if (!studentId || !groupId) {
     return res.status(400).json({ success: false, message: "studentId və groupId tələb olunur" });
@@ -4092,7 +4094,7 @@ app.post('/api/attendance/toggle', (req, res) => {
   });
 });
 
-app.post('/api/attendance/qr-checkin', (req, res) => {
+app.post('/api/attendance/qr-checkin', access.roles(['teacher']), (req, res) => {
   const { code, groupId: requestedGroupId } = req.body;
   if (!code || typeof code !== "string") {
     return res.status(400).json({ success: false, message: "QR kod boşdur" });
@@ -4296,7 +4298,7 @@ function buildLessonReportData(groupId, date) {
   };
 }
 
-app.get('/api/groups/:id/lesson/report', (req, res) => {
+app.get('/api/groups/:id/lesson/report', access.ownGroup(req => req.params.id), (req, res) => {
   const date = req.query.date || new Date().toISOString().slice(0, 10);
   const report = buildLessonReportData(req.params.id, date);
   if (!report) return res.status(404).json({ success: false, message: "Qrup tapılmadı" });
@@ -4304,7 +4306,7 @@ app.get('/api/groups/:id/lesson/report', (req, res) => {
 });
 
 // Qrupun canlı vəziyyəti: dərs aktivdir? hansı şagird başqa dərsdədir?
-app.get('/api/groups/:id/lesson/state', (req, res) => {
+app.get('/api/groups/:id/lesson/state', access.ownGroup(req => req.params.id), (req, res) => {
   const dbData = db.getDb();
   const group = (dbData.groups || []).find(g => g.id === req.params.id);
   if (!group) return res.status(404).json({ success: false, message: 'Qrup tapılmadı' });
@@ -5503,7 +5505,7 @@ app.post('/api/lesson-evaluations', access.ownStudent(req => (req.body || {}).st
   res.json({ success: true, evaluation: record });
 });
 
-app.get('/api/lesson-evaluations/:studentId', (req, res) => {
+app.get('/api/lesson-evaluations/:studentId', access.studentRecord(req => req.params.studentId), (req, res) => {
   const dbData = db.getDb();
   const siblingIds = getSiblingStudentIds(dbData, req.params.studentId);
 
@@ -5856,7 +5858,7 @@ app.post('/api/attendance/online/join', (req, res) => {
   const dbData = db.getDb();
   const student = (dbData.students || []).find(s => s.id === studentId);
   const group = (dbData.groups || []).find(g => g.id === groupId);
-  if (!student || !group) return res.status(404).json({ success: false, message: 'Şagird/qrup tapılmadı' });
+  if (!student || !group || student.groupId !== group.id) return res.status(404).json({ success: false, message: 'Şagird/qrup tapılmadı' });
 
   if (!dbData.presence) dbData.presence = [];
   const now = new Date().toISOString();
@@ -7183,7 +7185,7 @@ function createJitsiJwt({ appId, kid, privateKey, secret, domain, room, name, mo
   return `${data}.${b64url(signature)}`;
 }
 
-app.post('/api/jitsi/token', (req, res) => {
+app.post('/api/jitsi/token', access.onlineRoom, (req, res) => {
   const { groupId, role, studentId } = req.body;
   const dbData = db.getDb();
   const settings = db.getSettings() || {};
@@ -7249,6 +7251,17 @@ app.post('/api/jitsi/token', (req, res) => {
 // -------------------------------------------------------------
 const BACKUP_DIR = path.join(__dirname, 'data', 'backups');
 
+// Son 120 nüsxə saxlanılır, köhnələri silinir
+function pruneBackups() {
+  const files = fs.readdirSync(BACKUP_DIR)
+    .filter(f => f.startsWith('db-') && f.endsWith('.json'))
+    .map(f => ({ f, at: fs.statSync(path.join(BACKUP_DIR, f)).mtimeMs }))
+    .sort((a, b) => a.at - b.at);
+  files.slice(0, Math.max(0, files.length - 120)).forEach(({ f }) => {
+    try { fs.unlinkSync(path.join(BACKUP_DIR, f)); } catch (e) { /* sus */ }
+  });
+}
+
 function createDbBackup(reason = 'auto') {
   try {
     if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -7261,6 +7274,7 @@ function createDbBackup(reason = 'auto') {
       pg.dumpAll()
         .then(data => {
           fs.writeFileSync(path.join(BACKUP_DIR, name), JSON.stringify(data, null, 2), 'utf-8');
+          pruneBackups();
         })
         .catch(e => console.warn('Postgres backup xətası:', e.message));
       return name;
@@ -7272,15 +7286,7 @@ function createDbBackup(reason = 'auto') {
     const name = `db-${stamp}-${reason}.json`;
     fs.copyFileSync(dbPath, path.join(BACKUP_DIR, name));
 
-    // Son 120 backup saxla (daha köhnələri silinir)
-    const files = fs.readdirSync(BACKUP_DIR)
-      .filter(f => f.startsWith('db-') && f.endsWith('.json'))
-      .sort();
-
-    while (files.length > 120) {
-      const old = files.shift();
-      try { fs.unlinkSync(path.join(BACKUP_DIR, old)); } catch (e) { /* sus */ }
-    }
+    pruneBackups();
 
     return name;
   } catch (e) {
@@ -7307,6 +7313,17 @@ app.get('/api/admin/backups', (req, res) => {
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
+});
+
+// Nüsxəni endir: içində bütün parollar və açarlar var, yalnız əsas admin üçün
+app.get('/api/admin/backups/:name', (req, res) => {
+  const user = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  if (!user || user.id !== 'super') return res.status(403).json({ success: false, message: 'Nüsxəni yalnız əsas admin endirə bilər.' });
+  const name = String(req.params.name || '');
+  const file = path.join(BACKUP_DIR, name);
+  if (!/^db-[\w-]+\.json$/.test(name) || !fs.existsSync(file)) return res.status(404).json({ success: false, message: 'Nüsxə tapılmadı' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.download(file, name);
 });
 
 app.post('/api/admin/backup', (req, res) => {

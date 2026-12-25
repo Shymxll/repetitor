@@ -95,7 +95,7 @@ async function loadParentEvaluations(student) {
       : [student.id];
 
     const results = await Promise.all(
-      ids.map(id => fetch(`/api/lesson-evaluations/${id}`).then(r => r.json()).catch(() => ({})))
+      ids.map(id => parentFetch(`/api/lesson-evaluations/${id}`).then(r => r.json()).catch(() => ({})))
     );
 
     const seen = new Set();

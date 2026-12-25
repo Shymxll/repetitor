@@ -1421,7 +1421,8 @@ async function loadAdminBackups() {
     box.innerHTML = list.slice(0, 15).map(b => `
       <div class="flex items-center justify-between py-1 border-b border-slate-100 last:border-0">
         <span class="font-mono text-[10px] truncate">${b.name}</span>
-        <span class="text-slate-400 whitespace-nowrap">${b.sizeKb} KB</span>
+        <span class="text-slate-400 whitespace-nowrap ml-auto mr-3">${new Date(b.at).toLocaleString('az-AZ')} · ${b.sizeKb} KB</span>
+        <button onclick="downloadBackup('${b.name}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold">Endir</button>
       </div>
     `).join('');
   } catch (e) {
@@ -1781,6 +1782,21 @@ async function deletePlatformExpense(id) {
     const data = await res.json();
     if (!data.success) return alert(data.message || 'Silinmədi');
     loadAdminFinance();
+  } catch (e) {
+    alert('Xəta: ' + e.message);
+  }
+}
+
+async function downloadBackup(name) {
+  if (!confirm('Bu faylda bütün parollar və açarlar var. Onu heç kimə göndərməyin, yalnız öz kompüterinizdə saxlayın. Endirilsin?')) return;
+  try {
+    const res = await fetch(`/api/admin/backups/${encodeURIComponent(name)}`);
+    if (!res.ok) return alert('Nüsxə endirilmədi.');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   } catch (e) {
     alert('Xəta: ' + e.message);
   }
