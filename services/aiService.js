@@ -240,6 +240,7 @@ Fənn: "${subject}".
 Yalnız JSON qaytar:
 {"passages":[{"id":"p1","title":"Mətnin başlığı","text":"tam mətn"}]}`;
 
+  const viaGemini = async () => {
   for (const model of await resolveGeminiModels(apiKey)) {
     try {
       const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
@@ -269,8 +270,31 @@ Yalnız JSON qaytar:
       console.warn('Passage OCR xətası:', model, e.message);
     }
   }
+  throw new Error('mətn oxunmadı');
+  };
 
-  return { passages: [] };
+  const viaBackup = async () => {
+    const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${orKey}` },
+      body: JSON.stringify({
+        model: BACKUP_MODEL, temperature: 0, max_tokens: 12000,
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } }] }]
+      })
+    }, 90000);
+    if (!response.ok) throw new Error('OpenRouter ' + response.status);
+    const data = await response.json();
+    const passages = (parseJsonLoose(data.choices?.[0]?.message?.content || '').passages || [])
+      .map((p, i) => ({ id: p.id || `p${i + 1}`, title: p.title || `Mətn ${i + 1}`, text: String(p.text || '').trim() }))
+      .filter(p => p.text.length > 20);
+    return { passages };
+  };
+
+  try {
+    return orKey ? await hedge(viaGemini, viaBackup, 15000) : await viaGemini();
+  } catch (e) {
+    console.warn('Mətn oxunmadı:', e.message);
+    return { passages: [] };
+  }
 }
 
 async function digitizeBoardImage({ imagePath }) {
@@ -639,7 +663,8 @@ async function extractTasksFromImage({ imagePath, instruction = "", subject = "M
   if (apiKey) {
     try {
       console.log("Google Gemini Vision API ilə şəkil təhlil olunur...");
-      const result = await callGeminiVision(imagePath, instruction, subject, apiKey);
+      const viaGemini = () => callGeminiVision(imagePath, instruction, subject, apiKey);
+      const result = orKeyPref ? await hedge(viaGemini, () => callBackupVision(imagePath, instruction, subject, orKeyPref), 15000) : await viaGemini();
       if (result && result.questions && result.questions.length > 0) {
         return result;
       }
@@ -722,6 +747,21 @@ async function tryModels(apiKey, call, waitMs = 20000, models = null) {
       });
     };
     start();
+  });
+}
+
+// Ucuz və güclü ehtiyat AI (OpenRouter). 13 sualın müqayisəsində cədvəlləri ən düz həll edən bu olub.
+const BACKUP_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
+
+// Birinci AI gecikəndə və ya imtina edəndə ikincisi paralel başlayır, ilk düzgün cavab götürülür
+function hedge(first, second, waitMs) {
+  return new Promise((resolve, reject) => {
+    let done = false, running = 1, started = false, timer = null;
+    const win = r => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
+    const lose = e => { running--; if (done) return; if (!started) return start(); if (!running) { done = true; reject(e); } };
+    const start = () => { if (started || done) return; started = true; clearTimeout(timer); running++; second().then(win, lose); };
+    timer = setTimeout(start, waitMs);
+    first().then(win, lose);
   });
 }
 
@@ -989,6 +1029,14 @@ async function callOpenAiCompatibleVision({ url, apiKey, model, promptText, mime
   parsed.questions = normalizeQuestions(parsed.questions);
 
   return parsed;
+}
+
+async function callBackupVision(imagePath, instruction, subject, apiKey) {
+  const { base64, mimeType } = readImageForAi(imagePath);
+  return callOpenAiCompatibleVision({
+    url: 'https://openrouter.ai/api/v1/chat/completions', apiKey, model: BACKUP_MODEL,
+    promptText: buildVisionPrompt(instruction, subject), mimeType, base64, timeoutMs: 120000
+  });
 }
 
 async function callOpenRouterVision(imagePath, instruction, subject, apiKey) {
@@ -1905,6 +1953,8 @@ module.exports = {
   generateHelpAnswer,
   resolveGeminiModels,
   tryModels,
+  hedge,
+  BACKUP_MODEL,
   verifyQuestionsWithAI,
   extractAnswerKeyFromImage,
   generateAIQuestionsByTopic,

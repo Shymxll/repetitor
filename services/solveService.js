@@ -86,7 +86,7 @@ async function callRouter(apiKey, model, prompt, image) {
   if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime_type};base64,${image.data}` } });
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(150000),
-    body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 16000, reasoning: { effort: 'medium' }, usage: { include: true } })
+    body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: 24000, reasoning: { effort: 'medium' }, usage: { include: true } })
   });
   if (!res.ok) throw await httpError(res);
   const out = await res.json();
@@ -133,7 +133,7 @@ function decide(votes, first) {
   };
 }
 
-const SOLVERS = ['gemini', 'anthropic/claude-sonnet-5.6']; // əvvəl birinci, alınmasa növbəti
+const SOLVERS = [ai.BACKUP_MODEL, 'gemini']; // əvvəl birinci, alınmasa növbəti
 
 function readImage(imagePath) {
   return imagePath ? {
@@ -154,14 +154,15 @@ async function solve({ imagePath, questions, passages, subject }) {
   const keys = readKeys(), image = readImage(imagePath);
   const solvers = SOLVERS.filter(n => n.includes('/') ? keys.router : keys.gemini);
   if (!solvers.length) throw new Error('AI açarı yoxdur');
-  let from = 0; // imtina edən AI bu sorğuda bir daha yoxlanmır
-  const ask = async (list, t) => {
+  const refused = new Set(); // imtina edən AI bu sorğuda bir daha yoxlanmır
+  const ask = async (list, t, order = solvers) => {
     let last;
-    for (let k = from; k < solvers.length; k++) {
-      try { return (await askModel(solvers[k], keys, buildPrompt(list, passages, subject), image, list, t)).found; } catch (e) {
+    for (const name of order) {
+      if (refused.has(name)) continue;
+      try { return (await askModel(name, keys, buildPrompt(list, passages, subject), image, list, t)).found; } catch (e) {
         last = e;
-        console.warn('Həll:', solvers[k], e.message);
-        from = Math.max(from, k + 1);
+        console.warn('Həll:', name, e.message);
+        refused.add(name);
       }
     }
     throw last || new Error('AI cavab vermədi');
@@ -175,12 +176,12 @@ async function solve({ imagePath, questions, passages, subject }) {
   questions.forEach(q => { votes[q.id] = good.map(g => g[q.id]).filter(Boolean); });
   const open = questions.filter(q => { const d = decide(votes[q.id], q.correctAnswer); return !d || d.split || votes[q.id].length < 2; });
   if (open.length) {
-    const third = await ask(open, .3).catch(() => ({}));
+    const third = await ask(open, .3, solvers.slice().reverse()).catch(() => ({}));
     open.forEach(q => { if (third[q.id]) votes[q.id].push(third[q.id]); });
   }
   return questions.map(q => {
     const d = decide(votes[q.id], q.correctAnswer);
-    return d ? { id: q.id, correctAnswer: d.answer, explanation: d.explanation, unsure: d.unsure } : { id: q.id, correctAnswer: null, unsure: true };
+    return d ? { id: q.id, correctAnswer: d.answer, explanation: d.explanation, unsure: d.unsure || !!q.hasFigure } : { id: q.id, correctAnswer: null, unsure: true };
   });
 }
 

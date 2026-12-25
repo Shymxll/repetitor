@@ -392,7 +392,7 @@
           fd.append('bookImage', new File([blob], 'fiqur.' + (blob.type.split('/')[1] || 'png'), { type: blob.type }));
         } else if (job.page) fd.append('bookImage', await compressImageForUpload(job.page.file));
         fd.append('subject', subject);
-        fd.append('questions', JSON.stringify(job.qs.map(({ id, header, text, options, visual, passageId, correctAnswer }) => ({ id, header, text, options, visual, passageId, correctAnswer }))));
+        fd.append('questions', JSON.stringify(job.qs.map(({ id, header, text, options, visual, passageId, correctAnswer, cropImage }) => ({ id, header, text, options, visual, passageId, correctAnswer, hasFigure: !!cropImage }))));
         fd.append('passages', JSON.stringify(texts.filter(p => job.qs.some(q => q.passageId === p.id))));
         const data = await (await fetch('/api/ai/solve', { method: 'POST', body: fd })).json();
         if (data.success) answers = data.answers || [];
