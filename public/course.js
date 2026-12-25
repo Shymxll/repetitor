@@ -89,9 +89,9 @@ async function initCourse() {
 async function loadCourseFinance() {
   try {
     const [finRes, expRes, teachRes] = await Promise.all([
-      fetch(`/api/course/${encodeURIComponent(courseId())}/finance`),
-      fetch(`/api/course/${encodeURIComponent(courseId())}/expenses`),
-      fetch(`/api/course/${encodeURIComponent(courseId())}/teachers`)
+      courseFetch(`/api/course/${encodeURIComponent(courseId())}/finance`),
+      courseFetch(`/api/course/${encodeURIComponent(courseId())}/expenses`),
+      courseFetch(`/api/course/${encodeURIComponent(courseId())}/teachers`)
     ]);
     const fin = await finRes.json();
     const exp = await expRes.json();
@@ -266,7 +266,7 @@ async function payCourseOnline() {
 
 async function refreshCourseInfo() {
   try {
-    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}`);
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}`);
     const data = await res.json();
     if (data.success) {
       course = data.course;
@@ -295,7 +295,7 @@ async function loadCourseStaff() {
   if (!box) return;
 
   try {
-    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
     const data = await res.json();
     const list = data.staff || [];
 
@@ -372,7 +372,7 @@ async function removeCourseStaff(staffId) {
 async function openStaffPermModal(staffId, name, username) {
   let staff = null;
   try {
-    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/staff`);
     const data = await res.json();
     staff = (data.staff || []).find(x => x.id === staffId);
   } catch (e) { /* sus */ }
@@ -435,7 +435,7 @@ async function loadCourseTeachers() {
   if (!box) return;
 
   try {
-    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/teachers`);
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/teachers`);
     const data = await res.json();
     const list = data.teachers || [];
 
@@ -520,7 +520,7 @@ async function loadCourseStudents() {
   if (!box) return;
 
   try {
-    const res = await fetch(`/api/course/${encodeURIComponent(courseId())}/students`);
+    const res = await courseFetch(`/api/course/${encodeURIComponent(courseId())}/students`);
     const data = await res.json();
     const list = data.students || [];
 

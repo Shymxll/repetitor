@@ -223,7 +223,7 @@ setInterval(() => {
 }, 25000).unref?.();
 
 function authSecret() {
-  return process.env.AUTH_SECRET || process.env.ATTEND_SECRET || 'repetitorai_auth_2026_change_me';
+  return security.secret(process.env.AUTH_SECRET, 'authSecret');
 }
 
 function base64urlStr(value) {
@@ -256,6 +256,11 @@ function verifyAuth(token) {
     return null;
   }
 }
+
+// Məxfi sahələri təmizlə və girişsiz sorğuları dayandır (services/security.js)
+const security = require('./services/security')({ db, verifyAuth });
+app.use(security.scrubResponses);
+app.use(security.guard);
 
 app.post('/api/admin/login', (req, res) => {
   const username = String(req.body.username || '').trim();
@@ -303,6 +308,9 @@ app.post('/api/student/login', (req, res) => {
   const { username, password, pin } = req.body;
   const lookupUser = username || pin;
   const lookupPass = password || pin;
+  if (!String(lookupUser || '').trim() || !String(lookupPass || '').trim()) {
+    return res.status(400).json({ success: false, message: "Nikneym və parol yazılmalıdır" });
+  }
 
   const allMatching = db.getAllStudentRecordsByUsername(lookupUser, lookupPass);
   if (!allMatching || allMatching.length === 0) {
@@ -425,14 +433,7 @@ app.get('/api/settings', (req, res) => {
 
   if (isAdmin) return res.json({ success: true, settings });
 
-  // Adi istifadəçilərə məxfi açarları göstərmə
-  const masked = { ...settings };
-  ['geminiApiKey', 'openrouterApiKey', 'groqApiKey', 'epointPrivateKey', 'epointCallbackSecret',
-    'jitsiPrivateKey', 'jitsiJwtSecret'].forEach(key => {
-    if (masked[key]) masked[key] = '';
-  });
-
-  res.json({ success: true, settings: masked });
+  res.json({ success: true, settings: security.publicSettings(settings) });
 });
 
 app.post('/api/settings', (req, res) => {
@@ -1921,7 +1922,8 @@ app.get('/search', (req, res) => {
 // 5. ŞAGİRDLƏR
 // -------------------------------------------------------------
 app.get('/api/students', (req, res) => {
-  const { teacherId, groupId } = req.query;
+  const { groupId } = req.query;
+  const teacherId = security.ownTeacherId(req, req.query.teacherId); // müəllim yalnız öz şagirdlərini görür
   const rawStudents = db.getStudents(teacherId, groupId);
   const students = rawStudents.map(s => {
     const paymentStatus = db.getStudentPaymentStatus(s.id, s.groupId);
@@ -3366,11 +3368,11 @@ app.get('/api/payments/history/:studentId', (req, res) => {
 // 11. DAVAMIYYƏT (ATTENDANCE)
 // -------------------------------------------------------------
 const crypto = require('crypto');
-const ATTEND_SECRET = process.env.ATTEND_SECRET || 'repetitorai_attend_2024';
+const attendSecret = () => security.secret(process.env.ATTEND_SECRET, 'attendSecret');
 
 function getAttendToken(groupId, date) {
   return crypto.createHash('sha256')
-    .update(groupId + date + ATTEND_SECRET)
+    .update(groupId + date + attendSecret())
     .digest('hex').slice(0, 12);
 }
 
@@ -3750,7 +3752,8 @@ app.get('/api/parent/children', (req, res) => {
 
 // Valideyn şagird məlumatını redaktə edir (hədəf DİM balı, qeydlər, əlaqə)
 app.post('/api/parent/update/:code', (req, res) => {
-  const { targetScore, notes, parentName, parentPhone, name } = req.body;
+  // Ad və telefonu yalnız müəllim dəyişir
+  const { targetScore, notes } = req.body;
   const dbData = db.getDb();
 
   const target = (dbData.students || []).find(s =>
@@ -3765,9 +3768,6 @@ app.post('/api/parent/update/:code', (req, res) => {
     patch.targetScore = Math.max(0, Math.min(700, Number(targetScore) || 0));
   }
   if (notes !== undefined) patch.notes = String(notes).slice(0, 500);
-  if (parentName !== undefined && String(parentName).trim()) patch.parentName = String(parentName).trim();
-  if (parentPhone !== undefined) patch.parentPhone = String(parentPhone).trim();
-  if (name !== undefined && String(name).trim()) patch.name = String(name).trim();
 
   // Şagird bir neçə müəllimdədirsə, bütün qeydləri sinxron yenilə
   let updatedCount = 0;
@@ -3787,7 +3787,7 @@ app.post('/api/parent/update/:code', (req, res) => {
 // Şagirdin öz telefonunda göstərdiyi QR kodun imzası
 function getSelfCheckinSignature(studentId, groupId, date) {
   return crypto.createHash('sha256')
-    .update(`self|${studentId}|${groupId}|${date}|${ATTEND_SECRET}`)
+    .update(`self|${studentId}|${groupId}|${date}|${attendSecret()}`)
     .digest('hex')
     .slice(0, 12);
 }
@@ -5048,7 +5048,8 @@ app.post('/api/teachers/profile', (req, res) => {
 
 // Müəllim şəklini yaddaşdan (fayldan) yüklə
 app.post('/api/teachers/photo', upload.single('photo'), (req, res) => {
-  const teacherId = req.body.teacherId;
+  const auth = verifyAuth(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  const teacherId = auth && auth.role === 'teacher' ? auth.id : req.body.teacherId;
   if (!req.file) return res.status(400).json({ success: false, message: 'Şəkil yüklənmədi' });
 
   const dbData = db.getDb();

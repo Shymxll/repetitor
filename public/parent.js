@@ -755,8 +755,6 @@ async function saveStudentEdit() {
 
   const payload = {
     targetScore: Number(document.getElementById('editTargetScore').value) || 0,
-    parentName: document.getElementById('editParentName').value.trim(),
-    parentPhone: document.getElementById('editParentPhone').value.trim(),
     notes: document.getElementById('editNotes').value.trim()
   };
 

@@ -189,7 +189,7 @@ module.exports = {
     const p = (password || "").trim();
     if (u !== "admin") return false;
     const dbSettings = readDb().settings || {};
-    return p === "admin" || p === "admin123" || p === "123" || p === dbSettings.superAdminPassword;
+    return !!p && p === dbSettings.superAdminPassword;
   },
 
   // Teachers
@@ -339,7 +339,7 @@ module.exports = {
                         (s.pin && s.pin === u) ||
                         (s.studentCode && s.studentCode.toLowerCase() === u) ||
                         (s.studentCode && s.studentCode.toLowerCase().split('-')[0] === u);
-      const matchPass = !p || s.password === p || s.pin === p;
+      const matchPass = !!p && (s.password === p || s.pin === p);
       return matchUser && matchPass;
     });
   },

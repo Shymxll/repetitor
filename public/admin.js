@@ -263,7 +263,7 @@ async function loadAdminData() {
                   ${t.username || t.code}
                 </span>
                 <span class="text-slate-400">/</span>
-                <span class="font-bold text-amber-800 ml-1.5">${t.password || '123'}</span>
+                <span class="font-bold text-amber-800 ml-1.5">••••••</span>
               </div>
             </td>
 
