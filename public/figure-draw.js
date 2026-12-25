@@ -200,7 +200,7 @@
           // AI-nin göstərdiyi sahə; ona toxunan parça bütöv götürülür, qonşu suallar yox
           const box = { x1: xa / 1000 * W, y1: ya / 1000 * H, x2: xb / 1000 * W, y2: yb / 1000 * H };
           const B = { x1: (box.x1 - X) / w0 * w, x2: (box.x2 - X) / w0 * w, y1: (box.y1 - Y) / h0 * h, y2: (box.y2 - Y) / h0 * h };
-          const near = 14 / 1000 * W / w0 * w, minSide = line * 1.3;
+          const near = 14 / 1000 * W / w0 * w, minSide = line * .6;
           let x1 = w, y1 = h, x2 = 0, y2 = 0;
           const keep = list.map(p => {
             if (!p || Math.max(p.x2 - p.x1, p.y2 - p.y1) < minSide || p.sum / p.n < .45) return false;
