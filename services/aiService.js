@@ -277,7 +277,7 @@ Yalnız JSON qaytar:
     const response = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${orKey}` },
       body: JSON.stringify({
-        model: BACKUP_MODEL, temperature: 0, max_tokens: 12000,
+        model: BACKUP_MODEL, temperature: 0, max_tokens: 12000, reasoning: { effort: 'low' },
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } }] }]
       })
     }, 90000);
@@ -290,7 +290,7 @@ Yalnız JSON qaytar:
   };
 
   try {
-    return orKey ? await hedge(viaGemini, viaBackup, 15000) : await viaGemini();
+    return await withLimit(orKey ? hedge(viaGemini, viaBackup, 8000) : viaGemini(), 100000);
   } catch (e) {
     console.warn('Mətn oxunmadı:', e.message);
     return { passages: [] };
@@ -664,7 +664,7 @@ async function extractTasksFromImage({ imagePath, instruction = "", subject = "M
     try {
       console.log("Google Gemini Vision API ilə şəkil təhlil olunur...");
       const viaGemini = () => callGeminiVision(imagePath, instruction, subject, apiKey);
-      const result = orKeyPref ? await hedge(viaGemini, () => callBackupVision(imagePath, instruction, subject, orKeyPref), 15000) : await viaGemini();
+      const result = await withLimit(orKeyPref ? hedge(viaGemini, () => callBackupVision(imagePath, instruction, subject, orKeyPref), 8000) : viaGemini(), 100000);
       if (result && result.questions && result.questions.length > 0) {
         return result;
       }
@@ -681,7 +681,7 @@ async function extractTasksFromImage({ imagePath, instruction = "", subject = "M
   ];
 
   for (const provider of altProviders) {
-    if (!provider.key) continue;
+    if (!provider.key || (apiKey && orKeyPref)) continue; // yuxarıda iki AI artıq yoxlanıb, müəllimi gözlətmirik
     try {
       console.log(`${provider.name} Vision API ilə şəkil təhlil olunur...`);
       const result = await provider.call(imagePath, instruction, subject, provider.key);
@@ -764,6 +764,8 @@ function hedge(first, second, waitMs) {
     first().then(win, lose);
   });
 }
+
+const withLimit = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('AI vaxtında cavab vermədi')), ms))]);
 
 // API-dən mövcud generateContent modellərini götür (model adları dəyişəndə kod dəyişməyə ehtiyac qalmasın)
 async function resolveGeminiModels(apiKey) {
@@ -858,12 +860,9 @@ Hər sual üçün:
 - bbox: [ymin, xmin, ymax, xmax] — 0-dan 1000-ə qədər normallaşdırılmış koordinatlarla bu sualın YALNIZ FİQURUNUN düzbucaqlısı. Şəkil şəklində olan A/B/C/D/E variantları da daxildir, sualın nömrəsi, mətni və qonşu suallar daxil deyil.
 - visual: table obyekti (yalnız cədvəl varsa, yoxdursa null)
 - options: variantlar [ {key: "A", text: "..."}, ... ] — ƏGƏR variantlar şəkil içindədirsə (kub açılışları və s.), text-i boş saxla, yalnız hərfləri ver. Uydurma mətn YAZMA.
-- correctAnswer: düzgün variant hərfi (A, B, C, D və ya E) — MÜTLƏQ doldurulmalıdır, boş buraxma.
-- sure: true YALNIZ o halda ki, qaydanı tapıb sualda verilən BÜTÜN nümunə sətirlərdə yoxlamısan (və ya cavab şəkildə yazılıb). Təxmin edirsənsə, false yaz. Düzgün "false" yanlış "true"-dan yaxşıdır.
+- correctAnswer: həmişə null. Sualları HƏLL ETMƏ, vaxt itirmə: onları ayrıca sistem həll edir. Sənin işin yalnız dəqiq oxumaqdır.
 - Əməl işarəsini (➡, ⇨, ●, ▰, ✝, ❖, ✱, ★ və s.) olduğu kimi, ən yaxın Unicode işarəsi ilə yaz. Onu heç vaxt "-", "+" və ya başqa sualın işarəsi ilə əvəz etmə.
-- True/False suallarında variantlar mütləq A) True, B) False olsun və correctAnswer "A" və ya "B" yaz.
-- TRUE/FALSE QAYDASI: ifadə yalnız o zaman True sayılır ki, onun BÜTÜN hissələri mətndə AÇIQ şəkildə təsdiqlənsin. Əgər ifadəyə mətndə olmayan yer, zaman, səbəb və ya şərt əlavə olunubsa (məsələn, kitabın adını “həmin yerdə qalarkən” kimi təqdim edirsə) — cavab False-dir. Şübhə varsa False seç.
-- explanation: qanunauyğunluq və izah
+- True/False suallarında variantlar mütləq A) True, B) False olsun.
 
 ƏGƏR SƏHİFƏDƏ OXU MƏTNİ / PASSAGE VARSA (ingilis dili reading və s.):
 - Mətnin TAM mətnini "passages" massivinə yaz: [{"id":"p1","title":"Katherine Mansfield","text":"..."}]
@@ -960,8 +959,7 @@ QAYDA 1: Sualda cədvəl və ya operator (●, ■, ▲, ⭐, *) varsa, cədvəl
 
 QAYDA 2: Sualda fiqur, kub, açılış, həndəsi şəkil, qrafik və ya sxem varsa — onu YENİDƏN ÇƏKMƏ, SVG yazma. Yalnız "hasFigure": true və "bbox" ver. "bbox" yalnız fiquru və şəkil şəklində olan variantları əhatə edir, sualın nömrəsi, mətni və qonşu suallar ora düşmür.
 
-Hər sual üçün: id ("q35"), header ("Sual 35"), points (10), text, hasFigure (true/false), bbox ([ymin,xmin,ymax,xmax] 0-1000), visual (yoxdursa null), options [{key,text}], correctAnswer (A/B/C/D/E — mütləq doldur), sure, explanation.
-- sure: true YALNIZ o halda ki, qaydanı tapıb sualda verilən BÜTÜN nümunə sətirlərdə yoxlamısan (və ya cavab şəkildə yazılıb). Təxmin edirsənsə, false yaz. Düzgün "false" yanlış "true"-dan yaxşıdır.
+Hər sual üçün: id ("q35"), header ("Sual 35"), points (10), text, hasFigure (true/false), bbox ([ymin,xmin,ymax,xmax] 0-1000), visual (yoxdursa null), options [{key,text}], correctAnswer (həmişə null). Sualları HƏLL ETMƏ, vaxt itirmə: onları ayrıca sistem həll edir. Sənin işin yalnız dəqiq oxumaqdır.
 - Əməl işarəsini (➡, ⇨, ●, ▰, ✝, ❖, ✱, ★ və s.) olduğu kimi, ən yaxın Unicode işarəsi ilə yaz. Onu heç vaxt "-", "+" və ya başqa sualın işarəsi ilə əvəz etmə.
 
 
@@ -986,7 +984,7 @@ function parseJsonLoose(text) {
   }
 }
 
-async function callOpenAiCompatibleVision({ url, apiKey, model, promptText, mimeType, base64, extraHeaders = {}, jsonMode = true, timeoutMs = 60000 }) {
+async function callOpenAiCompatibleVision({ url, apiKey, model, promptText, mimeType, base64, extraHeaders = {}, jsonMode = true, timeoutMs = 60000, extraBody = {} }) {
   const response = await fetchWithTimeout(url, {
     method: 'POST',
     headers: {
@@ -1004,6 +1002,7 @@ async function callOpenAiCompatibleVision({ url, apiKey, model, promptText, mime
         ]
       }],
       temperature: 0.1,
+      ...extraBody,
       ...(jsonMode ? { response_format: { type: 'json_object' } } : {})
     })
   }, timeoutMs);
@@ -1035,7 +1034,7 @@ async function callBackupVision(imagePath, instruction, subject, apiKey) {
   const { base64, mimeType } = readImageForAi(imagePath);
   return callOpenAiCompatibleVision({
     url: 'https://openrouter.ai/api/v1/chat/completions', apiKey, model: BACKUP_MODEL,
-    promptText: buildVisionPrompt(instruction, subject), mimeType, base64, timeoutMs: 120000
+    promptText: buildVisionPrompt(instruction, subject), mimeType, base64, timeoutMs: 95000, extraBody: { max_tokens: 24000, reasoning: { effort: 'low' } }
   });
 }
 

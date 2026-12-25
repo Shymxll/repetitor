@@ -152,14 +152,17 @@ function readKeys() {
 
 async function solve({ imagePath, questions, passages, subject }) {
   const keys = readKeys(), image = readImage(imagePath);
+  const until = Date.now() + 100000; // müəllim bundan çox gözləməsin
+  const limited = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('vaxt bitdi')), Math.max(1000, until - Date.now())))]);
   const solvers = SOLVERS.filter(n => n.includes('/') ? keys.router : keys.gemini);
   if (!solvers.length) throw new Error('AI açarı yoxdur');
+  if (questions.some(q => q.hasFigure)) solvers.reverse(); // kub və fiqurlarda Gemini bir az yaxşıdır
   const refused = new Set(); // imtina edən AI bu sorğuda bir daha yoxlanmır
   const ask = async (list, t, order = solvers) => {
     let last;
     for (const name of order) {
-      if (refused.has(name)) continue;
-      try { return (await askModel(name, keys, buildPrompt(list, passages, subject), image, list, t)).found; } catch (e) {
+      if (refused.has(name) || Date.now() >= until) continue;
+      try { return (await limited(askModel(name, keys, buildPrompt(list, passages, subject), image, list, t))).found; } catch (e) {
         last = e;
         console.warn('Həll:', name, e.message);
         refused.add(name);
