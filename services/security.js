@@ -31,17 +31,21 @@ module.exports = function createSecurity({ db, verifyAuth }) {
   }
 
   // Bütün JSON cavablarından parolları çıxarır. İstisna: müəllim öz şagirdinin,
-  // şagird isə girişdə özünün yazdığı parolu görür.
+  // şagird isə girişdə özünün yazdığı parolu görür. Əsas admin (köməkçi yox) müəllim
+  // siyahısında parolları görür: bu, sayt sahibinin qərarıdır.
   function scrubResponses(req, res, next) {
     const sendJson = res.json.bind(res);
     res.json = body => {
       if (body === null || typeof body !== 'object') return sendJson(body);
       const user = currentUser(req);
+      const ownerSeesTeachers = !!user && user.role === 'admin' && user.id === 'super'
+        && req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/teachers';
       const isStudentLogin = req.originalUrl.split('?')[0] === '/api/student/login';
       const typed = isStudentLogin && req.body ? String(req.body.password || req.body.pin || '') : '';
 
       const text = JSON.stringify(body, function (key, value) {
         if (!SECRET_KEYS.has(key)) return value;
+        if (key === 'password' && ownerSeesTeachers) return value;
         if ((key === 'password' || key === 'pin') && this.teacherId) {
           if (user && user.role === 'teacher' && this.teacherId === user.id) return value;
           if (typed && String(value) === typed) return value;

@@ -263,7 +263,7 @@ async function loadAdminData() {
                   ${t.username || t.code}
                 </span>
                 <span class="text-slate-400">/</span>
-                <span class="font-bold text-amber-800 ml-1.5">••••••</span>
+                <span class="font-bold text-amber-800 ml-1.5">${t.password ? escapeHtml(t.password) : '••••••'}</span>
               </div>
             </td>
 
@@ -831,6 +831,7 @@ async function openEditTeacherModal(teacherId) {
     document.getElementById('etPhone').value = teacher.phone || '';
     document.getElementById('etUsername').value = teacher.username || '';
     document.getElementById('etPassword').value = teacher.password || '';
+    document.getElementById('etPassword').dataset.old = teacher.password || '';
     document.getElementById('etFee').value = Number(teacher.subscriptionFee) || 0;
 
     const modal = document.getElementById('adminEditTeacherModal');
@@ -859,7 +860,7 @@ async function saveEditTeacher() {
         subject: document.getElementById('etSubject').value,
         phone: document.getElementById('etPhone').value,
         username: document.getElementById('etUsername').value,
-        password: document.getElementById('etPassword').value,
+        password: changedPassword(),
         subscriptionFee: document.getElementById('etFee').value
       })
     });
@@ -1890,4 +1891,10 @@ async function loadAdminTransactions() {
   } catch (e) {
     box.innerHTML = '<p class="text-rose-500">Yüklənmədi.</p>';
   }
+}
+
+// Parol dəyişməyibsə göndərilmir, köhnə parol olduğu kimi qalır
+function changedPassword() {
+  const el = document.getElementById('etPassword');
+  return el.value === el.dataset.old ? undefined : el.value;
 }

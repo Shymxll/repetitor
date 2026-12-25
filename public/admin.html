@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin-v2.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
 
@@ -77,45 +78,47 @@
     </div>
 
     <!-- 2. ADMİN ƏSAS İDARƏETMƏ PANELSİ -->
-    <div id="adminDashboardScreen" class="hidden space-y-6">
+    <div id="adminDashboardScreen" class="hidden">
       
-      <!-- Statistika kartları -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-          <span class="text-[11px] text-slate-400 font-bold block">Aktiv Müəllimlər</span>
-          <span class="text-2xl font-extrabold text-indigo-600 mt-1 block" id="statTeachersCount">0</span>
-        </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-          <span class="text-[11px] text-slate-400 font-bold block">Ümumi Qruplar</span>
-          <span class="text-2xl font-extrabold text-amber-600 mt-1 block" id="statGroupsCount">0</span>
-        </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-          <span class="text-[11px] text-slate-400 font-bold block">Qeydiyyatdakı Şagirdlər</span>
-          <span class="text-2xl font-extrabold text-emerald-600 mt-1 block" id="statStudentsCount">0</span>
-        </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-          <span class="text-[11px] text-slate-400 font-bold block">SaaS Platforma Rejimi</span>
-          <span class="text-xs font-bold text-teal-600 bg-teal-50 px-2 py-1 rounded-md border border-teal-100 mt-2 inline-block">100% Aktiv</span>
-        </div>
+      <!-- Yan menyu (telefonda "Daha çox") -->
+      <nav id="avNav" aria-label="Admin bölmələri">
+        <button type="button" class="av-link" data-go="home"><i data-lucide="layout-dashboard"></i><span class="av-label">Ana səhifə</span></button>
+        <div class="av-group">İstifadəçilər</div>
+        <button type="button" class="av-link" data-go="teachers"><i data-lucide="users"></i><span class="av-label">Müəllimlər</span><span id="adminTeachersBadge" class="hidden px-1.5 py-0.5 rounded-full text-[11px] bg-indigo-600 text-white">0</span></button>
+        <button type="button" class="av-link" data-go="courses"><i data-lucide="school"></i><span class="av-label">Kurslar</span></button>
+        <button type="button" class="av-link" data-go="support"><i data-lucide="message-circle"></i><span class="av-label">Dəstək</span><span id="adminSupportBadge" class="hidden px-1.5 py-0.5 rounded-full text-[11px] bg-amber-600 text-white">0</span></button>
+        <div class="av-group">Pul</div>
+        <button type="button" class="av-link" data-go="finance"><i data-lucide="wallet"></i><span class="av-label">Maliyyə</span></button>
+        <button type="button" class="av-link" data-go="network"><i data-lucide="git-fork"></i><span class="av-label">Komanda və ödənişlər</span><span id="adminPendingPaymentsBadge" class="hidden px-1.5 py-0.5 rounded-full text-[11px] bg-rose-600 text-white">0</span></button>
+        <div class="av-group">Sistem</div>
+        <button type="button" class="av-link" data-go="ads"><i data-lucide="megaphone"></i><span class="av-label">Reklam</span></button>
+        <button type="button" class="av-link" data-go="settings"><i data-lucide="settings"></i><span class="av-label">Tənzimləmələr</span></button>
+        <button type="button" class="av-link" data-go="data"><i data-lucide="database-backup"></i><span class="av-label">Ehtiyat nüsxə</span></button>
+      </nav>
+
+      <div id="avContent">
+      <div>
+        <h1 id="avTitle"></h1>
+        <p id="avHint"></p>
       </div>
+      <div id="avPills"></div>
 
-      <!-- Bölmə naviqasiyası -->
-      <div class="sticky top-0 z-30 bg-slate-50/95 backdrop-blur py-2 -mx-1 px-1">
-        <div class="flex gap-2 overflow-x-auto text-[11px] font-bold pb-1">
-          <button onclick="adminOpenSection('teachers','adminTeachersCard','adminTeachersBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">👨‍🏫 Müəllimlər <span id="adminTeachersBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white">0</span></button>
-          <button onclick="adminOpenSection('payments','adminNetworkCard','adminPendingPaymentsBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">🤝 Komanda & Ödənişlər <span id="adminPendingPaymentsBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white">0</span></button>
-          <button onclick="scrollToAdminSection('adminFinanceCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💰 Mühasibat</button>
-          <button onclick="scrollToAdminSection('adminCoursesCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">🏫 Kurslar</button>
-
-          <button onclick="adminOpenSection('support','adminSupportCard','adminSupportBadge')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💬 Dəstək <span id="adminSupportBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white">0</span></button>
-          <button onclick="scrollToAdminSection('adminAiCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">⚙️ Tənzimləmələr</button>
-          <button onclick="scrollToAdminSection('adminAdsCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">📣 Reklam</button>
-          <button onclick="scrollToAdminSection('adminBackupCard')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 whitespace-nowrap">💾 Backup</button>
+      <!-- Ana səhifə -->
+      <div data-sec="home">
+        <div class="av-stats">
+          <button type="button" class="av-stat" data-go-row="teachers"><b id="statTeachersCount">0</b><span>Aktiv müəllim</span></button>
+          <div class="av-stat"><b id="statStudentsCount">0</b><span>Şagird</span></div>
+          <div class="av-stat"><b id="statGroupsCount">0</b><span>Qrup</span></div>
+          <button type="button" class="av-stat" data-go-row="courses"><b id="statCoursesCount">0</b><span>Kurs</span></button>
+        </div>
+        <div class="av-panel">
+          <h3>Diqqət istəyənlər</h3>
+          <div id="avAttention"><p class="av-row">Yüklənir...</p></div>
         </div>
       </div>
 
       <!-- 💬 MÜƏLLİMLƏRDƏN GƏLƏN SUALLAR & DƏSTƏK BLOKU -->
-      <div id="adminSupportCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div data-sec="support" id="adminSupportCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-2">
             <span class="text-xl">💬</span>
@@ -135,7 +138,7 @@
       </div>
 
       <!-- AI Tənzimləmələri (Google Gemini API Key) -->
-      <div id="adminAiCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="settings" data-sub="ai" id="adminAiCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 flex items-center">
             <span class="w-2.5 h-2.5 rounded-full bg-violet-600 mr-2"></span>
@@ -193,7 +196,7 @@
       </div>
 
       <!-- EPOINT ÖDƏNİŞ TƏNZİMLƏMƏLƏRİ -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="settings" data-sub="epoint" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💳 Epoint ödəniş tənzimləmələri</h3>
           <span class="text-[11px] text-slate-400">Müəllim abunə ödənişləri</span>
@@ -227,7 +230,7 @@
       </div>
 
       <!-- BAZA TƏMİZLİYİ -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="data" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <h3 class="text-sm font-bold text-slate-900">🧹 Baza təmizliyi</h3>
         <p class="text-xs text-slate-500">Boş qrupları və istifadəsiz müəllim hesablarını silin. Əməliyyat geri qaytarılmır.</p>
         <div class="flex flex-wrap gap-2">
@@ -238,7 +241,7 @@
       </div>
 
       <!-- ADMIN HESABI VƏ KÖMƏKÇİLƏR -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+      <div data-sec="settings" data-sub="account" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
         <div>
           <h3 class="text-sm font-bold text-slate-900">👤 Admin hesabı</h3>
           <p class="text-xs text-slate-500">Öz nikneym və şifrənizi dəyişin. Cari şifrə tələb olunur.</p>
@@ -280,7 +283,7 @@
       </div>
 
       <!-- JITSI (ONLINE DƏRS) TƏNZİMLƏMƏLƏRİ -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="settings" data-sub="jitsi" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">🎥 Jitsi (online dərs) tənzimləmələri</h3>
           <span class="text-[11px] text-slate-400">JWT ilə qapalı otaq</span>
@@ -301,7 +304,7 @@
       </div>
 
       <!-- MÜHASİBAT -->
-      <div id="adminFinanceCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="finance" data-sub="book" id="adminFinanceCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💰 Mühasibat / Maliyyə</h3>
           <div class="flex items-center gap-2">
@@ -344,7 +347,7 @@
       </div>
 
       <!-- VİRTUAL BİZNES KARTI -->
-      <div id="businessCardCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="finance" data-sub="card" id="businessCardCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💳 Virtual biznes kartı</h3>
           <button onclick="loadBusinessCard()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Yenilə</button>
@@ -367,7 +370,7 @@
       </div>
 
       <!-- GÖZLƏNİLƏN GƏLİRLƏR -->
-      <div id="adminReceivablesCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="finance" data-sub="due" id="adminReceivablesCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-900">💰 Gözlənilən gəlirlər</h3>
@@ -379,7 +382,7 @@
       </div>
 
       <!-- KURSLAR -->
-      <div id="adminCoursesCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="courses" id="adminCoursesCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-900">🏫 Kurslar</h3>
@@ -403,7 +406,7 @@
       </div>
 
       <!-- BACKUP -->
-      <div id="adminBackupCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="data" id="adminBackupCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">💾 Baza backupları</h3>
           <button onclick="createBackupNow()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold">Backup al</button>
@@ -419,7 +422,7 @@
       </div>
 
       <!-- REFERAL ŞƏBƏKƏSİ -->
-      <div id="adminNetworkCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="network" id="adminNetworkCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">🤝 Müəllim komandası</h3>
           <button onclick="loadAdminNetwork()" class="text-[11px] text-indigo-600 hover:underline font-bold">Yenilə</button>
@@ -459,7 +462,7 @@
       </div>
 
       <!-- REKLAM BANNERLƏRİ -->
-      <div id="adminAdsCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+      <div data-sec="ads" id="adminAdsCard" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">📣 Reklam bannerləri</h3>
           <span class="text-[11px] text-slate-400">Məktəbli ləvazimatı, kurs, xidmət...</span>
@@ -494,7 +497,7 @@
       </div>
 
       <!-- Müəllimlərin İdarəsi -->
-      <div id="adminTeachersCard" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div data-sec="teachers" id="adminTeachersCard" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div>
             <h3 class="text-sm font-bold text-slate-900">Müəllimlərin İdarəetmə Paneli</h3>
@@ -543,9 +546,19 @@
         </div>
       </div>
 
+      </div>
     </div>
 
   </main>
+
+  <!-- Telefon üçün alt menyu -->
+  <nav id="avTabs" aria-label="Əsas bölmələr">
+    <button type="button" class="av-tab" data-go="home"><i data-lucide="layout-dashboard"></i>Ana</button>
+    <button type="button" class="av-tab" data-go="teachers"><i data-lucide="users"></i>Müəllimlər</button>
+    <button type="button" class="av-tab" data-go="finance"><i data-lucide="wallet"></i>Maliyyə</button>
+    <button type="button" class="av-tab" data-go="support"><i data-lucide="message-circle"></i>Dəstək</button>
+    <button type="button" class="av-tab" id="avMore" aria-expanded="false" aria-controls="avNav"><i data-lucide="menu"></i>Daha çox</button>
+  </nav>
 
   <!-- MODAL: YENİ MÜƏLLİM ƏLAVƏ ET -->
   <div id="newTeacherModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
@@ -802,7 +815,9 @@
 
   <script src="i18n.js"></script>
   <script src="auth-client.js"></script>
+  <script src="admin-safe.js"></script>
   <script src="admin.js"></script>
+  <script src="admin-v2.js"></script>
   <script src="/no-autofill.js"></script>
 </body>
 </html>

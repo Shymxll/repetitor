@@ -1,0 +1,97 @@
+/* Admin paneli: yan menyu, bölmələr, telefon görünüşü */
+:root { --av-bg:#f6f7f9; --av-card:#fff; --av-line:#e4e7ec; --av-ink:#101828; --av-mute:#667085; --av-brand:#4338ca; --av-brand-soft:#eef2ff; }
+body.dark-mode { --av-bg:#0f172a; --av-card:#1e293b; --av-line:#334155; --av-ink:#f1f5f9; --av-mute:#94a3b8; --av-brand:#a5b4fc; --av-brand-soft:#312e81; }
+
+body.av-on main { max-width:1280px; padding-top:20px; padding-bottom:32px; }
+body.av-on header > div { max-width:1248px; }
+#adminDashboardScreen:not(.hidden) { display:grid; grid-template-columns:224px minmax(0,1fr); gap:28px; align-items:start; }
+#adminDashboardScreen > * { margin:0 !important; }
+
+/* Menyu */
+#avNav { position:sticky; top:88px; display:flex; flex-direction:column; gap:2px; }
+.av-group { font-size:11px; font-weight:700; color:var(--av-mute); padding:14px 12px 4px; }
+.av-link { display:flex; align-items:center; gap:10px; min-height:40px; padding:0 12px; border-radius:10px; font-size:13px; font-weight:600; color:var(--av-ink); text-align:left; width:100%; }
+.av-link svg { width:17px; height:17px; color:var(--av-mute); flex:none; }
+.av-link:hover { background:var(--av-line); }
+.av-link[aria-current="page"] { background:var(--av-brand-soft); color:var(--av-brand); }
+.av-link[aria-current="page"] svg { color:var(--av-brand); }
+.av-link > span:last-child:not(.av-label) { margin-left:auto; }
+.av-link:focus-visible, .av-pill:focus-visible, .av-tab:focus-visible, .av-row:focus-visible { outline:2px solid var(--av-brand); outline-offset:2px; }
+
+/* Məzmun */
+#avContent { display:flex; flex-direction:column; gap:16px; min-width:0; }
+#avContent > [data-sec] { border-radius:16px !important; box-shadow:none !important; }
+#avContent > [data-off] { display:none !important; }
+#avTitle { font-size:22px; font-weight:800; color:var(--av-ink); line-height:1.25; }
+#avHint { font-size:13px; color:var(--av-mute); margin-top:2px; }
+#avPills { display:flex; flex-wrap:wrap; gap:6px; }
+#avPills:empty { display:none; }
+.av-pill { min-height:36px; padding:0 14px; border-radius:999px; font-size:12px; font-weight:700; border:1px solid var(--av-line); background:var(--av-card); color:var(--av-mute); }
+.av-pill[aria-pressed="true"] { background:var(--av-brand-soft); color:var(--av-brand); border-color:transparent; }
+
+/* Ana səhifə */
+.av-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.av-stat { background:var(--av-card); border:1px solid var(--av-line); border-radius:16px; padding:16px 18px; text-align:left; }
+.av-stat b { display:block; font-size:28px; font-weight:800; line-height:1.15; color:var(--av-ink); font-variant-numeric:tabular-nums; }
+.av-stat span { font-size:12px; color:var(--av-mute); font-weight:600; }
+button.av-stat:hover { border-color:var(--av-brand); }
+.av-panel { background:var(--av-card); border:1px solid var(--av-line); border-radius:16px; padding:6px 18px; margin-top:16px; }
+.av-panel h3 { font-size:14px; font-weight:800; color:var(--av-ink); padding:12px 0 8px; }
+.av-row { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:8px 0; border-top:1px solid var(--av-line); text-align:left; font-size:13px; color:var(--av-ink); }
+.av-row small { display:block; font-size:12px; color:var(--av-mute); }
+.av-row i, .av-row svg { flex:none; }
+.av-row .av-go { margin-left:auto; font-size:12px; font-weight:700; color:var(--av-brand); white-space:nowrap; }
+.av-dot { width:9px; height:9px; border-radius:50%; flex:none; background:#12b76a; }
+.av-dot.warn { background:#f79009; } .av-dot.bad { background:#f04438; }
+
+/* Uzun siyahılar öz qutusunda sıxılmasın */
+#adminTicketsContainer, #adminBackupsList { max-height:none; }
+#avContent .animate-pulse { animation:none; }
+
+#avTabs { display:none; }
+@media (max-width:1023px) {
+  #adminDashboardScreen:not(.hidden) { grid-template-columns:minmax(0,1fr); }
+  body.av-on main { padding:16px 14px 96px; }
+  body.av-on footer { padding-bottom:88px; }
+  .av-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #avContent > [data-sec] { padding:16px; }
+  #adminTeachersCard, #avContent > [data-sec="home"] { padding:0 !important; }
+  #avNav { display:none; }
+  #avNav.open { display:flex; position:fixed; left:0; right:0; top:auto; bottom:64px; z-index:40; background:var(--av-card); border-top:1px solid var(--av-line); border-radius:20px 20px 0 0; padding:8px 14px 14px; max-height:72vh; overflow-y:auto; box-shadow:0 -12px 32px rgba(16,24,40,.16); }
+  .av-link { min-height:46px; font-size:14px; }
+  #avTabs.show { display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; height:64px; z-index:41; background:var(--av-card); border-top:1px solid var(--av-line); }
+  .av-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:600; color:var(--av-mute); min-width:0; }
+  .av-tab svg { width:20px; height:20px; }
+  .av-tab[aria-current="page"] { color:var(--av-brand); }
+}
+
+/* Telefonda müəllim cədvəli kart kimi görünür */
+@media (max-width:767px) {
+  #adminTeachersCard > div:first-child { flex-wrap:wrap; gap:10px; }
+  #adminTeachersCard table, #adminTeachersCard tbody, #adminTeachersCard tr, #adminTeachersCard td { display:block; width:100%; }
+  #adminTeachersCard thead { display:none; }
+  #adminTeachersCard tr { padding:12px 14px; border-bottom:1px solid var(--av-line); }
+  #adminTeachersCard td { padding:5px 0; text-align:left; }
+  #adminTeachersCard td button { min-height:38px; }
+  #adminTeachersCard td:last-child > div { display:flex; flex-wrap:wrap; gap:6px; }
+  #adminTeachersCard td:last-child > div > * { margin:0; }
+}
+
+/* Telefonda başlıq bir sətirdə qalsın */
+@media (max-width:640px) {
+  body.av-on header { padding:10px 14px; }
+  body.av-on header p { display:none; }
+  body.av-on header [data-i18n="admin_title"] { display:none; }
+  body.av-on header .w-10 { width:32px; height:32px; font-size:15px; }
+
+  body.av-on #themeToggleBtn, body.av-on #adminLogoutBtn { white-space:nowrap; }
+}
+
+/* Gecə rejimi: rəngli qutular və düymələr oxunaqlı olsun */
+body.dark-mode.av-on .bg-slate-100 { background-color:#334155 !important; }
+body.dark-mode.av-on :is(.bg-indigo-50,.bg-amber-50,.bg-rose-50,.bg-red-50,.bg-emerald-50,.bg-sky-50,.bg-teal-50,[class*="bg-indigo-50/"],[class*="bg-amber-50/"],[class*="bg-rose-50/"],[class*="bg-slate-50/"],[class*="bg-emerald-50/"]) { background-color:rgba(148,163,184,.14) !important; border-color:#475569 !important; }
+body.dark-mode.av-on :is(.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-900) { color:#fcd34d !important; }
+body.dark-mode.av-on :is(.text-rose-500,.text-rose-600,.text-rose-700,.text-rose-800,.text-rose-900,.text-red-600) { color:#fda4af !important; }
+body.dark-mode.av-on :is(.text-emerald-600,.text-emerald-700,.text-emerald-800) { color:#6ee7b7 !important; }
+body.dark-mode.av-on :is(.text-indigo-600,.text-indigo-700,.text-indigo-900,.text-indigo-950) { color:#a5b4fc !important; }
+body.dark-mode.av-on :is(.text-sky-700,.text-teal-600) { color:#7dd3fc !important; }
